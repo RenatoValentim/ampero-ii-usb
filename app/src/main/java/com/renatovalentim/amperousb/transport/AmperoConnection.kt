@@ -1,0 +1,147 @@
+package com.renatovalentim.amperousb.transport
+
+import android.content.Context
+import android.media.midi.MidiDevice
+import android.media.midi.MidiDeviceInfo
+import android.media.midi.MidiInputPort
+import android.media.midi.MidiManager
+import android.media.midi.MidiOutputPort
+import android.media.midi.MidiReceiver
+import android.os.Handler
+import android.os.Looper
+import com.renatovalentim.amperousb.protocol.AmperoMessage
+import com.renatovalentim.amperousb.protocol.MidiStreamParser
+import com.renatovalentim.amperousb.protocol.Reassembler
+
+/**
+ * USB MIDI link to the Ampero through android.media.midi (works with a plain USB-C cable:
+ * the phone becomes USB host automatically; no USB permission needed for class-compliant MIDI).
+ */
+class AmperoConnection(context: Context, private val listener: Listener) {
+
+    interface Listener {
+        fun onStatus(connected: Boolean, deviceName: String?)
+        fun onMessage(msg: AmperoMessage)
+        fun onShortMidi(bytes: ByteArray)
+        fun onLog(line: String)
+    }
+
+    private val midiManager: MidiManager = context.getSystemService(MidiManager::class.java)
+    private val main = Handler(Looper.getMainLooper())
+    private var device: MidiDevice? = null
+    private var sendPort: MidiInputPort? = null
+    private var receivePort: MidiOutputPort? = null
+    private val reassembler = Reassembler()
+
+    private val parser = MidiStreamParser(
+        onSysex = { sx -> reassembler.feed(sx)?.let { m -> main.post { listener.onMessage(m) } } },
+        onShort = { b -> main.post { listener.onShortMidi(b) } },
+    )
+
+    private val receiver = object : MidiReceiver() {
+        override fun onSend(msg: ByteArray, offset: Int, count: Int, timestamp: Long) {
+            parser.feed(msg, offset, count)
+        }
+    }
+
+    private val deviceCallback = object : MidiManager.DeviceCallback() {
+        override fun onDeviceAdded(info: MidiDeviceInfo) {
+            if (device == null && isAmpero(info)) open(info)
+        }
+
+        override fun onDeviceRemoved(info: MidiDeviceInfo) {
+            if (device?.info?.id == info.id) {
+                close()
+                listener.onStatus(false, null)
+                listener.onLog("Ampero desconectada")
+            }
+        }
+    }
+
+    val isConnected: Boolean get() = sendPort != null
+
+    @Suppress("DEPRECATION")
+    fun start() {
+        midiManager.registerDeviceCallback(deviceCallback, main)
+        scan()
+    }
+
+    @Suppress("DEPRECATION")
+    fun scan() {
+        if (device != null) return
+        val all = midiManager.devices
+        listener.onLog("Dispositivos MIDI: " + all.joinToString { describe(it) }.ifEmpty { "nenhum" })
+        val target = all.firstOrNull { isAmpero(it) }
+            ?: all.singleOrNull { it.type == MidiDeviceInfo.TYPE_USB && it.inputPortCount > 0 && it.outputPortCount > 0 }
+        if (target != null) open(target) else listener.onStatus(false, null)
+    }
+
+    fun stop() {
+        @Suppress("DEPRECATION")
+        midiManager.unregisterDeviceCallback(deviceCallback)
+        close()
+    }
+
+    fun send(frames: List<ByteArray>): Boolean {
+        val port = sendPort ?: return false
+        return try {
+            for (f in frames) port.send(f, 0, f.size)
+            true
+        } catch (e: Exception) {
+            listener.onLog("Erro ao enviar: ${e.message}")
+            false
+        }
+    }
+
+    private fun isAmpero(info: MidiDeviceInfo): Boolean {
+        val name = describe(info).lowercase()
+        val hasPorts = info.inputPortCount > 0 && info.outputPortCount > 0
+        return hasPorts && (name.contains("ampero") || name.contains("hotone"))
+    }
+
+    private fun describe(info: MidiDeviceInfo): String {
+        val p = info.properties
+        return listOfNotNull(
+            p.getString(MidiDeviceInfo.PROPERTY_MANUFACTURER),
+            p.getString(MidiDeviceInfo.PROPERTY_PRODUCT) ?: p.getString(MidiDeviceInfo.PROPERTY_NAME),
+        ).joinToString(" ").ifEmpty { "MIDI #${info.id}" }
+    }
+
+    private fun open(info: MidiDeviceInfo) {
+        listener.onLog("Abrindo ${describe(info)}…")
+        midiManager.openDevice(info, { dev ->
+            if (dev == null) {
+                listener.onLog("Falha ao abrir o dispositivo")
+                listener.onStatus(false, null)
+                return@openDevice
+            }
+            device = dev
+            val inIdx = info.ports.firstOrNull { it.type == MidiDeviceInfo.PortInfo.TYPE_INPUT }?.portNumber ?: 0
+            val outIdx = info.ports.firstOrNull { it.type == MidiDeviceInfo.PortInfo.TYPE_OUTPUT }?.portNumber ?: 0
+            sendPort = dev.openInputPort(inIdx)
+            receivePort = dev.openOutputPort(outIdx)?.also { it.connect(receiver) }
+            if (sendPort == null || receivePort == null) {
+                listener.onLog("Portas MIDI indisponíveis (outro app usando a Ampero?)")
+                close()
+                listener.onStatus(false, null)
+            } else {
+                listener.onLog("Conectado: ${describe(info)}")
+                listener.onStatus(true, describe(info))
+            }
+        }, main)
+    }
+
+    private fun close() {
+        try {
+            receivePort?.disconnect(receiver)
+        } catch (_: Exception) {
+        }
+        listOf(sendPort, receivePort, device).forEach {
+            try {
+                it?.close()
+            } catch (_: Exception) {
+            }
+        }
+        sendPort = null; receivePort = null; device = null
+    }
+}
