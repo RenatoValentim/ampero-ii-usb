@@ -110,12 +110,51 @@ fun ChevronIcon(left: Boolean, color: Color, modifier: Modifier) = Glyph(modifie
 }
 
 @Composable
-fun DoubleChevronIcon(color: Color, modifier: Modifier) = Glyph(modifier) { st ->
+fun DoubleChevronIcon(color: Color, modifier: Modifier, left: Boolean = false) = Glyph(modifier) { st ->
     val w = size.width; val h = size.height
     for (dx in listOf(0f, 0.22f)) {
         val path = Path()
-        path.moveTo((0.28f + dx) * w, 0.2f * h); path.lineTo((0.48f + dx) * w, 0.5f * h); path.lineTo((0.28f + dx) * w, 0.8f * h)
+        if (left) { path.moveTo((0.72f - dx) * w, 0.2f * h); path.lineTo((0.52f - dx) * w, 0.5f * h); path.lineTo((0.72f - dx) * w, 0.8f * h) }
+        else { path.moveTo((0.28f + dx) * w, 0.2f * h); path.lineTo((0.48f + dx) * w, 0.5f * h); path.lineTo((0.28f + dx) * w, 0.8f * h) }
         drawPath(path, color, style = st)
+    }
+}
+
+@Composable
+fun PlusIcon(color: Color, modifier: Modifier) = Glyph(modifier) { st ->
+    val w = size.width; val h = size.height
+    drawLine(color, Offset(0.5f * w, 0.2f * h), Offset(0.5f * w, 0.8f * h), st.width, StrokeCap.Round)
+    drawLine(color, Offset(0.2f * w, 0.5f * h), Offset(0.8f * w, 0.5f * h), st.width, StrokeCap.Round)
+}
+
+@Composable
+fun CloseIcon(color: Color, modifier: Modifier) = Glyph(modifier) { st ->
+    val w = size.width; val h = size.height
+    drawLine(color, Offset(0.22f * w, 0.22f * h), Offset(0.78f * w, 0.78f * h), st.width, StrokeCap.Round)
+    drawLine(color, Offset(0.78f * w, 0.22f * h), Offset(0.22f * w, 0.78f * h), st.width, StrokeCap.Round)
+}
+
+@Composable
+fun CheckIcon(color: Color, modifier: Modifier) = Glyph(modifier) { st ->
+    val w = size.width; val h = size.height
+    drawPath(Path().apply { moveTo(0.18f * w, 0.52f * h); lineTo(0.42f * w, 0.75f * h); lineTo(0.84f * w, 0.28f * h) }, color, style = st)
+}
+
+@Composable
+fun SearchIcon(color: Color, modifier: Modifier) = Glyph(modifier) { st ->
+    val w = size.width; val h = size.height
+    drawCircle(color, 0.28f * w, Offset(0.42f * w, 0.42f * h), style = st)
+    drawLine(color, Offset(0.63f * w, 0.63f * h), Offset(0.86f * w, 0.86f * h), st.width, StrokeCap.Round)
+}
+
+@Composable
+fun PlayIcon(playing: Boolean, color: Color, modifier: Modifier) = Glyph(modifier) { st ->
+    val w = size.width; val h = size.height
+    if (playing) {
+        drawLine(color, Offset(0.38f * w, 0.3f * h), Offset(0.38f * w, 0.7f * h), st.width * 1.4f, StrokeCap.Round)
+        drawLine(color, Offset(0.62f * w, 0.3f * h), Offset(0.62f * w, 0.7f * h), st.width * 1.4f, StrokeCap.Round)
+    } else {
+        drawPath(Path().apply { moveTo(0.38f * w, 0.28f * h); lineTo(0.72f * w, 0.5f * h); lineTo(0.38f * w, 0.72f * h); close() }, color, style = st)
     }
 }
 
@@ -208,8 +247,16 @@ fun NavIcon(kind: Int, color: Color, modifier: Modifier) = Glyph(modifier) { st 
                 drawLine(color, Offset(c.x - 0.26f * w + o, c.y + 0.3f * h), Offset(c.x + 0.26f * w + o, c.y - 0.3f * h), st.width * 0.7f, StrokeCap.Round)
             }
         }
-        1 -> { // patches: stacked list
-            for (i in 0..2) drawRoundRect(color, Offset(0.14f * w, (0.16f + i * 0.25f) * h), Size(0.72f * w, 0.16f * h), CornerRadius(0.04f * w), style = st)
+        1 -> { // cloud with down arrow
+            val path = Path().apply {
+                moveTo(0.26f * w, 0.72f * h)
+                cubicTo(0.06f * w, 0.72f * h, 0.06f * w, 0.44f * h, 0.26f * w, 0.44f * h)
+                cubicTo(0.28f * w, 0.18f * h, 0.66f * w, 0.14f * h, 0.7f * w, 0.4f * h)
+                cubicTo(0.94f * w, 0.4f * h, 0.94f * w, 0.72f * h, 0.74f * w, 0.72f * h)
+            }
+            drawPath(path, color, style = st)
+            drawLine(color, Offset(0.5f * w, 0.48f * h), Offset(0.5f * w, 0.86f * h), st.width, StrokeCap.Round)
+            drawPath(Path().apply { moveTo(0.4f * w, 0.76f * h); lineTo(0.5f * w, 0.86f * h); lineTo(0.6f * w, 0.76f * h) }, color, style = st)
         }
         2 -> { // drum
             drawOval(color, Offset(0.16f * w, 0.32f * h), Size(0.68f * w, 0.2f * h), style = st)

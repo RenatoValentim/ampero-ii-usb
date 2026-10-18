@@ -4,9 +4,9 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -20,7 +20,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CutCornerShape
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
@@ -44,6 +44,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
@@ -51,10 +52,15 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.zIndex
 import com.renatovalentim.amperousb.data.Widget
+import com.renatovalentim.amperousb.protocol.PATCH_STYLES
 import com.renatovalentim.amperousb.protocol.PresetDump
+import com.renatovalentim.amperousb.protocol.Routing
+import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.roundToInt
 import kotlin.math.sin
@@ -65,32 +71,23 @@ fun EditorScreen(s: UiState, vm: AmperoViewModel, openPatches: () -> Unit, openF
     var showSave by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
         if (!s.connected) NotConnectedBanner(vm)
-        PatchBox(s, vm)
-        Box(Modifier.fillMaxWidth().height(1.dp).background(Line))
-        // Edit | Settings ........ Save
-        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+        PatchBox(s, vm, openPatches) { showSave = true }
+        Divider()
+        Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 12.dp, top = 12.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
             TopTab("Edit", tab == 0) { tab = 0 }
-            Spacer(Modifier.width(28.dp))
+            Spacer(Modifier.width(30.dp))
             TopTab("Settings", tab == 1) { tab = 1 }
             Spacer(Modifier.weight(1f))
-            Row(Modifier.clickable { showSave = true }.padding(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                SaveIcon(TextMain, Modifier.size(24.dp))
+            Row(Modifier.clickable(enabled = s.preset != null) { showSave = true }.padding(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                SaveIcon(TextMain, Modifier.size(22.dp))
                 Spacer(Modifier.width(6.dp))
                 Text("Save", color = TextMain, fontSize = 16.sp)
             }
         }
-        if (tab == 0) EditTab(s, vm, openPatches, openFxSelect) else PatchSettingsTab(s)
+        if (tab == 0) EditTab(s, vm, openFxSelect) else PatchSettingsTab(s, vm)
         Spacer(Modifier.height(20.dp))
     }
-    if (showSave) AlertDialog(
-        onDismissRequest = { showSave = false },
-        confirmButton = { TextButton(onClick = { showSave = false }) { Text("OK") } },
-        title = { Text("Salvar patch") },
-        text = {
-            Text("Salvar pelo app ainda não foi validado com a sua Ampero, então está desligado para não arriscar seus presets. " +
-                "Por enquanto, salve pelo botão SAVE da pedaleira; as edições feitas aqui já estão nela.")
-        },
-    )
+    if (showSave && s.preset != null) SaveDialog(s, vm) { showSave = false }
 }
 
 @Composable
@@ -105,230 +102,470 @@ fun NotConnectedBanner(vm: AmperoViewModel) {
     }
 }
 
+// ----------------------------------------------------------------------------------- patch box
+
 @Composable
-private fun PatchBox(s: UiState, vm: AmperoViewModel) {
+private fun PatchBox(s: UiState, vm: AmperoViewModel, openPatches: () -> Unit, onSaveAs: () -> Unit) {
     var menu by remember { mutableStateOf(false) }
-    Row(Modifier.fillMaxWidth().padding(start = 12.dp, end = 8.dp, top = 14.dp, bottom = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+    var dialog by remember { mutableStateOf<String?>(null) }
+    val idx = s.currentIndex
+    Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, top = 12.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
         Row(
-            Modifier.weight(1f).height(48.dp).border(1.dp, Color(0xFF3A3A40), RoundedCornerShape(6.dp)).padding(horizontal = 12.dp),
+            Modifier.weight(1f).height(44.dp).border(1.dp, Color(0xFF34343A), RoundedCornerShape(4.dp))
+                .clickable(onClick = openPatches).padding(horizontal = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(s.currentIndex?.let { patchLabel(it, s.perBank) } ?: "---", color = TextMain, fontWeight = FontWeight.Bold, fontSize = 17.sp)
-            Box(Modifier.padding(horizontal = 8.dp).width(1.dp).height(22.dp).background(Color(0xFF4A4A50)))
-            Text(s.currentName ?: "—", color = TextMain, fontSize = 17.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-            if (s.edited) Box(Modifier.size(7.dp).clip(RoundedCornerShape(4.dp)).background(Gold))
+            Text(idx?.let { patchLabel(it, s.perBank) } ?: "---", color = TextMain, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+            Box(Modifier.padding(horizontal = 7.dp).width(1.dp).height(20.dp).background(Color(0xFF4A4A50)))
+            Text(s.currentName ?: "—", color = TextMain, fontSize = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+            if (s.edited) Text("*", color = Gold, fontSize = 18.sp)
         }
-        Spacer(Modifier.width(10.dp))
-        Box(Modifier.size(40.dp).clickable(enabled = s.connected, onClick = vm::previous), contentAlignment = Alignment.Center) {
-            ChevronIcon(true, Gold, Modifier.size(28.dp))
+        Spacer(Modifier.width(8.dp))
+        Box(Modifier.size(38.dp).clickable(enabled = s.connected, onClick = vm::previous), contentAlignment = Alignment.Center) {
+            ChevronIcon(true, Gold, Modifier.size(20.dp))
         }
-        Box(Modifier.width(1.dp).height(22.dp).background(Color(0xFF4A4A50)))
-        Box(Modifier.size(40.dp).clickable(enabled = s.connected, onClick = vm::next), contentAlignment = Alignment.Center) {
-            ChevronIcon(false, Gold, Modifier.size(28.dp))
+        Box(Modifier.width(1.dp).height(20.dp).background(Color(0xFF4A4A50)))
+        Box(Modifier.size(38.dp).clickable(enabled = s.connected, onClick = vm::next), contentAlignment = Alignment.Center) {
+            ChevronIcon(false, Gold, Modifier.size(20.dp))
         }
         Box {
-            Box(Modifier.size(40.dp).clickable { menu = true }, contentAlignment = Alignment.Center) {
-                Text("•••", color = TextMain, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+            Box(Modifier.size(38.dp).clickable { menu = true }, contentAlignment = Alignment.Center) {
+                Text("•••", color = TextMain, fontSize = 15.sp, fontWeight = FontWeight.Bold)
             }
-            DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                DropdownMenuItem(text = { Text("Recarregar patch") }, onClick = { menu = false; s.currentIndex?.let(vm::selectPatch) })
-                DropdownMenuItem(text = { Text("Recarregar lista de patches") }, onClick = { menu = false; vm.loadNames() })
+            DropdownMenu(expanded = menu, onDismissRequest = { menu = false }, modifier = Modifier.background(Panel)) {
+                val enabled = idx != null && s.connected
+                MenuItem("Renomear", enabled) { menu = false; dialog = "rename" }
+                MenuItem("Salvar como…", enabled) { menu = false; onSaveAs() }
+                MenuItem("Copiar para…", enabled) { menu = false; dialog = "copy" }
+                MenuItem("Estilo", enabled) { menu = false; dialog = "style" }
+                MenuItem("Apagar patch", enabled) { menu = false; dialog = "delete" }
+                MenuItem("Recarregar", enabled) { menu = false; idx?.let(vm::selectPatch) }
             }
         }
     }
+    if (idx != null) when (dialog) {
+        "rename" -> TextInputDialog("Renomear ${patchLabel(idx, s.perBank)}", s.currentName ?: "", 16, onDismiss = { dialog = null }) {
+            dialog = null; vm.renamePatch(idx, it)
+        }
+        "copy" -> PatchPickerDialog("Copiar para", s, idx, onDismiss = { dialog = null }) { dst ->
+            dialog = null; vm.copyPatch(dst, idx)
+        }
+        "style" -> ChoiceDialog("Estilo", PATCH_STYLES, PATCH_STYLES.indexOf(s.styles.getOrNull(idx)), onDismiss = { dialog = null }) {
+            dialog = null; vm.setStyle(idx, PATCH_STYLES[it])
+        }
+        "delete" -> ConfirmDialog("Apagar patch", "Apagar ${patchLabel(idx, s.perBank)} \"${s.currentName}\"? Ele ficará vazio (Empty).",
+            "Apagar", onDismiss = { dialog = null }) { dialog = null; vm.deletePatch(idx) }
+    }
+}
+
+@Composable
+fun MenuItem(text: String, enabled: Boolean = true, onClick: () -> Unit) {
+    DropdownMenuItem(text = { Text(text, color = if (enabled) TextMain else Dim) }, enabled = enabled, onClick = onClick)
+}
+
+/** Chooses a patch number (shows label and name). */
+@Composable
+fun PatchPickerDialog(title: String, s: UiState, initial: Int, onDismiss: () -> Unit, onPick: (Int) -> Unit) {
+    val labels = (0 until 300).map { "${patchLabel(it, s.perBank)}   ${s.names.getOrElse(it) { "" }}" }
+    ChoiceDialog(title, labels, initial, onDismiss, onPick)
+}
+
+@Composable
+private fun SaveDialog(s: UiState, vm: AmperoViewModel, onDismiss: () -> Unit) {
+    var target by remember { mutableIntStateOf(s.currentIndex ?: 0) }
+    var name by remember { mutableStateOf(s.currentName ?: "") }
+    var pick by remember { mutableStateOf(false) }
+    var editName by remember { mutableStateOf(false) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = Panel,
+        title = { Text("Save As", color = TextMain) },
+        text = {
+            Column {
+                Row(Modifier.fillMaxWidth().clickable { pick = true }.padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text("Patch Num", color = Dim, modifier = Modifier.width(96.dp))
+                    Text("${patchLabel(target, s.perBank)}  ${s.names.getOrElse(target) { "" }}", color = TextMain, maxLines = 1,
+                        overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                    ChevronIcon(false, Dim, Modifier.size(14.dp))
+                }
+                Divider()
+                Row(Modifier.fillMaxWidth().clickable { editName = true }.padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text("Patch Name", color = Dim, modifier = Modifier.width(96.dp))
+                    Text(name, color = TextMain, modifier = Modifier.weight(1f))
+                }
+                if (target != s.currentIndex && s.names.getOrNull(target)?.let { it != "Empty" } == true)
+                    Text("Isto substitui o patch que está nesse número.", color = Color(0xFFE0A050), fontSize = 12.sp)
+            }
+        },
+        confirmButton = { TextButton(onClick = { onDismiss(); vm.savePatch(target, name) }) { Text("OK", color = Gold) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel", color = Dim) } },
+    )
+    if (pick) PatchPickerDialog("Patch Num", s, target, onDismiss = { pick = false }) { target = it; pick = false }
+    if (editName) TextInputDialog("Patch Name", name, 16, onDismiss = { editName = false }) { name = it; editName = false }
 }
 
 @Composable
 private fun TopTab(label: String, selected: Boolean, onClick: () -> Unit) {
     Column(Modifier.clickable(onClick = onClick), horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(label, color = if (selected) TextMain else Dim, fontSize = 19.sp, fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal)
+        Text(label, color = if (selected) TextMain else Dim, fontSize = 17.sp, fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal)
         Spacer(Modifier.height(5.dp))
-        Box(Modifier.width(36.dp).height(3.dp).clip(RoundedCornerShape(2.dp)).background(if (selected) Gold else Color.Transparent))
+        Box(Modifier.width(34.dp).height(3.dp).clip(RoundedCornerShape(2.dp)).background(if (selected) Gold else Color.Transparent))
     }
 }
 
+// ------------------------------------------------------------------------------------ edit tab
+
 @Composable
-private fun EditTab(s: UiState, vm: AmperoViewModel, openPatches: () -> Unit, openFxSelect: (Int) -> Unit) {
-    ToolRow(s, vm, openPatches)
-    Spacer(Modifier.height(10.dp))
+private fun EditTab(s: UiState, vm: AmperoViewModel, openFxSelect: (Int) -> Unit) {
+    var nodeSel by remember { mutableStateOf<String?>(null) }
+    ToolRow(s, vm)
+    Spacer(Modifier.height(8.dp))
     val slots = s.slots(vm.catalog)
-    if (slots.isEmpty()) {
-        Text(if (s.connected) "Carregando preset…" else "Conecte a Ampero para ver a cadeia de efeitos.", color = Dim,
+    val p = s.preset
+    if (slots.isEmpty() || p == null) {
+        Text(if (s.connected) "Carregando patch…" else "Conecte a Ampero para ver a cadeia de efeitos.", color = Dim,
             modifier = Modifier.padding(24.dp))
         return
     }
-    ChainPanel(slots, s.selectedSlot, onSelect = vm::selectSlot, onToggle = vm::toggleSlot)
-    Spacer(Modifier.height(18.dp))
-    val sel = s.selectedSlot?.let { slots.getOrNull(it) }
-    if (sel != null && !sel.empty) {
-        BlockControls(s, sel, vm, openFxSelect)
-    } else if (sel != null) {
-        EmptySlotBar(sel.slot, openFxSelect)
+    ChainPanel(s, slots, p.routing, vm, selectedPos = if (nodeSel == null) s.selectedPos else null, selectedNode = nodeSel,
+        onSelect = { nodeSel = null; vm.selectPos(it) }, onNode = { nodeSel = it; vm.selectPos(null) })
+    Spacer(Modifier.height(14.dp))
+    val node = nodeSel
+    if (node != null) {
+        RoutingNodePanel(node, s, vm)
+        return
     }
+    val sel = s.selectedPos?.let { slots.getOrNull(it) } ?: return
+    if (!sel.empty) BlockControls(s, sel, vm, openFxSelect)
+    else EmptySlotBar(sel.pos, s.scene == 0, openFxSelect)
 }
 
 @Composable
-private fun ToolRow(s: UiState, vm: AmperoViewModel, openPatches: () -> Unit) {
+private fun ToolRow(s: UiState, vm: AmperoViewModel) {
     var sceneMenu by remember { mutableStateOf(false) }
+    var renameScene by remember { mutableStateOf(false) }
+    var tempoDialog by remember { mutableStateOf(false) }
+    var routing by remember { mutableStateOf(false) }
     val p = s.preset
-    Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
         Box {
             Row(
-                Modifier.height(48.dp).clip(CutCornerShape(bottomEnd = 8.dp)).background(Color(0xFF141417))
-                    .border(1.dp, Color(0xFF26262B), CutCornerShape(bottomEnd = 8.dp))
-                    .clickable { sceneMenu = true }.padding(horizontal = 12.dp),
+                Modifier.height(44.dp).cutPanel().clickable { sceneMenu = true }.padding(horizontal = 10.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Box(contentAlignment = Alignment.BottomCenter) {
-                    SceneIcon(TextMain, Modifier.size(30.dp))
-                    Text("S${s.scene + 1}", color = TextMain, fontSize = 10.sp, fontWeight = FontWeight.Bold, modifier = Modifier.offset(y = (-4).dp))
+                    SceneIcon(TextMain, Modifier.size(26.dp))
+                    Text("S${s.scene + 1}", color = TextMain, fontSize = 9.sp, fontWeight = FontWeight.Bold, modifier = Modifier.offset(y = (-3).dp))
                 }
                 Spacer(Modifier.width(8.dp))
-                ChevronIcon(false, TextMain, Modifier.size(14.dp).offset(y = 2.dp))
+                ChevronIcon(false, TextMain, Modifier.size(12.dp).offset(y = 1.dp))
             }
-            DropdownMenu(expanded = sceneMenu, onDismissRequest = { sceneMenu = false }) {
+            DropdownMenu(expanded = sceneMenu, onDismissRequest = { sceneMenu = false }, modifier = Modifier.background(Panel)) {
                 (p?.sceneNames() ?: List(PresetDump.SCENES) { "Scene ${it + 1}" }).forEachIndexed { i, n ->
-                    DropdownMenuItem(text = { Text("S${i + 1}  $n", color = if (i == s.scene) Gold else TextMain) },
+                    DropdownMenuItem(text = { Text("S${i + 1}   $n", color = if (i == s.scene) Gold else TextMain) },
                         onClick = { sceneMenu = false; vm.selectScene(i) })
                 }
             }
         }
-        Spacer(Modifier.width(14.dp))
-        Box(Modifier.size(44.dp).clickable(onClick = openPatches), contentAlignment = Alignment.Center) {
-            ListEditIcon(TextMain, Modifier.size(28.dp))
+        Spacer(Modifier.width(12.dp))
+        Box(Modifier.size(40.dp).clickable(enabled = p != null) { renameScene = true }, contentAlignment = Alignment.Center) {
+            ListEditIcon(TextMain, Modifier.size(24.dp))
         }
         Spacer(Modifier.weight(1f))
         Row(
-            Modifier.height(48.dp).clip(CutCornerShape(bottomEnd = 8.dp)).background(Color(0xFF141417))
-                .border(1.dp, Color(0xFF26262B), CutCornerShape(bottomEnd = 8.dp)).padding(horizontal = 12.dp),
+            Modifier.height(44.dp).cutPanel().clickable(enabled = p != null) { tempoDialog = true }.padding(horizontal = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            MetronomeIcon(TextMain, Modifier.size(24.dp))
+            MetronomeIcon(TextMain, Modifier.size(22.dp))
             Spacer(Modifier.width(6.dp))
-            Text(p?.bpm(s.scene)?.toString() ?: "--", color = TextMain, fontSize = 17.sp)
-            Box(Modifier.padding(horizontal = 10.dp).width(1.dp).height(20.dp).background(Color(0xFF4A4A50)))
-            SpeakerIcon(TextMain, Modifier.size(24.dp))
+            Text(vm.shownBpm(s)?.toString() ?: "--", color = if (s.global.globalTempo) Gold else TextMain, fontSize = 16.sp)
+            Box(Modifier.padding(horizontal = 9.dp).width(1.dp).height(18.dp).background(Color(0xFF4A4A50)))
+            SpeakerIcon(TextMain, Modifier.size(22.dp))
             Spacer(Modifier.width(6.dp))
-            Text(p?.volume(s.scene)?.toString() ?: "--", color = TextMain, fontSize = 17.sp)
+            Text(p?.volume(s.scene)?.toString() ?: "--", color = TextMain, fontSize = 16.sp)
         }
-        Spacer(Modifier.width(10.dp))
-        Box(Modifier.size(48.dp).clip(RoundedCornerShape(6.dp)).background(Color(0xFF232327)), contentAlignment = Alignment.Center) {
-            RoutingIcon(TextMain, Modifier.size(30.dp))
+        Spacer(Modifier.width(8.dp))
+        Box(Modifier.size(44.dp).clip(RoundedCornerShape(5.dp)).background(Color(0xFF232327)).clickable(enabled = p != null) {
+            routing = true; vm.requestTemplates()
+        }, contentAlignment = Alignment.Center) {
+            RoutingIcon(TextMain, Modifier.size(26.dp))
+        }
+    }
+    if (renameScene && p != null) TextInputDialog("Scene ${s.scene + 1} — nome", p.sceneName(s.scene), 7,
+        onDismiss = { renameScene = false }) { renameScene = false; vm.renameScene(s.scene, it) }
+    if (tempoDialog && p != null) TempoVolumeDialog(s, vm) { tempoDialog = false }
+    if (routing) TemplateDialog(s, vm) { routing = false }
+}
+
+@Composable
+private fun TempoVolumeDialog(s: UiState, vm: AmperoViewModel, onDismiss: () -> Unit) {
+    val p = s.preset ?: return
+    var typing by remember { mutableStateOf<String?>(null) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = Panel,
+        title = { Text("Patch — Scene ${s.scene + 1}", color = TextMain) },
+        text = {
+            Column {
+                val bpm = vm.shownBpm(s) ?: 120
+                Row(Modifier.fillMaxWidth().clickable { typing = "bpm" }) {
+                    Text(if (s.global.globalTempo) "BPM (global)" else "BPM", color = TextMain, modifier = Modifier.weight(1f))
+                    Text("$bpm", color = Gold)
+                }
+                Spacer(Modifier.height(8.dp))
+                GoldBar(bpm.toFloat(), 40f, 300f) { vm.setPatchBpm(it.roundToInt()) }
+                Spacer(Modifier.height(22.dp))
+                val vol = p.volume(s.scene)
+                Row(Modifier.fillMaxWidth().clickable { typing = "vol" }) {
+                    Text("Volume", color = TextMain, modifier = Modifier.weight(1f))
+                    Text("$vol", color = Gold)
+                }
+                Spacer(Modifier.height(8.dp))
+                GoldBar(vol.toFloat(), 0f, 100f) { vm.setPatchVolume(it.roundToInt()) }
+            }
+        },
+        confirmButton = { TextButton(onClick = onDismiss) { Text("OK", color = Gold) } },
+    )
+    when (typing) {
+        "bpm" -> NumberInputDialog("BPM", (vm.shownBpm(s) ?: 120).toFloat(), 40f, 300f, 1f, { typing = null }) {
+            typing = null; vm.setPatchBpm(it.roundToInt())
+        }
+        "vol" -> NumberInputDialog("Volume", p.volume(s.scene).toFloat(), 0f, 100f, 1f, { typing = null }) {
+            typing = null; vm.setPatchVolume(it.roundToInt())
+        }
+    }
+}
+
+@Composable
+private fun TemplateDialog(s: UiState, vm: AmperoViewModel, onDismiss: () -> Unit) {
+    var saveSlot by remember { mutableStateOf<Int?>(null) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = Panel,
+        title = { Text("Routing", color = TextMain) },
+        text = {
+            Column {
+                Text("Factory Template", color = Dim, fontSize = 13.sp)
+                Routing.TEMPLATES.forEachIndexed { i, n ->
+                    Row(Modifier.fillMaxWidth().clickable { onDismiss(); vm.applyTemplate(i) }.padding(vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically) {
+                        TemplateGlyph(i, Modifier.size(width = 34.dp, height = 18.dp))
+                        Spacer(Modifier.width(12.dp))
+                        Text(n, color = TextMain, fontSize = 16.sp)
+                    }
+                }
+                Spacer(Modifier.height(10.dp))
+                Text("User Template", color = Dim, fontSize = 13.sp)
+                (0 until 5).forEach { i ->
+                    val n = s.userTemplates.getOrNull(i) ?: "Empty"
+                    Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text("${i + 1}. $n", color = if (n == "Empty") Dim else TextMain, fontSize = 15.sp,
+                            modifier = Modifier.weight(1f).clickable(enabled = n != "Empty") { onDismiss(); vm.applyTemplate(5 + i) }.padding(vertical = 6.dp))
+                        Text("Salvar aqui", color = Gold, fontSize = 13.sp, modifier = Modifier.clickable { saveSlot = i }.padding(6.dp))
+                    }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = onDismiss) { Text("Fechar", color = Gold) } },
+    )
+    saveSlot?.let { slot ->
+        TextInputDialog("Salvar routing atual como modelo ${slot + 1}", s.userTemplates.getOrNull(slot)?.takeIf { it != "Empty" } ?: "", 11,
+            onDismiss = { saveSlot = null }) { saveSlot = null; vm.saveUserTemplate(slot, it) }
+    }
+}
+
+/** Small drawing of each routing template. */
+@Composable
+private fun TemplateGlyph(kind: Int, modifier: Modifier) {
+    Canvas(modifier) {
+        val w = size.width; val h = size.height; val st = 1.6.dp.toPx(); val c = Gold
+        val t = h * 0.2f; val b = h * 0.8f; val m = h / 2
+        when (kind) {
+            0 -> { drawLine(c, Offset(0f, t), Offset(w, t), st); drawLine(c, Offset(0f, b), Offset(w, b), st) }
+            1 -> { drawLine(c, Offset(0f, m), Offset(w * 0.2f, m), st); drawLine(c, Offset(w * 0.2f, t), Offset(w * 0.8f, t), st)
+                drawLine(c, Offset(w * 0.2f, b), Offset(w * 0.8f, b), st); drawLine(c, Offset(w * 0.2f, t), Offset(w * 0.2f, b), st)
+                drawLine(c, Offset(w * 0.8f, t), Offset(w * 0.8f, b), st); drawLine(c, Offset(w * 0.8f, m), Offset(w, m), st) }
+            2 -> { drawLine(c, Offset(0f, t), Offset(w * 0.6f, t), st); drawLine(c, Offset(0f, b), Offset(w * 0.6f, b), st)
+                drawLine(c, Offset(w * 0.6f, t), Offset(w * 0.6f, b), st); drawLine(c, Offset(w * 0.6f, m), Offset(w, m), st) }
+            3 -> { drawLine(c, Offset(0f, m), Offset(w * 0.4f, m), st); drawLine(c, Offset(w * 0.4f, t), Offset(w * 0.4f, b), st)
+                drawLine(c, Offset(w * 0.4f, t), Offset(w, t), st); drawLine(c, Offset(w * 0.4f, b), Offset(w, b), st) }
+            else -> { drawLine(c, Offset(0f, t), Offset(w * 0.9f, t), st); drawLine(c, Offset(w * 0.9f, t), Offset(w * 0.9f, m), st)
+                drawLine(c, Offset(w * 0.1f, m), Offset(w * 0.9f, m), st); drawLine(c, Offset(w * 0.1f, m), Offset(w * 0.1f, b), st)
+                drawLine(c, Offset(w * 0.1f, b), Offset(w, b), st) }
         }
     }
 }
 
 // ------------------------------------------------------------------------------------- chain
 
-private val BLOCK: Dp = 44.dp
+private val BLOCK: Dp = 38.dp
+private val ROW1: Dp = 40.dp
+private val ROW2: Dp = 106.dp
+private val NODE: Dp = 26.dp
 
 @Composable
-private fun ChainPanel(slots: List<SlotView>, selected: Int?, onSelect: (Int) -> Unit, onToggle: (Int) -> Unit) {
-    BoxWithConstraints(Modifier.fillMaxWidth().height(170.dp)) {
+private fun ChainPanel(
+    s: UiState, slots: List<SlotView>, r: Routing, vm: AmperoViewModel,
+    selectedPos: Int?, selectedNode: String?, onSelect: (Int) -> Unit, onNode: (String) -> Unit,
+) {
+    val canEdit = s.scene == 0 && s.connected
+    var dragFrom by remember { mutableStateOf<Int?>(null) }
+    var dragOffset by remember { mutableStateOf(Offset.Zero) }
+    var menuPos by remember { mutableStateOf<Int?>(null) }
+    BoxWithConstraints(Modifier.fillMaxWidth().height(146.dp)) {
         val density = LocalDensity.current
         val w = maxWidth
-        val hex = 30.dp
-        val left = hex + 8.dp
-        val right = w - hex - 8.dp
-        val gap = (right - left - BLOCK * 6) / 6
-        val row1 = 58.dp
-        val row2 = 128.dp
-        fun xOf(i: Int): Dp = left + gap / 2 + (BLOCK + gap) * i
+        val left = NODE + 10.dp
+        val right = w - NODE - 10.dp
+        val step = (right - left) / 6
+        fun xOf(col: Int): Dp = left + step * col + (step - BLOCK) / 2
+        fun center(pos: Int): Offset = with(density) {
+            Offset((xOf(pos % 6) + BLOCK / 2).toPx(), (if (pos < 6) ROW1 else ROW2).toPx())
+        }
+        fun posAt(o: Offset): Int = with(density) {
+            val row = if (o.y < ((ROW1 + ROW2) / 2).toPx()) 0 else 1
+            val col = ((o.x - left.toPx()) / step.toPx()).toInt().coerceIn(0, 5)
+            row * 6 + col
+        }
+        fun nodeX(addr: Int): Dp = left + step * addr // boundary before column `addr`
 
-        // frame + connecting line
         Canvas(Modifier.fillMaxSize()) {
             val px = { d: Dp -> with(density) { d.toPx() } }
             val frame = Path().apply {
-                val t = px(10.dp); val b = size.height - px(6.dp); val cut = px(24.dp)
+                val t = px(4.dp); val b = size.height - px(4.dp); val cut = px(20.dp)
                 moveTo(0f, t + cut); lineTo(cut, t); lineTo(size.width - cut, t); lineTo(size.width, t + cut)
                 moveTo(0f, b - cut); lineTo(cut, b); lineTo(size.width - cut, b); lineTo(size.width, b - cut)
             }
             drawPath(frame, Color(0xFF2A2A2E), style = Stroke(px(1.5.dp)))
-            val lw = px(2.5.dp)
-            val y1 = px(row1); val y2 = px(row2)
-            val endX = px(xOf(5) + BLOCK + gap / 2)
-            // row 1
-            drawLine(ChainLine, Offset(px(hex), y1), Offset(endX, y1), lw)
-            drawCircle(ChainLine, px(8.dp), Offset(endX + px(8.dp), y1), style = Stroke(lw))
-            // U-turn to row 2
-            val r = px(14.dp)
-            val midY = (y1 + y2) / 2
-            val loop = Path().apply {
-                moveTo(endX + px(8.dp), y1 + px(8.dp))
-                lineTo(endX + px(8.dp), midY - r)
-                quadraticBezierTo(endX + px(8.dp), midY, endX + px(8.dp) - r, midY)
-                lineTo(px(left) + r, midY)
-                quadraticBezierTo(px(left), midY, px(left), midY + r)
-                lineTo(px(left), y2 - r)
-                quadraticBezierTo(px(left), y2, px(left) + r, y2)
-                lineTo(size.width - px(hex), y2)
+            val lw = px(2.dp)
+            val y1 = px(ROW1); val y2 = px(ROW2)
+            val bColor = if (r.bInactive) Color(0xFF3A372F) else ChainLine
+            val endA = px(right) - px(6.dp)
+            drawLine(ChainLine, Offset(px(NODE) + px(4.dp), y1), Offset(if (r.serial) endA else size.width - px(NODE) - px(4.dp), y1), lw)
+            if (r.serial) {
+                val rr = px(12.dp); val mid = (y1 + y2) / 2; val x0 = px(left) - px(6.dp)
+                drawCircle(ChainLine, px(6.dp), Offset(endA + px(6.dp), y1), style = Stroke(lw))
+                drawPath(Path().apply {
+                    moveTo(endA + px(6.dp), y1 + px(6.dp)); lineTo(endA + px(6.dp), mid - rr)
+                    quadraticBezierTo(endA + px(6.dp), mid, endA + px(6.dp) - rr, mid); lineTo(x0 + rr, mid)
+                    quadraticBezierTo(x0, mid, x0, mid + rr); lineTo(x0, y2 - rr); quadraticBezierTo(x0, y2, x0 + rr, y2)
+                }, ChainLine, style = Stroke(lw, cap = StrokeCap.Round))
+                drawLine(ChainLine, Offset(x0 + rr, y2), Offset(size.width - px(NODE) - px(4.dp), y2), lw)
+            } else {
+                drawLine(bColor, Offset(px(NODE) + px(4.dp), y2), Offset(size.width - px(NODE) - px(4.dp), y2), lw,
+                    pathEffect = if (r.bInactive) PathEffect.dashPathEffect(floatArrayOf(px(4.dp), px(4.dp))) else null)
             }
-            drawPath(loop, ChainLine, style = Stroke(lw, cap = StrokeCap.Round))
+            if (r.hasSplit) {
+                val sx = px(nodeX(r.split))
+                drawPath(Path().apply { moveTo(sx, y1); cubicTo(sx, (y1 + y2) / 2, px(left) - px(6.dp), (y1 + y2) / 2, px(left) - px(6.dp), y2) },
+                    ChainLine, style = Stroke(lw))
+            }
+            if (r.hasMix) {
+                val mx = px(nodeX(r.mix))
+                drawPath(Path().apply { moveTo(px(right) + px(2.dp), y2); cubicTo(px(right), (y1 + y2) / 2, mx, (y1 + y2) / 2, mx, y1) },
+                    ChainLine, style = Stroke(lw))
+            }
         }
-        HexArrowIcon(TextMain, Modifier.size(hex).offset(x = 2.dp, y = row1 - hex / 2))
-        HexArrowIcon(TextMain, Modifier.size(hex).offset(x = w - hex - 2.dp, y = row2 - hex / 2))
+        IoNode("inA", selectedNode, onNode, Modifier.offset(x = 4.dp, y = ROW1 - NODE / 2))
+        if (!r.serial && !r.hasSplit) IoNode("inB", selectedNode, onNode, Modifier.offset(x = 4.dp, y = ROW2 - NODE / 2), dim = r.bInactive)
+        if (!r.serial) IoNode("outA", selectedNode, onNode, Modifier.offset(x = w - NODE - 4.dp, y = ROW1 - NODE / 2))
+        else Box(Modifier.offset(x = right - 12.dp, y = ROW1 - 12.dp).size(24.dp).clickable { onNode("outA") }) {
+            if (selectedNode == "outA") GoldBrackets(Modifier.matchParentSize(), len = 6f)
+        }
+        if (!r.hasMix) IoNode("outB", selectedNode, onNode, Modifier.offset(x = w - NODE - 4.dp, y = ROW2 - NODE / 2), dim = r.bInactive)
+        if (r.hasSplit) SplitMixNode("split", "S", selectedNode, onNode, Modifier.offset(x = nodeX(r.split) - 9.dp, y = ROW1 - 9.dp))
+        if (r.hasMix) SplitMixNode("mix", "M", selectedNode, onNode, Modifier.offset(x = nodeX(r.mix) - 9.dp, y = ROW1 - 9.dp))
 
         slots.forEach { slot ->
-            val row = slot.slot / 6
-            val col = slot.slot % 6
-            val y = if (row == 0) row1 else row2
-            Box(Modifier.offset(x = xOf(col), y = y - BLOCK / 2)) {
-                ChainBlock(slot, slot.slot == selected, onSelect, onToggle)
+            val pos = slot.pos
+            val dragging = dragFrom == pos
+            Box(
+                Modifier.offset {
+                    val base = IntOffset(xOf(pos % 6).roundToPx(), ((if (pos < 6) ROW1 else ROW2) - BLOCK / 2).roundToPx())
+                    if (dragging) IntOffset(base.x + dragOffset.x.roundToInt(), base.y + dragOffset.y.roundToInt()) else base
+                }.zIndex(if (dragging) 2f else 0f)
+                    .pointerInput(pos, canEdit, slot.empty) {
+                        detectTapGestures(onTap = { onSelect(pos) }, onDoubleTap = { if (!slot.empty) vm.toggleSlot(slot.slot) })
+                    }
+                    .pointerInput(pos, canEdit, slot.empty) {
+                        detectDragGesturesAfterLongPress(
+                            onDragStart = { dragFrom = pos; dragOffset = Offset.Zero; onSelect(pos) },
+                            onDragEnd = {
+                                val moved = abs(dragOffset.x) + abs(dragOffset.y)
+                                if (moved < 24.dp.toPx()) menuPos = pos
+                                else if (canEdit && !slot.empty) vm.moveBlock(pos, posAt(center(pos) + dragOffset))
+                                dragFrom = null; dragOffset = Offset.Zero
+                            },
+                            onDragCancel = { dragFrom = null; dragOffset = Offset.Zero },
+                        ) { change, delta -> change.consume(); dragOffset += delta }
+                    },
+            ) {
+                ChainBlock(slot, selected = pos == selectedPos)
+                DropdownMenu(expanded = menuPos == pos, onDismissRequest = { menuPos = null }, modifier = Modifier.background(Panel)) {
+                    if (!slot.empty) {
+                        MenuItem(if (slot.on) "Desligar" else "Ligar", s.connected) { menuPos = null; vm.toggleSlot(slot.slot) }
+                        MenuItem("Copiar") { menuPos = null; vm.copyBlock(pos) }
+                    }
+                    MenuItem("Colar" + (s.clipboard?.let { " (${it.name})" } ?: ""), canEdit && s.clipboard != null) { menuPos = null; vm.pasteBlock(pos) }
+                    if (!slot.empty) MenuItem("Excluir", canEdit) { menuPos = null; vm.clearPos(pos) }
+                    if (!slot.empty) MenuItem("Segure e arraste para mover", false) {}
+                }
             }
         }
     }
 }
 
 @Composable
-private fun ChainBlock(slot: SlotView, selected: Boolean, onSelect: (Int) -> Unit, onToggle: (Int) -> Unit) {
-    val color = if (slot.on) moduleColor(slot.module) else Color(0xFF6A6A70)
-    val gestures = Modifier.pointerInput(slot.slot, slot.empty) {
-        detectTapGestures(onTap = { onSelect(slot.slot) }, onLongPress = { if (!slot.empty) onToggle(slot.slot) })
-    }
-    if (slot.empty) {
-        Box(Modifier.size(BLOCK).then(gestures), contentAlignment = Alignment.Center) {
-            Box(
-                Modifier.size(30.dp).clip(RoundedCornerShape(6.dp)).background(Color(0xFF111113))
-                    .border(1.5.dp, if (selected) Gold else Color(0xFF2E2E33), RoundedCornerShape(6.dp)),
-            )
-        }
-        return
-    }
-    Box(Modifier.size(BLOCK).then(gestures)) {
-        Canvas(Modifier.fillMaxSize()) {
-            val sw = 2.dp.toPx()
-            val inset = 4.dp.toPx()
-            val r = 5.dp.toPx()
-            // border with a gap at the top for the label
-            val path = Path().apply {
-                val l = inset; val t = inset; val rr = size.width - inset; val b = size.height - inset
-                moveTo(l + size.width * 0.12f, t); lineTo(l + r, t); quadraticBezierTo(l, t, l, t + r)
-                lineTo(l, b - r); quadraticBezierTo(l, b, l + r, b); lineTo(rr - r, b); quadraticBezierTo(rr, b, rr, b - r)
-                lineTo(rr, t + r); quadraticBezierTo(rr, t, rr - r, t); lineTo(rr - size.width * 0.12f, t)
-            }
-            drawRect(Color(0xFF0B0B0D), Offset(inset, inset), Size(size.width - 2 * inset, size.height - 2 * inset))
-            drawPath(path, color, style = Stroke(sw, cap = StrokeCap.Round))
-            if (selected) { // gold corner brackets
-                val g = 7.dp.toPx(); val o = 0f; val e = size.width
-                val st = Stroke(2.5.dp.toPx())
-                listOf(
-                    listOf(Offset(o, g), Offset(o, o), Offset(g, o)),
-                    listOf(Offset(e - g, o), Offset(e, o), Offset(e, g)),
-                    listOf(Offset(o, e - g), Offset(o, e), Offset(g, e)),
-                    listOf(Offset(e - g, e), Offset(e, e), Offset(e, e - g)),
-                ).forEach { pts -> drawPath(Path().apply { moveTo(pts[0].x, pts[0].y); lineTo(pts[1].x, pts[1].y); lineTo(pts[2].x, pts[2].y) }, Gold, style = st) }
-            }
-        }
-        ModuleIcon(slot.module, color, Modifier.size(24.dp).align(Alignment.Center).offset(y = 2.dp))
-        Text(
-            short(slot.module), color = TextMain.copy(alpha = if (slot.on) 1f else 0.5f), fontSize = 9.sp, fontWeight = FontWeight.Bold,
-            modifier = Modifier.align(Alignment.TopCenter).offset(y = (-2).dp).background(Bg).padding(horizontal = 1.dp),
-            maxLines = 1,
-        )
+private fun IoNode(kind: String, selected: String?, onNode: (String) -> Unit, modifier: Modifier, dim: Boolean = false) {
+    Box(modifier.size(NODE).clickable { onNode(kind) }, contentAlignment = Alignment.Center) {
+        HexArrowIcon(if (dim) Dim.copy(alpha = 0.5f) else TextMain, Modifier.size(NODE))
+        if (selected == kind) GoldBrackets(Modifier.matchParentSize(), len = 6f)
     }
 }
 
-private fun short(module: String): String = when (module.uppercase()) {
+@Composable
+private fun SplitMixNode(kind: String, letter: String, selected: String?, onNode: (String) -> Unit, modifier: Modifier) {
+    Box(modifier.size(18.dp).clip(CircleShape).background(Bg).border(2.dp, ChainLine, CircleShape).clickable { onNode(kind) },
+        contentAlignment = Alignment.Center) {
+        Text(letter, color = Gold, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+        if (selected == kind) GoldBrackets(Modifier.matchParentSize(), len = 5f)
+    }
+}
+
+@Composable
+private fun ChainBlock(slot: SlotView, selected: Boolean) {
+    if (slot.empty) {
+        Box(Modifier.size(BLOCK), contentAlignment = Alignment.Center) {
+            Box(Modifier.size(26.dp).clip(RoundedCornerShape(5.dp)).background(Color(0xFF111113))
+                .border(1.5.dp, Color(0xFF2E2E33), RoundedCornerShape(5.dp)))
+            if (selected) GoldBrackets(Modifier.matchParentSize(), len = 7f)
+        }
+        return
+    }
+    val color = if (slot.on) moduleColor(slot.module) else Color(0xFF5E5E64)
+    Box(Modifier.size(BLOCK)) {
+        Canvas(Modifier.fillMaxSize()) {
+            val sw = 1.6.dp.toPx()
+            val inset = 4.dp.toPx()
+            val r = 3.dp.toPx()
+            val l = inset; val t = inset; val rr = size.width - inset; val b = size.height - inset
+            val gap = size.width * 0.2f
+            val path = Path().apply {
+                moveTo(l + gap * 0.4f, t); lineTo(l + r, t); quadraticBezierTo(l, t, l, t + r)
+                lineTo(l, b - r); quadraticBezierTo(l, b, l + r, b); lineTo(rr - r, b); quadraticBezierTo(rr, b, rr, b - r)
+                lineTo(rr, t + r); quadraticBezierTo(rr, t, rr - r, t); lineTo(rr - gap * 0.4f, t)
+            }
+            drawRect(Color(0xFF0B0B0D), Offset(inset, inset), Size(size.width - 2 * inset, size.height - 2 * inset))
+            drawPath(path, color, style = Stroke(sw, cap = StrokeCap.Round))
+        }
+        ModuleIcon(slot.module, color, Modifier.size(20.dp).align(Alignment.Center).offset(y = 2.dp))
+        Text(short(slot.module), color = if (slot.on) TextMain else Dim, fontSize = 8.sp, fontWeight = FontWeight.Bold,
+            modifier = Modifier.align(Alignment.TopCenter).offset(y = (-1).dp), maxLines = 1)
+        if (selected) GoldBrackets(Modifier.matchParentSize(), len = 7f)
+    }
+}
+
+fun short(module: String): String = when (module.uppercase()) {
     "PRE AMP" -> "PRE"
     "FX LOOP" -> "LOOP"
     "FX SND" -> "SND"
@@ -342,35 +579,37 @@ private fun short(module: String): String = when (module.uppercase()) {
 private fun BlockControls(s: UiState, slot: SlotView, vm: AmperoViewModel, openFxSelect: (Int) -> Unit) {
     val color = moduleColor(slot.module)
     val p = s.preset ?: return
-    Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
         Box(
-            Modifier.size(54.dp).clip(RoundedCornerShape(6.dp)).background(if (slot.on) color.copy(alpha = 0.18f) else PanelHi)
+            Modifier.size(46.dp).clip(RoundedCornerShape(4.dp)).background(if (slot.on) Color(0xFF16323F) else PanelHi)
                 .clickable(enabled = s.connected) { vm.toggleSlot(slot.slot) },
             contentAlignment = Alignment.Center,
-        ) { PowerIcon(if (slot.on) color else Dim, Modifier.size(32.dp)) }
-        Spacer(Modifier.width(10.dp))
+        ) { PowerIcon(if (slot.on) Color(0xFF1FA8E0) else Dim, Modifier.size(28.dp)) }
+        Spacer(Modifier.width(8.dp))
         Row(
-            Modifier.weight(1f).height(54.dp).clip(RoundedCornerShape(6.dp)).background(Panel)
-                .clickable { openFxSelect(slot.slot) }.padding(horizontal = 16.dp),
+            Modifier.weight(1f).height(46.dp).clip(RoundedCornerShape(4.dp)).background(Panel)
+                .clickable { if (s.scene == 0) openFxSelect(slot.pos) else vm.toast("Troque de efeito na Cena 1") }
+                .padding(horizontal = 14.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(slot.alg?.name ?: "Efeito 0x%08X".format(slot.code), color = TextMain, fontSize = 18.sp,
+            Text(slot.alg?.name ?: "Efeito 0x%08X".format(slot.code), color = TextMain, fontSize = 17.sp,
                 maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-            DoubleChevronIcon(Gold, Modifier.size(26.dp))
+            DoubleChevronIcon(Gold, Modifier.size(22.dp))
         }
     }
-    Spacer(Modifier.height(16.dp))
+    Spacer(Modifier.height(14.dp))
     val widgets = slot.alg?.widgets.orEmpty()
     if (widgets.isEmpty()) Text("Sem parâmetros conhecidos para este efeito.", color = Dim, fontSize = 12.sp, modifier = Modifier.padding(16.dp))
     widgets.chunked(3).forEach { row ->
-        Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 8.dp)) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp)) {
             row.forEach { w ->
                 Box(Modifier.weight(1f), contentAlignment = Alignment.TopCenter) {
                     val v = p.param(s.scene, slot.slot, w.id)
-                    if (w.type == 3) {
-                        ToggleControl(w, v, color, s.connected) { vm.setParam(slot.slot, w.id, it) }
-                    } else {
-                        Knob(w, v, color, s.connected, key = "${s.currentIndex}:${slot.slot}:${slot.code}:${w.id}") { vm.setParam(slot.slot, w.id, it) }
+                    val key = "${s.currentIndex}:${slot.slot}:${slot.code}:${w.id}"
+                    when {
+                        w.isSwitch -> ToggleControl(w, v, color, s.connected) { vm.setParam(slot.slot, w.id, it) }
+                        w.isSelector -> SelectorControl(w, v, color, s.connected) { vm.setParam(slot.slot, w.id, it) }
+                        else -> Knob(w, v, color, s.connected, key) { vm.setParam(slot.slot, w.id, it) }
                     }
                 }
             }
@@ -380,67 +619,74 @@ private fun BlockControls(s: UiState, slot: SlotView, vm: AmperoViewModel, openF
 }
 
 @Composable
-private fun EmptySlotBar(slot: Int, openFxSelect: (Int) -> Unit) {
+private fun EmptySlotBar(pos: Int, canEdit: Boolean, openFxSelect: (Int) -> Unit) {
     Row(
-        Modifier.fillMaxWidth().padding(horizontal = 14.dp).height(54.dp).clip(RoundedCornerShape(6.dp)).background(Panel)
-            .clickable { openFxSelect(slot) }.padding(horizontal = 16.dp),
+        Modifier.fillMaxWidth().padding(horizontal = 16.dp).height(46.dp).clip(RoundedCornerShape(4.dp)).background(Panel)
+            .clickable(enabled = canEdit) { openFxSelect(pos) }.padding(horizontal = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text("Bloco ${slot + 1} vazio — escolher efeito", color = Dim, fontSize = 16.sp, modifier = Modifier.weight(1f))
-        DoubleChevronIcon(Gold, Modifier.size(26.dp))
+        PlusIcon(Dim, Modifier.size(18.dp))
+        Spacer(Modifier.width(10.dp))
+        Text(if (canEdit) "${positionLabel(pos)} vazio — escolher efeito" else "Adicione efeitos na Cena 1", color = Dim, fontSize = 16.sp,
+            modifier = Modifier.weight(1f))
+        DoubleChevronIcon(Gold, Modifier.size(22.dp))
     }
 }
 
-private fun fmt(w: Widget, v: Float): String = if (w.step >= 1f) v.roundToInt().toString() else "%.1f".format(v)
+fun fmtValue(w: Widget, v: Float): String = if (w.step >= 1f) v.roundToInt().toString() else if (w.step >= 0.1f) "%.1f".format(v) else "%.2f".format(v)
 
-/** Rotary knob (drag up/down). Label on top, value below, in the block colour. */
+/** Rotary knob: drag up/down to turn, tap to type a value. */
 @Composable
 fun Knob(w: Widget, value: Float, color: Color, enabled: Boolean, key: String, onChange: (Float) -> Unit) {
     var dragging by remember(key) { mutableStateOf(false) }
     var local by remember(key) { mutableFloatStateOf(value) }
+    var typing by remember { mutableStateOf(false) }
     if (!dragging) local = value
     val range = (w.max - w.min).takeIf { it > 0f } ?: 1f
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
         Text(w.name, color = color, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
         Spacer(Modifier.height(6.dp))
         Box(
-            Modifier.size(84.dp).pointerInput(key, enabled) {
-                if (!enabled) return@pointerInput
-                var acc = 0f
-                detectVerticalDragGestures(
-                    onDragStart = { dragging = true; acc = local },
-                    onDragEnd = { dragging = false },
-                    onDragCancel = { dragging = false },
-                ) { _, dy ->
-                    acc = (acc - dy * range / (200.dp.toPx())).coerceIn(w.min, w.max)
-                    val snapped = (Math.round((acc - w.min) / w.step) * w.step + w.min).coerceIn(w.min, w.max)
-                    if (snapped != local) { local = snapped; onChange(snapped) }
-                }
-            },
+            Modifier.size(76.dp)
+                .pointerInput(key, enabled) { if (enabled) detectTapGestures(onTap = { typing = true }) }
+                .pointerInput(key, enabled) {
+                    if (!enabled) return@pointerInput
+                    var acc = 0f
+                    detectVerticalDragGestures(
+                        onDragStart = { dragging = true; acc = local },
+                        onDragEnd = { dragging = false },
+                        onDragCancel = { dragging = false },
+                    ) { _, dy ->
+                        acc = (acc - dy * range / (220.dp.toPx())).coerceIn(w.min, w.max)
+                        val snapped = (Math.round((acc - w.min) / w.step) * w.step + w.min).coerceIn(w.min, w.max)
+                        if (snapped != local) { local = snapped; onChange(snapped) }
+                    }
+                },
         ) {
             Canvas(Modifier.fillMaxSize()) {
-                val ring = 6.dp.toPx()
+                val ring = 5.dp.toPx()
                 val r = size.minDimension / 2 - ring / 2
                 val tl = Offset(center.x - r, center.y - r)
                 val sz = Size(2 * r, 2 * r)
                 val frac = ((local - w.min) / range).coerceIn(0f, 1f)
-                drawCircle(Color(0xFF1A1A1E), r + ring / 2)
+                drawCircle(Color(0xFF17171A), r + ring / 2)
                 drawArc(color, 125f, 290f * frac, false, tl, sz, style = Stroke(ring, cap = StrokeCap.Round))
                 val inner = r - ring
-                drawCircle(Brush.radialGradient(listOf(Color(0xFF45454C), Color(0xFF232327)), center = Offset(center.x - inner * 0.3f, center.y - inner * 0.35f), radius = inner * 1.3f), inner)
+                drawCircle(Brush.radialGradient(listOf(Color(0xFF45454C), Color(0xFF222226)), center = Offset(center.x - inner * 0.3f, center.y - inner * 0.35f), radius = inner * 1.3f), inner)
                 val ang = Math.toRadians(125.0 + 290.0 * frac)
                 val a = inner * 0.25f; val b = inner * 0.62f
                 drawLine(color, Offset(center.x + (a * cos(ang)).toFloat(), center.y + (a * sin(ang)).toFloat()),
-                    Offset(center.x + (b * cos(ang)).toFloat(), center.y + (b * sin(ang)).toFloat()), 3.dp.toPx(), StrokeCap.Round)
+                    Offset(center.x + (b * cos(ang)).toFloat(), center.y + (b * sin(ang)).toFloat()), 2.5.dp.toPx(), StrokeCap.Round)
                 if (frac == 0f) {
                     val d = Math.toRadians(125.0)
-                    drawCircle(color, 3.dp.toPx(), Offset(center.x + (r * cos(d)).toFloat(), center.y + (r * sin(d)).toFloat()))
+                    drawCircle(color, 2.5.dp.toPx(), Offset(center.x + (r * cos(d)).toFloat(), center.y + (r * sin(d)).toFloat()))
                 }
             }
         }
         Spacer(Modifier.height(6.dp))
-        Text(fmt(w, local), color = color, fontSize = 15.sp)
+        Text(fmtValue(w, local), color = color, fontSize = 15.sp, modifier = Modifier.clickable(enabled = enabled) { typing = true })
     }
+    if (typing) NumberInputDialog(w.name, local, w.min, w.max, w.step, { typing = false }) { typing = false; local = it; onChange(it) }
 }
 
 @Composable
@@ -448,33 +694,128 @@ private fun ToggleControl(w: Widget, value: Float, color: Color, enabled: Boolea
     val on = value > (w.min + w.max) / 2
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
         Text(w.name, color = color, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        Spacer(Modifier.height(26.dp))
+        Spacer(Modifier.height(24.dp))
         Box(
-            Modifier.width(64.dp).height(34.dp).clip(RoundedCornerShape(17.dp)).background(if (on) color else Color(0xFF48484E))
+            Modifier.width(58.dp).height(30.dp).clip(RoundedCornerShape(15.dp)).background(if (on) color else Color(0xFF48484E))
                 .clickable(enabled = enabled) { onChange(if (on) w.min else w.max) },
             contentAlignment = if (on) Alignment.CenterEnd else Alignment.CenterStart,
-        ) { Box(Modifier.padding(3.dp).size(28.dp).clip(RoundedCornerShape(14.dp)).background(Color.White)) }
+        ) { Box(Modifier.padding(3.dp).size(24.dp).clip(CircleShape).background(Color.White)) }
         Spacer(Modifier.height(24.dp))
         Text(if (on) "On" else "Off", color = color, fontSize = 15.sp)
     }
 }
 
 @Composable
-private fun PatchSettingsTab(s: UiState) {
-    val p = s.preset
-    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        SettingRow("Cena atual", p?.sceneNames()?.getOrNull(s.scene) ?: "—")
-        SettingRow("BPM", p?.bpm(s.scene)?.toString() ?: "—")
-        SettingRow("Volume do patch", p?.volume(s.scene)?.toString() ?: "—")
-        SettingRow("Blocos ocupados", p?.let { d -> (0 until PresetDump.SLOTS).count { !d.isEmpty(it) }.toString() } ?: "—")
-        Text("Edição de BPM, volume e MIDI do patch chega depois de validar esses comandos com a pedaleira.", color = Dim, fontSize = 12.sp)
+private fun SelectorControl(w: Widget, value: Float, color: Color, enabled: Boolean, onChange: (Float) -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    val options = w.options
+    val idx = ((value - w.min) / w.step).roundToInt()
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(w.name, color = color, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Spacer(Modifier.height(24.dp))
+        Row(
+            Modifier.height(32.dp).clip(RoundedCornerShape(4.dp)).background(Panel).clickable(enabled = enabled) { open = true }
+                .padding(horizontal = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(options.getOrElse(idx) { fmtValue(w, value) }, color = TextMain, fontSize = 14.sp, maxLines = 1)
+            Spacer(Modifier.width(6.dp))
+            ChevronIcon(false, Dim, Modifier.size(10.dp))
+        }
+        Spacer(Modifier.height(22.dp))
+    }
+    if (open) ChoiceDialog(w.name, options.ifEmpty { (0..((w.max - w.min) / w.step).roundToInt()).map { fmtValue(w, w.min + it * w.step) } },
+        idx, onDismiss = { open = false }) { open = false; onChange(w.min + it * w.step) }
+}
+
+// ----------------------------------------------------------------------------- routing nodes
+
+@Composable
+private fun RoutingNodePanel(kind: String, s: UiState, vm: AmperoViewModel) {
+    val p = s.preset ?: return
+    val r = p.routing
+    val edit = s.scene == 0 && s.connected
+    Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp)) {
+        when (kind) {
+            "inA", "inB" -> {
+                val chain = if (kind == "inA") 0 else 1
+                SectionLabel(if (chain == 0) "Input A" else "Input B")
+                val list = if (chain == 0) Routing.INPUT_A else Routing.INPUT_B
+                PickerRow("Source", list, r.input(chain), edit) { vm.setRouteInput(chain, it) }
+                if (r.input(chain) < 5) {
+                    PickerRow("Input Channel", Routing.INPUT_CHANNEL, r.inputParam(chain, 0).roundToInt(), edit) {
+                        vm.setRouteInputParam(chain, 0, it.toFloat())
+                    }
+                    val lv = r.inputParam(chain, 1)
+                    LabeledBar("Level", dbText(lv), lv, -61f, 20f, edit) { vm.setRouteInputParam(chain, 1, it.roundToInt().toFloat()) }
+                }
+                if (chain == 1 && !r.hasSplit && edit) TextButton(onClick = { vm.setSplitNode(3) }) { Text("Adicionar Split (A → B)", color = Gold) }
+            }
+            "outA", "outB" -> {
+                val chain = if (kind == "outA") 0 else 1
+                SectionLabel(if (chain == 0) "Output A" else "Output B")
+                val list = if (chain == 0) Routing.OUTPUT_A else Routing.OUTPUT_B
+                val cur = list.indexOfFirst { it.first == r.output(chain) }
+                PickerRow("Output To", list.map { it.second }, cur, edit) { vm.setRouteOutput(chain, list[it].first) }
+                if (!(chain == 0 && r.serial) && r.output(chain) != 3) {
+                    val lv = r.outputParam(chain, 0)
+                    LabeledBar("Output Level", dbText(lv), lv, -61f, 20f, edit) { vm.setRouteOutputParam(chain, 0, it.roundToInt().toFloat()) }
+                    Spacer(Modifier.height(18.dp))
+                    val pan = r.outputParam(chain, 1)
+                    LabeledBar("Pan", panText(pan), pan, -50f, 50f, edit) { vm.setRouteOutputParam(chain, 1, it.roundToInt().toFloat()) }
+                }
+                if (chain == 1 && !r.hasMix && edit) TextButton(onClick = { vm.setMixNode(5) }) { Text("Adicionar Mix (B → A)", color = Gold) }
+            }
+            "split" -> {
+                SectionLabel("Split")
+                PickerRow("Mode", listOf("I", "II"), r.splitMode, edit) { vm.setSplitMode(it) }
+                val labels = if (r.splitMode == 0) listOf("Level to A" to (0f to 100f), "Level to B" to (0f to 100f))
+                else listOf("Level to A" to (0f to 100f), "Balance A" to (-50f to 50f), "Level to B" to (0f to 100f), "Balance B" to (-50f to 50f))
+                labels.forEachIndexed { i, (n, rng) ->
+                    val v = r.splitParam(i)
+                    LabeledBar(n, if (rng.first < 0) panText(v) else v.roundToInt().toString(), v, rng.first, rng.second, edit) {
+                        vm.setSplitParam(i, it.roundToInt().toFloat())
+                    }
+                    Spacer(Modifier.height(16.dp))
+                }
+                NodeMoveRow("Posição do Split", r.split, edit) { vm.setSplitNode(it) }
+                TextButton(enabled = edit, onClick = { vm.setSplitNode(-1) }) { Text("Remover Split", color = Gold) }
+            }
+            "mix" -> {
+                SectionLabel("Mix")
+                listOf("A Level" to (0f to 100f), "A Pan" to (-50f to 50f), "B Level" to (0f to 100f), "B Pan" to (-50f to 50f))
+                    .forEachIndexed { i, (n, rng) ->
+                        val v = r.mixParam(i)
+                        LabeledBar(n, if (rng.first < 0) panText(v) else v.roundToInt().toString(), v, rng.first, rng.second, edit) {
+                            vm.setMixParam(i, it.roundToInt().toFloat())
+                        }
+                        Spacer(Modifier.height(16.dp))
+                    }
+                ToggleRow("B Polarity", "Inverte a fase da cadeia B", r.mixParam(4) == 1f, edit) { vm.setMixParam(4, if (it) 1f else 0f) }
+                val m = r.mixParam(5)
+                LabeledBar("Master", m.roundToInt().toString(), m, 0f, 100f, edit) { vm.setMixParam(5, it.roundToInt().toFloat()) }
+                ToggleRow("Master Sum", null, r.mixParam(6) == 1f, edit) { vm.setMixParam(6, if (it) 1f else 0f) }
+                NodeMoveRow("Posição do Mix", r.mix, edit) { vm.setMixNode(it) }
+                TextButton(enabled = edit, onClick = { vm.setMixNode(-1) }) { Text("Remover Mix", color = Gold) }
+            }
+        }
+        if (!edit) Text("Routing só pode ser editado na Cena 1.", color = Dim, fontSize = 12.sp, modifier = Modifier.padding(top = 8.dp))
     }
 }
 
 @Composable
-fun SettingRow(label: String, value: String) {
-    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(6.dp)).background(Panel).padding(16.dp)) {
-        Text(label, color = TextMain, modifier = Modifier.weight(1f))
-        Text(value, color = Gold)
+private fun NodeMoveRow(label: String, addr: Int, enabled: Boolean, onMove: (Int) -> Unit) {
+    Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(label, color = TextMain, fontSize = 16.sp, modifier = Modifier.weight(1f))
+        Box(Modifier.size(36.dp).clickable(enabled = enabled && addr > 0) { onMove(addr - 1) }, contentAlignment = Alignment.Center) {
+            ChevronIcon(true, if (addr > 0) Gold else Dim, Modifier.size(18.dp))
+        }
+        Text(if (addr == 0) "antes de A1" else "após A$addr", color = Gold, fontSize = 15.sp)
+        Box(Modifier.size(36.dp).clickable(enabled = enabled && addr < 6) { onMove(addr + 1) }, contentAlignment = Alignment.Center) {
+            ChevronIcon(false, if (addr < 6) Gold else Dim, Modifier.size(18.dp))
+        }
     }
 }
+
+fun dbText(v: Float): String = if (v <= -61f) "Mute" else "${v.roundToInt()}dB"
+fun panText(v: Float): String = when { v < 0 -> "L${(-v).roundToInt()}"; v > 0 -> "R${v.roundToInt()}"; else -> "Center" }

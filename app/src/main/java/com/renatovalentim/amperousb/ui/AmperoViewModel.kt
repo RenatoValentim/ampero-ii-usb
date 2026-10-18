@@ -2,26 +2,35 @@ package com.renatovalentim.amperousb.ui
 
 import android.app.Application
 import android.content.Context
+import android.os.Handler
+import android.os.Looper
 import androidx.lifecycle.AndroidViewModel
 import com.renatovalentim.amperousb.data.Alg
 import com.renatovalentim.amperousb.data.AlgCatalog
 import com.renatovalentim.amperousb.protocol.AmperoMessage
 import com.renatovalentim.amperousb.protocol.Commands
+import com.renatovalentim.amperousb.protocol.ExpRange
+import com.renatovalentim.amperousb.protocol.FsFunctions
+import com.renatovalentim.amperousb.protocol.MidiMsg
+import com.renatovalentim.amperousb.protocol.Modules
 import com.renatovalentim.amperousb.protocol.PresetDump
 import com.renatovalentim.amperousb.transport.AmperoConnection
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
 
 /** One block of the signal chain as shown on screen. */
 data class SlotView(
-    val slot: Int,
+    val pos: Int, // chain position 0..11 (A1..B6)
+    val slot: Int, // physical slot used in commands
     val code: Int,
     val module: String,
     val alg: Alg?,
     val on: Boolean,
 ) {
-    val empty: Boolean get() = code == -1
+    val empty: Boolean get() = code == -1 || module.isEmpty()
 }
 
 data class DrumState(
@@ -32,30 +41,61 @@ data class DrumState(
     val style: Int = 0,
 )
 
+/** Raw global setting groups (byte n-1 = field n) plus the EXP/CTRL jack block and the global EQ. */
+data class GlobalState(
+    val io: IntArray = IntArray(18),
+    val usb: IntArray = IntArray(9),
+    val midi: IntArray = IntArray(9),
+    val display: IntArray = IntArray(13),
+    val jackType: Int = 0,
+    val jackSingle: Int = FsFunctions.TAP,
+    val jackDual: IntArray = intArrayOf(FsFunctions.BANK_PREV, FsFunctions.BANK_NEXT),
+    val patchFsFunc: Int = 51,
+    val globalTempo: Boolean = false,
+    val globalBpm: Int = 120,
+    val eqOn: Boolean = false,
+    val eqOutput: Int = 0,
+    val eq: FloatArray = FloatArray(35),
+    val loaded: Set<Int> = emptySet(),
+)
+
 data class UiState(
     val connected: Boolean = false,
     val deviceName: String? = null,
+    val firmware: String? = null,
     val currentIndex: Int? = null,
     val names: List<String> = emptyList(),
+    val styles: List<String> = emptyList(),
     val edited: Boolean = false,
     val preset: PresetDump? = null,
     val presetVersion: Int = 0, // bumps whenever the preset content changes
     val scene: Int = 0,
-    val selectedSlot: Int? = null,
+    val selectedPos: Int? = null,
     val log: List<String> = emptyList(),
     val perBank: Int = 4,
     val drum: DrumState = DrumState(),
+    val global: GlobalState = GlobalState(),
+    val userTemplates: List<String> = emptyList(),
+    val irNames: List<String> = emptyList(),
+    val clipboard: SlotClip? = null,
+    val toast: String? = null,
 ) {
     val currentName: String? get() = preset?.name ?: currentIndex?.let { names.getOrNull(it) }
 
     fun slots(catalog: AlgCatalog): List<SlotView> {
         val p = preset ?: return emptyList()
-        return (0 until PresetDump.SLOTS).map { s ->
-            val code = p.slotCode(s)
-            SlotView(s, code, if (code == -1) "" else catalog.moduleOf(code), catalog[code], p.isOn(scene, s))
+        return (0 until PresetDump.SLOTS).map { pos ->
+            val slot = p.slotAt(pos)
+            val empty = p.isEmpty(slot)
+            val code = if (empty) -1 else p.slotCode(slot)
+            val module = if (empty) "" else catalog.moduleOf(code).ifEmpty { Modules.name(p.module(slot)) }
+            SlotView(pos, slot, code, module, catalog[code], !empty && p.isOn(scene, slot))
         }
     }
 }
+
+/** A copied block (for paste into another position or patch). */
+data class SlotClip(val module: Int, val code: Int, val on: Boolean, val params: FloatArray, val name: String)
 
 class AmperoViewModel(app: Application) : AndroidViewModel(app), AmperoConnection.Listener {
 
@@ -65,7 +105,7 @@ class AmperoViewModel(app: Application) : AndroidViewModel(app), AmperoConnectio
 
     private val prefs = app.getSharedPreferences("ampero", Context.MODE_PRIVATE)
     private val connection = AmperoConnection(app, this)
-    private var slotStatesTail: ByteArray? = null
+    private val main = Handler(Looper.getMainLooper())
 
     init {
         val cached = prefs.getString("names", null)?.split('\n')
@@ -76,15 +116,21 @@ class AmperoViewModel(app: Application) : AndroidViewModel(app), AmperoConnectio
 
     override fun onCleared() = connection.stop()
 
-    // ---------------------------------------------------------------- actions
+    private fun send(frames: List<ByteArray>): Boolean = connection.send(frames)
+    private fun bump() = _state.update { it.copy(presetVersion = it.presetVersion + 1) }
+    private inline fun withPreset(block: (PresetDump) -> Unit) { _state.value.preset?.let { block(it); bump() } }
+    fun toast(msg: String?) = _state.update { it.copy(toast = msg) }
+
+    // ------------------------------------------------------------------ patches
 
     fun reconnect() = connection.scan()
 
-    /** Loads the patch on the pedal; the pedal answers with the full preset. */
+    /** Loads a patch like the editor: select, then fetch its data. */
     fun selectPatch(index: Int) {
         val i = index.mod(Commands.PRESET_COUNT)
-        if (connection.send(Commands.loadPatchData(i))) {
-            _state.update { it.copy(currentIndex = i, edited = false) }
+        if (send(Commands.selectPatch(i))) {
+            _state.update { it.copy(currentIndex = i, edited = false, scene = 0) }
+            main.postDelayed({ send(Commands.loadPatchData(i)) }, 200)
             log("→ patch ${label(i)}")
         }
     }
@@ -93,75 +139,397 @@ class AmperoViewModel(app: Application) : AndroidViewModel(app), AmperoConnectio
     fun previous() = _state.value.currentIndex?.let { selectPatch(it - 1) } ?: refreshAll()
 
     fun refreshAll() {
-        connection.send(Commands.requestCurrentIndex())
-        connection.send(Commands.requestScene())
+        send(Commands.requestCurrentIndex())
+        send(Commands.requestScene())
     }
 
     fun loadNames() {
         log("Pedindo lista de patches…")
-        connection.send(Commands.requestPresetList())
+        send(Commands.requestPresetList())
     }
 
-    fun selectSlot(slot: Int?) = _state.update { it.copy(selectedSlot = slot) }
+    fun savePatch(index: Int, name: String) {
+        if (send(Commands.savePatch(index, name))) {
+            log("→ salvar em ${label(index)} \"$name\"")
+            val cur = _state.value.currentIndex
+            _state.update { s ->
+                s.copy(edited = false, names = s.names.toMutableList().also { if (index in it.indices) it[index] = name })
+            }
+            if (index == cur) withPreset { it.name = name } else main.postDelayed({ selectPatch(index) }, 300)
+            main.postDelayed({ loadNames() }, 600)
+            toast("Patch salvo em ${patchLabel(index, _state.value.perBank)}")
+        }
+    }
+
+    fun renamePatch(index: Int, name: String) {
+        if (send(Commands.renamePatch(index, name))) {
+            _state.update { s -> s.copy(names = s.names.toMutableList().also { if (index in it.indices) it[index] = name }) }
+            if (index == _state.value.currentIndex) withPreset { it.name = name }
+            log("→ renomear ${label(index)} \"$name\"")
+        }
+    }
+
+    fun setStyle(index: Int, style: String) {
+        if (send(Commands.setStyle(index, style))) {
+            _state.update { s -> s.copy(styles = s.styles.toMutableList().also { if (index in it.indices) it[index] = style }) }
+        }
+    }
+
+    fun copyPatch(dst: Int, src: Int) {
+        if (send(Commands.copyPatch(dst, src))) {
+            _state.update { s -> s.copy(names = s.names.toMutableList().also { if (dst in it.indices && src in it.indices) it[dst] = it[src] }) }
+            log("→ copiar ${label(src)} para ${patchLabel(dst, _state.value.perBank)}")
+            main.postDelayed({ loadNames() }, 500)
+        }
+    }
+
+    fun movePatch(dst: Int, src: Int) {
+        if (send(Commands.movePatch(dst, src))) {
+            log("→ mover ${label(src)} para ${patchLabel(dst, _state.value.perBank)}")
+            main.postDelayed({ loadNames(); refreshAll() }, 500)
+        }
+    }
+
+    fun deletePatch(index: Int) {
+        if (send(Commands.deletePatch(index))) {
+            _state.update { s -> s.copy(names = s.names.toMutableList().also { if (index in it.indices) it[index] = "Empty" }) }
+            log("→ apagar ${patchLabel(index, _state.value.perBank)}")
+            if (index == _state.value.currentIndex) main.postDelayed({ send(Commands.loadPatchData(index)) }, 300)
+            main.postDelayed({ loadNames() }, 600)
+        }
+    }
+
+    // ------------------------------------------------------------------- scenes
 
     fun selectScene(scene: Int) {
-        if (connection.send(Commands.selectScene(scene))) {
+        if (send(Commands.selectScene(scene))) {
             _state.update { it.copy(scene = scene, presetVersion = it.presetVersion + 1) }
             log("→ cena ${scene + 1}")
         }
     }
 
+    fun renameScene(scene: Int, name: String) {
+        if (send(Commands.setSceneName(scene, name))) withPreset { it.setSceneName(scene, name) }
+    }
+
+    fun setPatchVolume(v: Int) {
+        val s = _state.value
+        if (send(Commands.setPatchVolume(s.scene, v))) withPreset { it.setVolume(s.scene, v) }
+    }
+
+    fun setPatchBpm(v: Int) {
+        val s = _state.value
+        if (s.global.globalTempo) {
+            if (send(Commands.setGlobalBpm(v))) _state.update { it.copy(global = it.global.copy(globalBpm = v)) }
+            return
+        }
+        if (send(Commands.setPatchBpm(s.scene, v))) withPreset { it.setBpm(s.scene, v) }
+    }
+
+    fun shownBpm(s: UiState): Int? = if (s.global.globalTempo) s.global.globalBpm else s.preset?.bpm(s.scene)
+
+    // -------------------------------------------------------------------- chain
+
+    fun selectPos(pos: Int?) = _state.update { it.copy(selectedPos = pos) }
+
     fun toggleSlot(slot: Int) {
         val s = _state.value
         val p = s.preset ?: return
         if (p.isEmpty(slot)) return
-        val states = p.states(s.scene)
-        states[slot] = !states[slot]
-        if (connection.send(Commands.setSlotStates(s.scene, states, slotStatesTail))) {
-            p.setStates(s.scene, states)
-            _state.update { it.copy(presetVersion = it.presetVersion + 1) }
-            log("→ bloco ${slot + 1} ${if (states[slot]) "ligado" else "desligado"}")
-        }
+        val states = p.setOn(s.scene, slot, !p.isOn(s.scene, slot))
+        send(Commands.setSlotStates(s.scene, states))
+        bump()
+        log("→ bloco ${p.positionOf(slot) + 1} ${if (states[slot]) "ligado" else "desligado"}")
     }
 
     fun setParam(slot: Int, id: Int, value: Float) {
         val s = _state.value
-        if (connection.send(Commands.setParam(slot, id, value))) {
-            s.preset?.setParam(s.scene, slot, id, value)
-            _state.update { it.copy(presetVersion = it.presetVersion + 1) }
+        if (send(Commands.setParam(slot, id, value))) withPreset { it.setParam(s.scene, slot, id, value) }
+    }
+
+    /** IR + Sound Clone blocks are limited to 2 per patch. */
+    fun canPlace(pos: Int, module: Int): Boolean {
+        val p = _state.value.preset ?: return false
+        if (module != 7 && module != 16) return true
+        val slot = p.slotAt(pos)
+        val current = if (!p.isEmpty(slot) && (p.module(slot) == 7 || p.module(slot) == 16)) 1 else 0
+        return p.countModule(7) + p.countModule(16) - current < 2
+    }
+
+    /** Put an effect model at a chain position (scene 1 only, like the editor). */
+    fun placeAlg(pos: Int, alg: Alg) {
+        val s = _state.value
+        val p = s.preset ?: return
+        if (s.scene != 0) { toast("Troque de efeito na Cena 1"); return }
+        val module = Modules.byteFor(alg.module, alg.code)
+        if (module < 0) return
+        if (!canPlace(pos, module)) { toast("Máximo de 2 blocos IR/Clone por patch"); return }
+        val slot = p.slotAt(pos)
+        if (send(Commands.setAlgorithm(slot, module, alg.code, true))) {
+            p.setSlot(slot, module, alg.code)
+            alg.widgets.forEach { w -> p.setParamAllScenes(slot, w.id, w.default) }
+            p.setOn(0, slot, true)
+            // quick access / EXP targets on this slot go back to the first parameter
+            for (i in 0 until 3) if (p.quickTarget(i) == pos) p.setQuick(i, pos, 0)
+            _state.update { it.copy(selectedPos = pos, edited = true, presetVersion = it.presetVersion + 1) }
+            log("→ ${positionLabel(pos)}: ${alg.name}")
         }
     }
 
-    /** Experimental: put another effect model in a slot (edit buffer only, not saved). */
-    fun changeAlg(slot: Int, code: Int) {
-        if (connection.send(Commands.changeAlg(slot, code))) {
-            log("→ bloco ${slot + 1}: ${catalog[code]?.name ?: "0x%08X".format(code)}")
-            // mirror locally (the pedal resets the new model to its defaults)
-            _state.value.preset?.let { p ->
-                p.setSlotCode(slot, code)
-                catalog[code]?.widgets?.forEach { w -> for (sc in 0 until PresetDump.SCENES) p.setParam(sc, slot, w.id, w.default) }
-            }
-            _state.update { it.copy(presetVersion = it.presetVersion + 1, selectedSlot = slot) }
+    fun clearPos(pos: Int) {
+        val s = _state.value
+        val p = s.preset ?: return
+        if (s.scene != 0) { toast("Remova blocos na Cena 1"); return }
+        val slot = p.slotAt(pos)
+        if (send(Commands.clearSlot(s.scene, slot))) {
+            p.setSlot(slot, -1, -1)
+            for (i in 0 until 3) if (p.quickTarget(i) == pos) p.setQuick(i, -1, 0)
+            _state.update { it.copy(edited = true, presetVersion = it.presetVersion + 1) }
+            log("→ ${positionLabel(pos)}: removido")
         }
     }
+
+    /** Drag a block from one chain position to another (list move, like the editor). */
+    fun moveBlock(from: Int, to: Int) {
+        val s = _state.value
+        val p = s.preset ?: return
+        if (from == to || s.scene != 0) return
+        val order = p.order().toMutableList()
+        val item = order.removeAt(from)
+        order.add(to, item)
+        if (send(Commands.setChainOrder(order.toIntArray()))) {
+            p.setOrder(order.toIntArray())
+            _state.update { it.copy(selectedPos = to, edited = true, presetVersion = it.presetVersion + 1) }
+            log("→ mover bloco ${positionLabel(from)} para ${positionLabel(to)}")
+        }
+    }
+
+    fun copyBlock(pos: Int) {
+        val s = _state.value
+        val p = s.preset ?: return
+        val slot = p.slotAt(pos)
+        if (p.isEmpty(slot)) return
+        val params = FloatArray(PresetDump.PARAMS_PER_SLOT) { p.param(s.scene, slot, it) }
+        _state.update { it.copy(clipboard = SlotClip(p.module(slot), p.slotCode(slot), p.isOn(s.scene, slot), params,
+            catalog[p.slotCode(slot)]?.name ?: "")) }
+        toast("Bloco copiado")
+    }
+
+    fun pasteBlock(pos: Int) {
+        val s = _state.value
+        val p = s.preset ?: return
+        val clip = s.clipboard ?: return
+        if (s.scene != 0) { toast("Cole blocos na Cena 1"); return }
+        if (!canPlace(pos, clip.module)) { toast("Máximo de 2 blocos IR/Clone por patch"); return }
+        val slot = p.slotAt(pos)
+        if (send(Commands.copySlotTo(slot, clip.module, clip.on, clip.code, clip.params))) {
+            p.setSlot(slot, clip.module, clip.code)
+            clip.params.forEachIndexed { i, v -> p.setParamAllScenes(slot, i, v) }
+            p.setOn(0, slot, clip.on)
+            _state.update { it.copy(selectedPos = pos, edited = true, presetVersion = it.presetVersion + 1) }
+        }
+    }
+
+    /** Put back the block that was at [pos] before FX Select (Cancel). */
+    fun restoreBlock(pos: Int, clip: SlotClip) {
+        val p = _state.value.preset ?: return
+        val slot = p.slotAt(pos)
+        if (send(Commands.copySlotTo(slot, clip.module, clip.on, clip.code, clip.params))) {
+            p.setSlot(slot, clip.module, clip.code)
+            clip.params.forEachIndexed { i, v -> p.setParamAllScenes(slot, i, v) }
+            p.setOn(0, slot, clip.on)
+            bump()
+        }
+    }
+
+    // ------------------------------------------------------------ patch settings
+
+    fun setFootswitch(fs: Int, function: Int) {
+        val p = _state.value.preset ?: return
+        val fns = p.footswitches().also { it[fs] = function }
+        if (send(Commands.setFootswitches(fns))) withPreset { it.setFootswitch(fs, function) }
+    }
+
+    /** Toggle a slot (chain position) in the CTRL of footswitch [fs]; the footswitch becomes "Ctrl". */
+    fun toggleCtrlSlot(fs: Int, pos: Int) {
+        val p = _state.value.preset ?: return
+        val slots = p.ctrlSlots(fs).also { it[pos] = !it[pos] }
+        if (send(Commands.setCtrl(fs, slots))) {
+            p.setCtrlSlot(fs, pos, slots[pos])
+            if (p.footswitch(fs) != FsFunctions.ctrl(fs)) setFootswitch(fs, FsFunctions.ctrl(fs)) else bump()
+        }
+    }
+
+    fun setFsMidi(fs: Int, msg: Int, m: MidiMsg) {
+        if (send(Commands.setFsMidi(fs, msg, m))) withPreset { it.setMidi(fs, msg, m) }
+    }
+
+    fun setPatchMidi(msg: Int, m: MidiMsg) {
+        if (send(Commands.setPatchMidi(msg, m))) withPreset { it.setMidi(-1, msg, m) }
+    }
+
+    private fun targetSlotInfo(p: PresetDump, target: Int): Pair<Int, Int> =
+        if (target in 0 until PresetDump.SLOTS) p.slotAt(target).let { if (p.isEmpty(it)) -1 to -1 else p.module(it) to p.slotCode(it) }
+        else -1 to -1
+
+    fun setQuickTarget(knob: Int, target: Int) {
+        val p = _state.value.preset ?: return
+        val (module, code) = targetSlotInfo(p, target)
+        val param = if (target in 0 until PresetDump.SLOTS) 0 else -1
+        if (send(Commands.setQuick(knob, target, module, code, param, false))) withPreset { it.setQuick(knob, target, param) }
+    }
+
+    fun setQuickParam(knob: Int, param: Int) {
+        val p = _state.value.preset ?: return
+        val target = p.quickTarget(knob)
+        val (module, code) = targetSlotInfo(p, target)
+        if (send(Commands.setQuick(knob, target, module, code, param, true))) withPreset { it.setQuick(knob, target, param) }
+    }
+
+    fun setExpTarget(exp: Int, ctrl: Int, target: Int) {
+        val p = _state.value.preset ?: return
+        val old = p.expTarget(exp, ctrl)
+        val (module, code) = targetSlotInfo(p, target)
+        val param = if (target in 0 until PresetDump.SLOTS) 0 else -1
+        val range = defaultExpRange(p, target, 0, if (old == target) p.expRange(exp, ctrl) else null)
+        if (send(Commands.setExpTarget(exp, ctrl, target, module, code, param))) {
+            p.setExpTarget(exp, ctrl, target, param)
+            p.setExpRange(exp, ctrl, range)
+            bump()
+        }
+    }
+
+    fun setExpParam(exp: Int, ctrl: Int, param: Int) {
+        val p = _state.value.preset ?: return
+        val target = p.expTarget(exp, ctrl)
+        val (module, code) = targetSlotInfo(p, target)
+        val range = defaultExpRange(p, target, param, p.expRange(exp, ctrl))
+        if (send(Commands.setExpTarget(exp, ctrl, target, module, code, param))) {
+            p.setExpTarget(exp, ctrl, target, param)
+            p.setExpRange(exp, ctrl, range)
+            bump()
+        }
+    }
+
+    private fun defaultExpRange(p: PresetDump, target: Int, param: Int, keep: ExpRange?): ExpRange {
+        var min = 0f; var max = 100f
+        if (target == 13) { min = 40f; max = 300f }
+        if (target in 0 until PresetDump.SLOTS) {
+            val slot = p.slotAt(target)
+            catalog[p.slotCode(slot)]?.widgets?.firstOrNull { it.id == param }?.let { min = it.min; max = it.max }
+        }
+        return ExpRange(min, max, keep?.curve ?: 0, keep?.autoOff ?: false, keep?.offTimeMs ?: 600f)
+    }
+
+    fun setExpRange(exp: Int, ctrl: Int, r: ExpRange) {
+        if (send(Commands.setExpRange(exp, ctrl, r))) withPreset { it.setExpRange(exp, ctrl, r) }
+    }
+
+    // ------------------------------------------------------------------ routing
+
+    fun applyTemplate(id: Int) {
+        if (_state.value.scene != 0) { toast("Mude o routing na Cena 1"); return }
+        if (send(Commands.applyTemplate(id))) log("→ routing: ${com.renatovalentim.amperousb.protocol.Routing.TEMPLATES.getOrElse(id) { "user ${id - 4}" }}")
+    }
+
+    fun saveUserTemplate(slot: Int, name: String) {
+        if (send(Commands.saveUserTemplate(slot, name))) main.postDelayed({ send(Commands.requestTemplateList()) }, 300)
+    }
+
+    fun requestTemplates() = send(Commands.requestTemplateList())
+
+    fun setRouteInput(chain: Int, source: Int) {
+        if (send(Commands.setRouteInput(chain, source))) withPreset { it.routing.setInput(chain, source) }
+    }
+
+    fun setRouteOutput(chain: Int, dest: Int) {
+        if (send(Commands.setRouteOutput(chain, dest))) withPreset { it.routing.setOutput(chain, dest) }
+    }
+
+    fun setRouteInputParam(chain: Int, param: Int, v: Float) {
+        if (send(Commands.setRouteInputParam(chain, param, v))) withPreset { it.routing.setInputParam(chain, param, v) }
+    }
+
+    fun setRouteOutputParam(chain: Int, param: Int, v: Float) {
+        if (send(Commands.setRouteOutputParam(chain, param, v))) withPreset { it.routing.setOutputParam(chain, param, v) }
+    }
+
+    fun setSplitNode(addr: Int) { if (send(Commands.setSplitNode(addr))) withPreset { it.routing.setSplit(addr) } }
+    fun setMixNode(addr: Int) { if (send(Commands.setMixNode(addr))) withPreset { it.routing.setMix(addr) } }
+    fun setSplitMode(mode: Int) {
+        if (send(Commands.setSplitMode(mode))) withPreset { p ->
+            p.routing.setSplitMode(mode)
+            val d = if (mode == 0) floatArrayOf(100f, 100f, 46f) else floatArrayOf(100f, 0f, 100f, 0f)
+            for (i in 0 until 10) p.routing.setSplitParam(i, d.getOrElse(i) { 0f })
+        }
+    }
+    fun setSplitParam(i: Int, v: Float) { if (send(Commands.setSplitParam(i, v))) withPreset { it.routing.setSplitParam(i, v) } }
+    fun setMixParam(i: Int, v: Float) { if (send(Commands.setMixParam(i, v))) withPreset { it.routing.setMixParam(i, v) } }
+
+    fun requestIrNames() = send(Commands.requestIrNames())
 
     fun setPerBank(n: Int) {
         prefs.edit().putInt("perBank", n).apply()
         _state.update { it.copy(perBank = n) }
     }
 
-    // drum machine (experimental)
-    fun drumPlay(play: Boolean) = drum(Commands.DRUM_STATE, if (play) 1 else 0) { it.copy(playing = play) }
-    fun drumBpm(v: Int) = drum(Commands.DRUM_BPM, v) { it.copy(bpm = v) }
-    fun drumVolume(v: Int) = drum(Commands.DRUM_VOLUME, v) { it.copy(volume = v) }
-    fun drumSync(on: Boolean) = drum(Commands.DRUM_SYNC, if (on) 1 else 0) { it.copy(sync = on) }
-    fun drumStyle(i: Int) = drum(Commands.DRUM_STYLE, i) { it.copy(style = i) }
-    fun drumRefresh() = connection.send(Commands.requestDrum())
+    // --------------------------------------------------------------------- drum
 
-    private fun drum(cmd: Int, value: Int, upd: (DrumState) -> DrumState) {
-        if (connection.send(Commands.drum(cmd, value))) {
-            _state.update { it.copy(drum = upd(it.drum)) }
-            log("→ drum ${Commands.name(cmd)} = $value")
+    fun drumPlay(play: Boolean) { if (send(Commands.drumPlay(play))) _state.update { it.copy(drum = it.drum.copy(playing = play)) } }
+    fun drumBpm(v: Int) { if (send(Commands.drumBpm(v))) _state.update { it.copy(drum = it.drum.copy(bpm = v)) } }
+    fun drumVolume(v: Int) { if (send(Commands.drumVolume(v))) _state.update { it.copy(drum = it.drum.copy(volume = v)) } }
+    fun drumSync(on: Boolean) { if (send(Commands.drumSync(on))) _state.update { it.copy(drum = it.drum.copy(sync = on)) } }
+    fun drumStyle(i: Int) { if (send(Commands.drumStyle(i))) _state.update { it.copy(drum = it.drum.copy(style = i)) } }
+    fun drumRefresh() = send(Commands.requestDrum())
+
+    // ------------------------------------------------------------------- global
+
+    fun requestGlobal(group: Int) = send(Commands.requestGlobal(group))
+
+    fun setGlobal(group: Int, field: Int, value: Int) {
+        if (!send(Commands.setGlobal(group, field, value))) return
+        _state.update { s ->
+            val g = s.global
+            fun upd(a: IntArray) = a.copyOf().also { if (field - 1 in it.indices) it[field - 1] = value }
+            s.copy(global = when (group) {
+                Commands.G_IO -> g.copy(io = upd(g.io))
+                Commands.G_USB -> g.copy(usb = upd(g.usb))
+                Commands.G_MIDI -> g.copy(midi = upd(g.midi))
+                Commands.G_DISPLAY -> g.copy(display = upd(g.display))
+                else -> g
+            })
+        }
+    }
+
+    fun setJackType(v: Int) {
+        if (send(Commands.setExpJack(Commands.EXP_JACK_TYPE, 0, v))) _state.update { it.copy(global = it.global.copy(jackType = v)) }
+    }
+    fun setJackSingle(v: Int) {
+        if (send(Commands.setExpJack(Commands.EXP_JACK_SINGLE, 0, v))) _state.update { it.copy(global = it.global.copy(jackSingle = v)) }
+    }
+    fun setJackDual(i: Int, v: Int) {
+        if (send(Commands.setExpJack(Commands.EXP_JACK_DUAL, i, v)))
+            _state.update { it.copy(global = it.global.copy(jackDual = it.global.jackDual.copyOf().also { a -> a[i] = v })) }
+    }
+    fun setPatchFsFunc(v: Int) {
+        if (send(Commands.setPatchFsFunction(v))) _state.update { it.copy(global = it.global.copy(patchFsFunc = v)) }
+    }
+    fun setGlobalTempo(on: Boolean) {
+        if (send(Commands.setGlobal(Commands.G_CONTROL, 6, if (on) 1 else 0))) _state.update { it.copy(global = it.global.copy(globalTempo = on)) }
+    }
+
+    fun eqSwitch(on: Boolean) { if (send(Commands.eqSwitch(on))) _state.update { it.copy(global = it.global.copy(eqOn = on)) } }
+    fun eqOutput(o: Int) { if (send(Commands.eqOutput(o))) _state.update { it.copy(global = it.global.copy(eqOutput = o)) } }
+    fun eqValue(i: Int, v: Float) {
+        if (send(Commands.eqValue(i, v))) _state.update { it.copy(global = it.global.copy(eq = it.global.eq.copyOf().also { a -> a[i] = v })) }
+    }
+    fun eqReset() { if (send(Commands.eqReset())) main.postDelayed({ requestGlobal(Commands.G_EQ) }, 300) }
+
+    /** 0 = global settings, 1 = all patches, 2 = everything (0x05000006). */
+    fun factoryReset(kind: Int) {
+        if (send(Commands.factoryReset(kind))) {
+            toast("Restaurando padrão de fábrica…")
+            main.postDelayed({ refreshAll() }, 3000)
         }
     }
 
@@ -177,68 +545,156 @@ class AmperoViewModel(app: Application) : AndroidViewModel(app), AmperoConnectio
     override fun onStatus(connected: Boolean, deviceName: String?) {
         _state.update { it.copy(connected = connected, deviceName = deviceName) }
         if (connected) {
+            send(Commands.requestFirmware())
             refreshAll()
             if (_state.value.names.isEmpty()) loadNames()
+            main.postDelayed({
+                send(Commands.requestDrum())
+                send(Commands.requestGlobal(Commands.G_CONTROL))
+            }, 400)
         }
     }
 
     override fun onMessage(msg: AmperoMessage) {
+        val d = msg.data
+        fun u8(i: Int) = d[i].toInt() and 0xFF
+        fun s8(i: Int) = d[i].toInt()
         when (msg.cmd) {
-            Commands.PRESET_INDEX -> if (msg.data.size >= 4) {
-                val idx = msg.u32(0)
-                val known = _state.value.preset?.index
+            Commands.PRESET_INDEX -> if (d.size >= 2) {
+                val idx = msg.u16(0)
                 _state.update { it.copy(currentIndex = idx) }
-                if (known != idx) connection.send(Commands.loadPatchData(idx)) // same patch: just fetch it
+                if (_state.value.preset?.index != idx) send(Commands.loadPatchData(idx))
             }
-            Commands.PRESET_DATA -> PresetDump.parseOrNull(msg.data)?.let { p ->
+            Commands.PRESET_DATA -> PresetDump.parseOrNull(d)?.let { p ->
                 val idx = p.index
                 _state.update { s ->
                     val names = if (s.names.size == Commands.PRESET_COUNT && idx in s.names.indices)
                         s.names.toMutableList().also { it[idx] = p.name } else s.names
-                    val sel = s.selectedSlot?.takeIf { !p.isEmpty(it) } ?: (0 until PresetDump.SLOTS).firstOrNull { !p.isEmpty(it) }
-                    s.copy(currentIndex = idx, names = names, preset = p, edited = false,
-                        selectedSlot = sel, presetVersion = s.presetVersion + 1)
+                    val sel = s.selectedPos?.takeIf { !p.isEmpty(p.slotAt(it)) }
+                        ?: (0 until PresetDump.SLOTS).firstOrNull { !p.isEmpty(p.slotAt(it)) }
+                    s.copy(currentIndex = idx, names = names, preset = p, edited = false, selectedPos = sel,
+                        presetVersion = s.presetVersion + 1)
                 }
+                send(Commands.requestScene())
             }
             Commands.PRESET_LIST -> {
-                val names = Commands.parsePresetList(msg.data)
+                val names = Commands.parsePresetList(d)
                 if (names.isNotEmpty()) {
                     prefs.edit().putString("names", names.joinToString("\n")).apply()
-                    _state.update { it.copy(names = names) }
+                    val base = Commands.PRESET_COUNT * (2 + Commands.NAME_LEN + 20 + 50)
+                    val styles = if (d.size >= base + Commands.PRESET_COUNT * 10)
+                        (0 until Commands.PRESET_COUNT).map { Commands.cString(d, base + it * 10, 10) } else emptyList()
+                    _state.update { it.copy(names = names, styles = styles) }
                 }
             }
-            Commands.SCENE -> if (msg.data.size >= 4) {
-                _state.update { it.copy(scene = msg.u32(0).coerceIn(0, PresetDump.SCENES - 1), presetVersion = it.presetVersion + 1) }
+            Commands.SCENE -> if (d.isNotEmpty()) {
+                val sc = (if (d.size >= 2) msg.u16(0) else u8(0)).coerceIn(0, PresetDump.SCENES - 1)
+                _state.update { it.copy(scene = sc, presetVersion = it.presetVersion + 1) }
             }
-            Commands.SLOT_PARAM -> if (msg.data.size >= 8) {
-                val s = _state.value
-                s.preset?.setParam(s.scene, msg.u16(0), msg.u16(2), msg.f32(4))
-                _state.update { it.copy(presetVersion = it.presetVersion + 1) }
+            Commands.SLOT_PARAM -> if (d.size >= 8) withPreset { it.setParam(_state.value.scene, msg.u16(0), msg.u16(2), msg.f32(4)) }
+            Commands.SLOT_STATES -> if (d.size >= 13) withPreset { p ->
+                p.applyStates(u8(0), BooleanArray(PresetDump.SLOTS) { d[1 + it].toInt() != 0 })
             }
-            Commands.SLOT_STATES -> if (msg.data.size >= 13) {
-                val scene = (msg.data[0].toInt() and 0xFF).coerceIn(0, PresetDump.SCENES - 1)
-                slotStatesTail = msg.data.copyOfRange(13, msg.data.size)
-                _state.value.preset?.setStates(scene, BooleanArray(PresetDump.SLOTS) { msg.data[1 + it].toInt() != 0 })
-                _state.update { it.copy(presetVersion = it.presetVersion + 1) }
+            Commands.ALL_SLOT_STATES -> if (d.size >= 48) withPreset { p ->
+                for (sc in 0 until PresetDump.SCENES) p.applyStates(sc, BooleanArray(PresetDump.SLOTS) { d[sc * 12 + it].toInt() != 0 })
             }
-            Commands.ALL_SLOT_STATES -> if (msg.data.size >= PresetDump.SCENES * PresetDump.SLOTS) {
-                val p = _state.value.preset
-                for (sc in 0 until PresetDump.SCENES) {
-                    p?.setStates(sc, BooleanArray(PresetDump.SLOTS) { msg.data[sc * PresetDump.SLOTS + it].toInt() != 0 })
-                }
-                _state.update { it.copy(presetVersion = it.presetVersion + 1) }
+            Commands.SLOT_ALG -> if (d.size >= 7) withPreset { p ->
+                val slot = u8(0)
+                p.setSlot(slot, s8(1), msg.u32(2))
+                if (s8(1) >= 0) p.setOn(_state.value.scene, slot, d[6].toInt() != 0)
             }
-            Commands.PRESET_CHANGED -> if (msg.data.size >= 4) {
-                _state.update { it.copy(edited = msg.u32(0) != 0) }
+            Commands.CHAIN_ORDER -> if (d.size >= 12) withPreset { it.setOrder(IntArray(12) { i -> u8(i) }) }
+            Commands.SLOT_COPY_TO -> if (d.size >= 108) withPreset { p ->
+                val slot = msg.u16(0)
+                p.setSlot(slot, s8(2), msg.u32(4))
+                for (i in 0 until 25) p.setParamAllScenes(slot, i, msg.f32(8 + i * 4))
             }
+            Commands.PATCH_VOLUME -> if (d.size >= 4) withPreset { it.setVolume(msg.u16(0), msg.u16(2)) }
+            Commands.PATCH_BPM -> if (d.size >= 4) withPreset { if (msg.u16(2) in 40..300) it.setBpm(msg.u16(0), msg.u16(2)) }
+            Commands.SCENE_NAME -> if (d.size >= 12) withPreset { it.setSceneName(msg.u32(0), Commands.cString(d, 4, 8)) }
+            Commands.QUICK_SET -> if (d.size >= 8) withPreset { it.setQuick(s8(0), s8(1), s8(7)) }
+            Commands.EXP_TARGET -> if (d.size >= 9) withPreset { it.setExpTarget(s8(0), s8(1), s8(2), s8(8)) }
+            Commands.EXP_RANGE -> if (d.size >= 24) withPreset {
+                it.setExpRange(msg.u16(0), msg.u16(2), ExpRange(msg.f32(4), msg.f32(8), msg.f32(12).toInt(), msg.f32(16) == 1f, msg.f32(20)))
+            }
+            Commands.CTRL_SET -> if (d.size >= 13) withPreset { p -> for (i in 0 until 12) p.setCtrlSlot(u8(0), i, d[1 + i].toInt() == 1) }
+            Commands.FS_SET -> if (d.size >= 4) withPreset { p -> for (i in 0 until 4) p.setFootswitch(i, s8(i)) }
+            Commands.FS_MIDI -> if (d.size >= 11) withPreset { it.setMidi(msg.u32(0), msg.u32(4), MidiMsg(s8(8), u8(9), u8(10))) }
+            Commands.PATCH_MIDI -> if (d.size >= 7) withPreset { it.setMidi(-1, msg.u32(0), MidiMsg(s8(4), u8(5), u8(6))) }
+            Commands.ROUTE_INPUT -> if (d.size >= 4) withPreset { it.routing.setInput(msg.u16(0), msg.u16(2)) }
+            Commands.ROUTE_OUTPUT -> if (d.size >= 4) withPreset { it.routing.setOutput(msg.u16(0), msg.u16(2)) }
+            Commands.ROUTE_STATE -> if (d.size >= 10) withPreset { p ->
+                for (c in 0 until 2) { p.routing.setInput(c, msg.u16(c * 2)); p.routing.setOutput(c, msg.u16(4 + c * 2)) }
+                p.routing.setSplit(s8(8)); p.routing.setMix(s8(9))
+            }
+            Commands.ROUTE_SPLIT_NODE -> if (d.size >= 4) withPreset { it.routing.setSplit(msg.u32(0)) }
+            Commands.ROUTE_MIX_NODE -> if (d.size >= 4) withPreset { it.routing.setMix(msg.u32(0)) }
+            Commands.TEMPLATE_DATA -> if (d.size > 16) withPreset { it.applyTemplate(d.copyOfRange(16, d.size)) }
+            Commands.TEMPLATE_LIST -> _state.update { s -> s.copy(userTemplates = (0 until d.size / 12).map { Commands.cString(d, it * 12, 12) }) }
+            Commands.PRESET_CHANGED -> if (d.size >= 4) _state.update { it.copy(edited = msg.u32(0) != 0) }
+            Commands.LIST_CHANGED -> main.postDelayed({ loadNames() }, 200)
+            Commands.FIRMWARE -> _state.update { it.copy(firmware = Commands.cString(d, 0, d.size)) }
+            Commands.IR_LIST -> _state.update { s ->
+                s.copy(irNames = (0 until d.size / 32).map { i -> if (u8(i * 32) == 0xFF) "User IR ${i + 1}" else Commands.cString(d, i * 32, 32) })
+            }
+            Commands.DRUM -> if (d.size >= 6) _state.update {
+                it.copy(drum = DrumState(playing = u8(5) == 1, bpm = msg.u16(2), volume = u8(1), sync = u8(0) == 1, style = u8(4)))
+            }
+            Commands.DRUM_STATE -> if (d.isNotEmpty()) _state.update { it.copy(drum = it.drum.copy(playing = u8(0) == 1)) }
+            Commands.DRUM_BPM -> if (d.size >= 2) _state.update { it.copy(drum = it.drum.copy(bpm = msg.u16(0))) }
+            Commands.DRUM_VOLUME -> if (d.isNotEmpty()) _state.update { it.copy(drum = it.drum.copy(volume = u8(0))) }
+            Commands.DRUM_SYNC -> if (d.isNotEmpty()) _state.update { it.copy(drum = it.drum.copy(sync = u8(0) == 1)) }
+            Commands.DRUM_STYLE -> if (d.isNotEmpty()) _state.update { it.copy(drum = it.drum.copy(style = u8(0))) }
+            Commands.EQ_SWITCH -> if (d.size >= 4) _state.update { it.copy(global = it.global.copy(eqOn = msg.u32(0) == 1)) }
+            Commands.EQ_OUTPUT -> if (d.size >= 4) _state.update { it.copy(global = it.global.copy(eqOutput = msg.u32(0))) }
+            Commands.EQ_VALUE -> if (d.size >= 8) _state.update { s ->
+                val i = msg.u32(0)
+                s.copy(global = s.global.copy(eq = s.global.eq.copyOf().also { if (i in it.indices) it[i] = msg.f32(4) }))
+            }
+            else -> handleGlobal(msg)
         }
-        log(
-            when (msg.cmd) {
-                Commands.PRESET_LIST -> "← lista de patches (${msg.data.size} bytes)"
-                Commands.PRESET_DATA -> "← preset ${PresetDump.parseOrNull(msg.data)?.let { "${it.index + 1} ${it.name}" } ?: "?"}"
-                else -> "← $msg"
+        log(when (msg.cmd) {
+            Commands.PRESET_LIST -> "← lista de patches (${d.size} bytes)"
+            Commands.PRESET_DATA -> "← preset ${PresetDump.parseOrNull(d)?.let { "${it.index + 1} ${it.name}" } ?: "?"}"
+            else -> "← $msg"
+        })
+    }
+
+    private fun handleGlobal(msg: AmperoMessage) {
+        val d = msg.data
+        val group = msg.cmd ushr 16
+        val field = msg.cmd and 0xFFFF
+        if (msg.cmd ushr 24 != 0 || d.isEmpty()) return
+        _state.update { s ->
+            val g = s.global
+            fun merge(a: IntArray): IntArray = a.copyOf().also { arr ->
+                if (field == 0) for (i in 0 until minOf(arr.size, d.size)) arr[i] = d[i].toInt()
+                else if (field - 1 in arr.indices) arr[field - 1] = d[0].toInt()
             }
-        )
+            val ng = when (group) {
+                Commands.G_IO -> g.copy(io = merge(g.io))
+                Commands.G_USB -> g.copy(usb = merge(g.usb))
+                Commands.G_MIDI -> g.copy(midi = merge(g.midi))
+                Commands.G_DISPLAY -> g.copy(display = merge(g.display))
+                Commands.G_CONTROL -> when (field) {
+                    0 -> if (d.size >= 11) g.copy(jackType = d[0].toInt(), jackSingle = d[1].toInt(),
+                        jackDual = intArrayOf(d[2].toInt(), d[3].toInt()), patchFsFunc = d[7].toInt() and 0xFF,
+                        globalTempo = d[8].toInt() == 1,
+                        globalBpm = ByteBuffer.wrap(d, 9, 2).order(ByteOrder.LITTLE_ENDIAN).short.toInt()) else g
+                    5 -> g.copy(patchFsFunc = msg.u32(0))
+                    6 -> g.copy(globalTempo = msg.u32(0) == 1)
+                    7 -> if (msg.u32(0) in 40..300) g.copy(globalBpm = msg.u32(0)) else g
+                    else -> g
+                }
+                Commands.G_EQ -> if (field == 0 && d.size >= 148) {
+                    val bb = ByteBuffer.wrap(d).order(ByteOrder.LITTLE_ENDIAN)
+                    g.copy(eqOn = bb.getFloat(0) == 1f, eq = FloatArray(35) { bb.getFloat(4 + it * 4) },
+                        eqOutput = bb.getFloat(144).toInt())
+                } else g
+                else -> return@update s
+            }
+            s.copy(global = ng.copy(loaded = ng.loaded + group))
+        }
     }
 
     override fun onShortMidi(bytes: ByteArray) {
@@ -251,3 +707,5 @@ class AmperoViewModel(app: Application) : AndroidViewModel(app), AmperoConnectio
         _state.update { it.copy(log = (listOf(line) + it.log).take(400)) }
     }
 }
+
+fun positionLabel(pos: Int): String = if (pos < 6) "A${pos + 1}" else "B${pos - 5}"

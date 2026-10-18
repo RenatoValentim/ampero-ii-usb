@@ -49,6 +49,33 @@ class PresetDumpTest {
         val p = dump150()
         p.setParam(0, 1, 0, 25f)
         assertEquals(25f, p.param(0, 1, 0), 0.001f)
-        assertEquals(60f, p.param(1, 1, 0), 0.001f) // other scene untouched
+    }
+
+    @Test fun sceneEditCopiesSceneOneThenStopsFollowing() {
+        val p = dump150()
+        assertFalse(p.sceneUsed(2))
+        p.setParam(0, 1, 3, 45f)
+        p.setParam(2, 1, 0, 70f) // first edit of scene 3
+        assertTrue(p.sceneUsed(2))
+        assertEquals(70f, p.param(2, 1, 0), 0.001f)
+        assertEquals(60f, p.param(0, 1, 0), 0.001f) // scene 1 untouched
+        assertEquals(45f, p.param(2, 1, 3), 0.001f) // copied from scene 1
+        p.setParam(0, 1, 3, 50f)
+        assertEquals(50f, p.param(2, 1, 3), 0.001f) // still follows scene 1 for this knob
+        p.setParam(0, 1, 0, 65f)
+        assertEquals(70f, p.param(2, 1, 0), 0.001f) // own value kept
+    }
+
+    @Test fun sectionsSitAtTheEditorOffsets() {
+        val p = dump150()
+        val raw = p.bytes()
+        assertEquals(6410, raw.size)
+        assertEquals("JP MARK 2C+", String(raw, 34, 11, Charsets.ISO_8859_1))
+        val order = p.order()
+        assertEquals(12, order.toSet().size) // a permutation of the 12 slots
+        assertEquals(0x0700008b, p.slotCode(1))
+        assertEquals(4, p.module(1)) // stored as AMP family
+        assertEquals(4, com.renatovalentim.amperousb.protocol.Modules.byteFor("PRE AMP", 0x0700008b))
+        assertEquals(7, p.module(2)) // IR
     }
 }
