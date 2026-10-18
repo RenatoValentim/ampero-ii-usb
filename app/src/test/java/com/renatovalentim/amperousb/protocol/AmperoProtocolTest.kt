@@ -89,7 +89,7 @@ class AmperoProtocolTest {
             "cap_27" to Commands.setSceneName(0, "VERSO"),
             "cap_30" to Commands.setFootswitches(intArrayOf(12, -1, -1, -1)),
             "cap_33" to Commands.setCtrl(0, BooleanArray(12) { it == 0 }),
-            "cap_35" to Commands.setFsMidi(0, 0, MidiMsg(0, 11, 0)),
+            "cap_35" to Commands.setFsMidi(0, 0, MidiMsg(11, 0, 0)),
             "cap_38" to Commands.setQuick(0, 1, 4, 0x07000004, 0, false),
             "cap_41" to Commands.setPatchMidi(0, MidiMsg(7, 0, 0)),
             "cap_44" to Commands.setExpTarget(0, 0, 1, 4, 0x07000004, 0),
@@ -101,8 +101,6 @@ class AmperoProtocolTest {
             "cap_58" to Commands.setRouteOutput(1, 4),
             "cap_60" to Commands.setRouteOutputParam(1, 0, -39f),
             "cap_62" to Commands.setChainOrder(intArrayOf(1, 2, 3, 0, 4, 5, 6, 7, 8, 9, 10, 11)),
-            "cap_73" to Commands.copySlotTo(3, 0, true, 0, floatArrayOf(20f, 50f)),
-            "cap_81" to listOf(Commands.clearSlot(0, 0).last()),
             "cap_85" to Commands.renamePatch(0x98, "CLAUDE TESTE"),
             "cap_87" to Commands.savePatch(0x98, "CLAUDE TESTE"),
             "cap_96" to Commands.copyPatch(0x99, 0x98),
@@ -133,6 +131,21 @@ class AmperoProtocolTest {
             want.size != frames.size || want.indices.any { !want[it].contentEquals(frames[it]) }
         }.keys
         assertEquals("frames differing from the editor capture", emptySet<String>(), failures)
+    }
+
+    /** Long messages: the editor LZO-compresses them, we send them stored; the decoded message must match. */
+    @Test fun longBuildersDecodeLikeCapturedEditorFrames() {
+        val cases = mapOf(
+            "cap_73" to Commands.copySlotTo(3, 0, true, 0, floatArrayOf(20f, 50f)),
+            "cap_81" to listOf(Commands.clearSlot(0, 0).last()),
+        )
+        for ((name, frames) in cases) {
+            val want = decode(name)
+            val rs = Reassembler()
+            val got = frames.mapNotNull { rs.feed(it) }.single()
+            assertEquals(name, want.cmd, got.cmd)
+            assertArrayEquals(name, want.data, got.data)
+        }
     }
 
     @Test fun factoryResetFrame() {
