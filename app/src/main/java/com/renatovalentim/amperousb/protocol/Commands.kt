@@ -222,6 +222,8 @@ object Commands {
     fun requestToneNames() = request(TONE_NAMES)
     fun renameTone(id: Int, name: String) = push(TONE_RENAME, le(20).putInt(id).put(fixed(name, 16)).array())
     fun deleteTone(id: Int) = push(TONE_DELETE, u32(id))
+    /** Sends a Sound Clone file to slot [slot] (0..29); throws [ToneCatch.ToneException] for an invalid file. */
+    fun importTone(slot: Int, name: String, file: ByteArray) = push(TONE_TOTAL, ToneCatch.importBody(slot, name, file))
     fun deleteUserIr(userSlot: Int) = push(IR_DELETE, u32(userSlot + IrImport.USER_SLOT_OFFSET))
     fun renameUserIr(userSlot: Int, name: String) =
         push(IR_RENAME, le(36).putInt(userSlot + IrImport.USER_SLOT_OFFSET).put(fixed(name, 32)).array())

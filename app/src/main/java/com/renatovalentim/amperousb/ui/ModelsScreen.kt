@@ -68,29 +68,32 @@ fun ModelsScreen(s: UiState, vm: AmperoViewModel) {
     val scope = rememberCoroutineScope()
     LaunchedEffect(s.connected) { if (s.connected) vm.requestModelNames() }
     var pickSlot by remember { mutableStateOf(-1) }
+    var pickTone by remember { mutableStateOf(false) }
     var rename by remember { mutableStateOf<Pair<Boolean, Int>?>(null) }
     var confirmDelete by remember { mutableStateOf<Pair<Boolean, Int>?>(null) }
 
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         val slot = pickSlot
+        val pickToneNow = pickTone
         pickSlot = -1
         if (uri == null || slot < 0) return@rememberLauncherForActivityResult
         scope.launch {
             val (bytes, name) = withContext(Dispatchers.IO) { readLimited(context, uri) to displayName(context, uri) }
             if (bytes == null) { vm.toast("Não foi possível ler o arquivo (ou é grande demais)"); return@launch }
-            val err = vm.importIr(slot, name, bytes)
-            vm.toast(err ?: "IR enviado para o slot ${slot + 1}")
+            val err = if (pickToneNow) vm.importTone(slot, name, bytes) else vm.importIr(slot, name, bytes)
+            vm.toast(err ?: (if (pickToneNow) "Clone enviado para o slot ${slot + 1}" else "IR enviado para o slot ${slot + 1}"))
         }
     }
 
     LazyColumn(Modifier.fillMaxWidth(), contentPadding = PaddingValues(16.dp)) {
         item { Section("Sound Clone / NAM") }
         item {
-            Text("Importar arquivo .nam e baixar do TONE3000 ainda não estão disponíveis: precisam do formato de envio do editor de PC.",
+            Text("Importe arquivos de Sound Clone (.clo / .tone) exportados pelo editor. Arquivos .nam e TONE3000 ainda precisam ser convertidos no editor de PC.",
                 color = Dim, fontSize = 13.sp, modifier = Modifier.padding(bottom = 8.dp))
         }
         if (s.toneNames.isEmpty()) item { Text(if (s.connected) "Carregando…" else "Conecte a Ampero.", color = Dim) }
-        itemsIndexed(s.toneNames) { i, n -> ModelRow(i, n, s.connected, onRename = { rename = false to i }, onDelete = { confirmDelete = false to i }) }
+        itemsIndexed(s.toneNames) { i, n -> ModelRow(i, n, s.connected, importLabel = "Importar Sound Clone",
+            onImport = { pickSlot = i; pickTone = true; picker.launch(arrayOf("*/*")) }, onRename = { rename = false to i }, onDelete = { confirmDelete = false to i }) }
 
         item { Spacer(Modifier.height(18.dp)); Section("IR do usuário") }
         item {
@@ -100,7 +103,7 @@ fun ModelsScreen(s: UiState, vm: AmperoViewModel) {
         if (s.irNames.isEmpty()) item { Text(if (s.connected) "Carregando…" else "Conecte a Ampero.", color = Dim) }
         itemsIndexed(s.irNames) { i, n ->
             ModelRow(i, n, s.connected, importLabel = "Importar WAV",
-                onImport = { pickSlot = i; picker.launch(arrayOf("audio/wav", "audio/x-wav", "audio/wave", "application/octet-stream")) },
+                onImport = { pickSlot = i; pickTone = false; picker.launch(arrayOf("audio/wav", "audio/x-wav", "audio/wave", "application/octet-stream")) },
                 onRename = { rename = true to i }, onDelete = { confirmDelete = true to i })
         }
     }

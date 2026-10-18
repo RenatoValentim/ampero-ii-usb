@@ -493,6 +493,14 @@ class AmperoViewModel(app: Application) : AndroidViewModel(app), AmperoConnectio
         main.postDelayed({ requestIrNames() }, 1500)
         return null
     }
+    fun importTone(slot: Int, fileName: String, file: ByteArray): String? {
+        val frames = try { Commands.importTone(slot, com.renatovalentim.amperousb.protocol.ToneCatch.cleanName(fileName), file) } catch (e: com.renatovalentim.amperousb.protocol.ToneCatch.ToneException) {
+            return e.message ?: "Arquivo inválido"
+        }
+        if (!send(frames)) return "Pedaleira desconectada"
+        main.postDelayed({ requestToneNames() }, 1500)
+        return null
+    }
     fun renameUserIr(userSlot: Int, name: String) { if (send(Commands.renameUserIr(userSlot, name))) main.postDelayed({ requestIrNames() }, 400) }
     fun deleteUserIr(userSlot: Int) { if (send(Commands.deleteUserIr(userSlot))) main.postDelayed({ requestIrNames() }, 400) }
     fun renameTone(id: Int, name: String) { if (send(Commands.renameTone(id, name))) main.postDelayed({ requestToneNames() }, 400) }
