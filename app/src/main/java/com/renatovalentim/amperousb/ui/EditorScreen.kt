@@ -255,9 +255,10 @@ private fun ToolRow(s: UiState, vm: AmperoViewModel) {
                 Modifier.height(44.dp).cutPanel().clickable { sceneMenu = true }.padding(horizontal = 10.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Box(contentAlignment = Alignment.BottomCenter) {
+                Box(contentAlignment = Alignment.Center) {
                     SceneIcon(TextMain, Modifier.size(26.dp))
-                    Text("S${s.scene + 1}", color = TextMain, fontSize = 9.sp, fontWeight = FontWeight.Bold, modifier = Modifier.offset(y = (-3).dp))
+                    // the clapper body spans 40%..88% of the icon height, so its centre sits 14% below the icon centre
+                    Text("S${s.scene + 1}", color = TextMain, fontSize = 9.sp, fontWeight = FontWeight.Bold, modifier = Modifier.offset(y = 3.6.dp))
                 }
                 Spacer(Modifier.width(8.dp))
                 ChevronIcon(false, TextMain, Modifier.size(12.dp).offset(y = 1.dp))
