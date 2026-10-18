@@ -3,15 +3,26 @@ package com.renatovalentim.amperousb.ui
 import android.app.Application
 import android.content.Context
 import androidx.lifecycle.AndroidViewModel
+import com.renatovalentim.amperousb.data.Alg
+import com.renatovalentim.amperousb.data.AlgCatalog
 import com.renatovalentim.amperousb.protocol.AmperoMessage
 import com.renatovalentim.amperousb.protocol.Commands
+import com.renatovalentim.amperousb.protocol.PresetDump
 import com.renatovalentim.amperousb.transport.AmperoConnection
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
 
-/** A parameter the user can control: slot/param as used by the protocol (slot is 0-based). */
-data class ParamControl(val slot: Int, val param: Int, val value: Float, val min: Float, val max: Float)
+/** One block of the signal chain as shown on screen. */
+data class SlotView(
+    val slot: Int,
+    val code: Int,
+    val module: String,
+    val alg: Alg?,
+    val on: Boolean,
+) {
+    val empty: Boolean get() = code == -1
+}
 
 data class UiState(
     val connected: Boolean = false,
@@ -19,46 +30,60 @@ data class UiState(
     val currentIndex: Int? = null,
     val names: List<String> = emptyList(),
     val edited: Boolean = false,
-    val params: List<ParamControl> = emptyList(),
+    val preset: PresetDump? = null,
+    val presetVersion: Int = 0, // bumps whenever the preset content changes
+    val scene: Int = 0,
+    val selectedSlot: Int? = null,
     val log: List<String> = emptyList(),
-)
+) {
+    val currentName: String? get() = preset?.name ?: currentIndex?.let { names.getOrNull(it) }
+
+    fun slots(catalog: AlgCatalog): List<SlotView> {
+        val p = preset ?: return emptyList()
+        return (0 until PresetDump.SLOTS).map { s ->
+            val code = p.slotCode(s)
+            SlotView(s, code, if (code == -1) "" else catalog.moduleOf(code), catalog[code], p.isOn(scene, s))
+        }
+    }
+}
 
 class AmperoViewModel(app: Application) : AndroidViewModel(app), AmperoConnection.Listener {
 
+    val catalog: AlgCatalog = AlgCatalog.load(app)
     private val _state = MutableStateFlow(UiState())
     val state: StateFlow<UiState> = _state
 
     private val prefs = app.getSharedPreferences("ampero", Context.MODE_PRIVATE)
     private val connection = AmperoConnection(app, this)
+    private var slotStatesTail: ByteArray? = null
 
     init {
         val cached = prefs.getString("names", null)?.split('\n')
         if (cached != null && cached.size == Commands.PRESET_COUNT) _state.update { it.copy(names = cached) }
-        loadSavedParams()
         connection.start()
     }
 
-    override fun onCleared() {
-        connection.stop()
-    }
+    override fun onCleared() = connection.stop()
 
     // ---------------------------------------------------------------- actions
 
     fun reconnect() = connection.scan()
 
+    /** Loads the patch on the pedal; the pedal answers with the full preset. */
     fun selectPatch(index: Int) {
         val i = index.mod(Commands.PRESET_COUNT)
-        if (connection.send(Commands.selectPatch(i))) {
+        if (connection.send(Commands.loadPatchData(i))) {
             _state.update { it.copy(currentIndex = i, edited = false) }
             log("→ patch ${label(i)}")
         }
     }
 
-    fun next() = _state.value.currentIndex?.let { selectPatch(it + 1) } ?: refreshCurrent()
-    fun previous() = _state.value.currentIndex?.let { selectPatch(it - 1) } ?: refreshCurrent()
+    fun next() = _state.value.currentIndex?.let { selectPatch(it + 1) } ?: refreshAll()
+    fun previous() = _state.value.currentIndex?.let { selectPatch(it - 1) } ?: refreshAll()
 
-    fun refreshCurrent() {
+    fun refreshAll() {
         connection.send(Commands.requestCurrentIndex())
+        connection.send(Commands.requestScene())
     }
 
     fun loadNames() {
@@ -66,22 +91,34 @@ class AmperoViewModel(app: Application) : AndroidViewModel(app), AmperoConnectio
         connection.send(Commands.requestPresetList())
     }
 
-    fun setParam(slot: Int, param: Int, value: Float) {
-        connection.send(Commands.setParam(slot, param, value))
-        upsertParam(slot, param, value, persist = false)
-    }
+    fun selectSlot(slot: Int?) = _state.update { it.copy(selectedSlot = slot) }
 
-    fun addParam(slot: Int, param: Int, min: Float, max: Float) {
-        _state.update { s ->
-            if (s.params.any { it.slot == slot && it.param == param }) s
-            else s.copy(params = s.params + ParamControl(slot, param, min, min, max))
+    fun selectScene(scene: Int) {
+        if (connection.send(Commands.selectScene(scene))) {
+            _state.update { it.copy(scene = scene, presetVersion = it.presetVersion + 1) }
+            log("→ cena ${scene + 1}")
         }
-        saveParams()
     }
 
-    fun removeParam(slot: Int, param: Int) {
-        _state.update { s -> s.copy(params = s.params.filterNot { it.slot == slot && it.param == param }) }
-        saveParams()
+    fun toggleSlot(slot: Int) {
+        val s = _state.value
+        val p = s.preset ?: return
+        if (p.isEmpty(slot)) return
+        val states = p.states(s.scene)
+        states[slot] = !states[slot]
+        if (connection.send(Commands.setSlotStates(s.scene, states, slotStatesTail))) {
+            p.setStates(s.scene, states)
+            _state.update { it.copy(presetVersion = it.presetVersion + 1) }
+            log("→ bloco ${slot + 1} ${if (states[slot]) "ligado" else "desligado"}")
+        }
+    }
+
+    fun setParam(slot: Int, id: Int, value: Float) {
+        val s = _state.value
+        if (connection.send(Commands.setParam(slot, id, value))) {
+            s.preset?.setParam(s.scene, slot, id, value)
+            _state.update { it.copy(presetVersion = it.presetVersion + 1) }
+        }
     }
 
     fun clearLog() = _state.update { it.copy(log = emptyList()) }
@@ -96,7 +133,7 @@ class AmperoViewModel(app: Application) : AndroidViewModel(app), AmperoConnectio
     override fun onStatus(connected: Boolean, deviceName: String?) {
         _state.update { it.copy(connected = connected, deviceName = deviceName) }
         if (connected) {
-            refreshCurrent()
+            refreshAll()
             if (_state.value.names.isEmpty()) loadNames()
         }
     }
@@ -104,15 +141,19 @@ class AmperoViewModel(app: Application) : AndroidViewModel(app), AmperoConnectio
     override fun onMessage(msg: AmperoMessage) {
         when (msg.cmd) {
             Commands.PRESET_INDEX -> if (msg.data.size >= 4) {
-                _state.update { it.copy(currentIndex = msg.u32(0)) }
-            }
-            Commands.PRESET_DATA -> if (msg.data.size >= 4) {
                 val idx = msg.u32(0)
-                val name = Commands.presetDumpName(msg.data)
+                val known = _state.value.preset?.index
+                _state.update { it.copy(currentIndex = idx) }
+                if (known != idx) connection.send(Commands.loadPatchData(idx)) // same patch: just fetch it
+            }
+            Commands.PRESET_DATA -> PresetDump.parseOrNull(msg.data)?.let { p ->
+                val idx = p.index
                 _state.update { s ->
-                    val names = if (name != null && s.names.size == Commands.PRESET_COUNT)
-                        s.names.toMutableList().also { it[idx.coerceIn(0, Commands.PRESET_COUNT - 1)] = name } else s.names
-                    s.copy(currentIndex = idx, names = names, edited = false)
+                    val names = if (s.names.size == Commands.PRESET_COUNT && idx in s.names.indices)
+                        s.names.toMutableList().also { it[idx] = p.name } else s.names
+                    val sel = s.selectedSlot?.takeIf { !p.isEmpty(it) } ?: (0 until PresetDump.SLOTS).firstOrNull { !p.isEmpty(it) }
+                    s.copy(currentIndex = idx, names = names, preset = p, edited = false,
+                        selectedSlot = sel, presetVersion = s.presetVersion + 1)
                 }
             }
             Commands.PRESET_LIST -> {
@@ -122,14 +163,38 @@ class AmperoViewModel(app: Application) : AndroidViewModel(app), AmperoConnectio
                     _state.update { it.copy(names = names) }
                 }
             }
+            Commands.SCENE -> if (msg.data.size >= 4) {
+                _state.update { it.copy(scene = msg.u32(0).coerceIn(0, PresetDump.SCENES - 1), presetVersion = it.presetVersion + 1) }
+            }
             Commands.SLOT_PARAM -> if (msg.data.size >= 8) {
-                upsertParam(msg.u16(0), msg.u16(2), msg.f32(4), persist = true)
+                val s = _state.value
+                s.preset?.setParam(s.scene, msg.u16(0), msg.u16(2), msg.f32(4))
+                _state.update { it.copy(presetVersion = it.presetVersion + 1) }
+            }
+            Commands.SLOT_STATES -> if (msg.data.size >= 13) {
+                val scene = (msg.data[0].toInt() and 0xFF).coerceIn(0, PresetDump.SCENES - 1)
+                slotStatesTail = msg.data.copyOfRange(13, msg.data.size)
+                _state.value.preset?.setStates(scene, BooleanArray(PresetDump.SLOTS) { msg.data[1 + it].toInt() != 0 })
+                _state.update { it.copy(presetVersion = it.presetVersion + 1) }
+            }
+            Commands.ALL_SLOT_STATES -> if (msg.data.size >= PresetDump.SCENES * PresetDump.SLOTS) {
+                val p = _state.value.preset
+                for (sc in 0 until PresetDump.SCENES) {
+                    p?.setStates(sc, BooleanArray(PresetDump.SLOTS) { msg.data[sc * PresetDump.SLOTS + it].toInt() != 0 })
+                }
+                _state.update { it.copy(presetVersion = it.presetVersion + 1) }
             }
             Commands.PRESET_CHANGED -> if (msg.data.size >= 4) {
                 _state.update { it.copy(edited = msg.u32(0) != 0) }
             }
         }
-        if (msg.cmd != Commands.PRESET_LIST) log("← $msg") else log("← lista de patches (${msg.data.size} bytes)")
+        log(
+            when (msg.cmd) {
+                Commands.PRESET_LIST -> "← lista de patches (${msg.data.size} bytes)"
+                Commands.PRESET_DATA -> "← preset ${PresetDump.parseOrNull(msg.data)?.let { "${it.index + 1} ${it.name}" } ?: "?"}"
+                else -> "← $msg"
+            }
+        )
     }
 
     override fun onShortMidi(bytes: ByteArray) {
@@ -138,46 +203,7 @@ class AmperoViewModel(app: Application) : AndroidViewModel(app), AmperoConnectio
 
     override fun onLog(line: String) = log(line)
 
-    // -------------------------------------------------------------- helpers
-
-    /** Knob moved on the pedal (or here): show/update a slider for it. */
-    private fun upsertParam(slot: Int, param: Int, value: Float, persist: Boolean) {
-        _state.update { s ->
-            val existing = s.params.indexOfFirst { it.slot == slot && it.param == param }
-            val list = s.params.toMutableList()
-            if (existing >= 0) {
-                val p = list[existing]
-                list[existing] = p.copy(value = value, min = minOf(p.min, value), max = maxOf(p.max, value))
-            } else {
-                val (mn, mx) = guessRange(value)
-                list.add(0, ParamControl(slot, param, value, mn, mx))
-            }
-            s.copy(params = list)
-        }
-        if (persist) saveParams()
-    }
-
-    private fun guessRange(v: Float): Pair<Float, Float> = when {
-        v < 0f -> -20f to 20f // dB-like
-        v <= 1f && v == v.toInt().toFloat() -> 0f to 1f // switch
-        v <= 100f -> 0f to 100f
-        else -> 0f to maxOf(1000f, v)
-    }
-
-    private fun saveParams() {
-        prefs.edit().putString("params", _state.value.params.joinToString(";") { "${it.slot},${it.param},${it.min},${it.max}" }).apply()
-    }
-
-    private fun loadSavedParams() {
-        val saved = prefs.getString("params", null) ?: return
-        val list = saved.split(';').mapNotNull { e ->
-            val p = e.split(',')
-            if (p.size == 4) ParamControl(p[0].toInt(), p[1].toInt(), p[2].toFloat(), p[2].toFloat(), p[3].toFloat()) else null
-        }
-        _state.update { it.copy(params = list) }
-    }
-
     private fun log(line: String) {
-        _state.update { it.copy(log = (listOf(line) + it.log).take(300)) }
+        _state.update { it.copy(log = (listOf(line) + it.log).take(400)) }
     }
 }

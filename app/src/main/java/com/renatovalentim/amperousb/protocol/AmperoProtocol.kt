@@ -173,6 +173,28 @@ object Commands {
     fun requestPresetList(): List<ByteArray> =
         AmperoProtocol.buildFrames(PRESET_LIST, ByteArray(0), AmperoProtocol.TRANS_REQUEST)
 
+    fun requestScene(): List<ByteArray> =
+        AmperoProtocol.buildFrames(SCENE, ByteArray(0), AmperoProtocol.TRANS_REQUEST)
+
+    /** Experimental: the official app sends this to change scene. */
+    fun selectScene(scene: Int): List<ByteArray> =
+        AmperoProtocol.buildFrames(SCENE, le32(scene), AmperoProtocol.TRANS_PUSH)
+
+    /**
+     * Experimental: turn slots on/off in a scene. Same 28-byte layout the pedal pushes:
+     * [scene][12 x on/off][15 bytes tail, copied from the last push when available].
+     */
+    fun setSlotStates(scene: Int, states: BooleanArray, tail: ByteArray?): List<ByteArray> {
+        val data = ByteArray(SLOT_STATES_LEN)
+        data[0] = scene.toByte()
+        for (i in 0 until 12) data[1 + i] = if (states[i]) 1 else 0
+        tail?.copyInto(data, 13, 0, minOf(tail.size, SLOT_STATES_LEN - 13))
+        return AmperoProtocol.buildFrames(SLOT_STATES, data, AmperoProtocol.TRANS_PUSH)
+    }
+
+    const val SLOT_STATES_LEN: Int = 28
+    const val ALL_SLOT_STATES: Int = 0x01090008 // pushed: 4 scenes x 12 on/off bytes
+
     fun setParam(slot: Int, param: Int, value: Float): List<ByteArray> {
         val data = ByteBuffer.allocate(8).order(ByteOrder.LITTLE_ENDIAN)
             .putShort(slot.toShort()).putShort(param.toShort()).putFloat(value).array()
