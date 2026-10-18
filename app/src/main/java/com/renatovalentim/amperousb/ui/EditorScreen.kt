@@ -4,6 +4,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
@@ -47,6 +48,7 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
@@ -412,6 +414,8 @@ private fun ChainPanel(
     var dragFrom by remember { mutableStateOf<Int?>(null) }
     var dragOffset by remember { mutableStateOf(Offset.Zero) }
     var menuPos by remember { mutableStateOf<Int?>(null) }
+    var nodeKind by remember { mutableStateOf<String?>(null) }
+    var nodePx by remember { mutableStateOf(0f) }
     BoxWithConstraints(Modifier.fillMaxWidth().height(146.dp)) {
         val density = LocalDensity.current
         val w = maxWidth
@@ -428,6 +432,26 @@ private fun ChainPanel(
             row * 6 + col
         }
         fun nodeX(addr: Int): Dp = left + step * addr // boundary before column `addr`
+        fun snap(px: Float): Int = with(density) { Routing.snapBoundary(px, left.toPx(), step.toPx()) }
+        // Split/Mix nodes follow the finger while dragged and snap to the nearest boundary; the pedal is updated on release.
+        val splitAddr = if (nodeKind == "split") snap(nodePx) else r.split
+        val mixAddr = if (nodeKind == "mix") snap(nodePx) else r.mix
+        val splitNow by rememberUpdatedState(splitAddr)
+        val mixNow by rememberUpdatedState(mixAddr)
+        // A serial route (A -> B) with a Split is the same wire drawn twice: only draw the Split curve.
+        val serialPath = r.serial && !r.hasSplit
+        fun Modifier.nodeDrag(kind: String): Modifier = pointerInput(kind, canEdit) {
+            if (!canEdit) return@pointerInput
+            detectDragGestures(
+                onDragStart = { nodeKind = kind; nodePx = nodeX(if (kind == "split") splitNow else mixNow).toPx() },
+                onDragEnd = {
+                    val a = snap(nodePx); val was = if (kind == "split") r.split else r.mix
+                    nodeKind = null
+                    if (a != was) { if (kind == "split") vm.setSplitNode(a) else vm.setMixNode(a) }
+                },
+                onDragCancel = { nodeKind = null },
+            ) { change, d -> change.consume(); nodePx += d.x }
+        }
 
         Canvas(Modifier.fillMaxSize()) {
             val px = { d: Dp -> with(density) { d.toPx() } }
@@ -441,8 +465,9 @@ private fun ChainPanel(
             val y1 = px(ROW1); val y2 = px(ROW2)
             val bColor = if (r.bInactive) Color(0xFF3A372F) else ChainLine
             val endA = px(right) - px(6.dp)
-            drawLine(ChainLine, Offset(px(NODE) + px(4.dp), y1), Offset(if (r.serial) endA else size.width - px(NODE) - px(4.dp), y1), lw)
-            if (r.serial) {
+            val aEnd = if (r.serial && r.hasSplit) px(nodeX(splitAddr)) else if (serialPath) endA else size.width - px(NODE) - px(4.dp)
+            drawLine(ChainLine, Offset(px(NODE) + px(4.dp), y1), Offset(aEnd, y1), lw)
+            if (serialPath) {
                 val rr = px(12.dp); val mid = (y1 + y2) / 2; val x0 = px(left) - px(6.dp)
                 drawCircle(ChainLine, px(6.dp), Offset(endA + px(6.dp), y1), style = Stroke(lw))
                 drawPath(Path().apply {
@@ -456,25 +481,25 @@ private fun ChainPanel(
                     pathEffect = if (r.bInactive) PathEffect.dashPathEffect(floatArrayOf(px(4.dp), px(4.dp))) else null)
             }
             if (r.hasSplit) {
-                val sx = px(nodeX(r.split))
+                val sx = px(nodeX(splitAddr))
                 drawPath(Path().apply { moveTo(sx, y1); cubicTo(sx, (y1 + y2) / 2, px(left) - px(6.dp), (y1 + y2) / 2, px(left) - px(6.dp), y2) },
                     ChainLine, style = Stroke(lw))
             }
             if (r.hasMix) {
-                val mx = px(nodeX(r.mix))
+                val mx = px(nodeX(mixAddr))
                 drawPath(Path().apply { moveTo(px(right) + px(2.dp), y2); cubicTo(px(right), (y1 + y2) / 2, mx, (y1 + y2) / 2, mx, y1) },
                     ChainLine, style = Stroke(lw))
             }
         }
         IoNode("inA", selectedNode, onNode, Modifier.offset(x = 4.dp, y = ROW1 - NODE / 2))
-        if (!r.serial && !r.hasSplit) IoNode("inB", selectedNode, onNode, Modifier.offset(x = 4.dp, y = ROW2 - NODE / 2), dim = r.bInactive)
-        if (!r.serial) IoNode("outA", selectedNode, onNode, Modifier.offset(x = w - NODE - 4.dp, y = ROW1 - NODE / 2))
-        else Box(Modifier.offset(x = right - 12.dp, y = ROW1 - 12.dp).size(24.dp).clickable { onNode("outA") }) {
+        if (!serialPath && !r.hasSplit) IoNode("inB", selectedNode, onNode, Modifier.offset(x = 4.dp, y = ROW2 - NODE / 2), dim = r.bInactive)
+        if (!serialPath && !(r.serial && r.hasSplit)) IoNode("outA", selectedNode, onNode, Modifier.offset(x = w - NODE - 4.dp, y = ROW1 - NODE / 2))
+        else if (serialPath) Box(Modifier.offset(x = right - 12.dp, y = ROW1 - 12.dp).size(24.dp).clickable { onNode("outA") }) {
             if (selectedNode == "outA") GoldBrackets(Modifier.matchParentSize(), len = 6f)
         }
         if (!r.hasMix) IoNode("outB", selectedNode, onNode, Modifier.offset(x = w - NODE - 4.dp, y = ROW2 - NODE / 2), dim = r.bInactive)
-        if (r.hasSplit) SplitMixNode("split", "S", selectedNode, onNode, Modifier.offset(x = nodeX(r.split) - 9.dp, y = ROW1 - 9.dp))
-        if (r.hasMix) SplitMixNode("mix", "M", selectedNode, onNode, Modifier.offset(x = nodeX(r.mix) - 9.dp, y = ROW1 - 9.dp))
+        if (r.hasSplit) SplitMixNode("split", "S", selectedNode, onNode, Modifier.offset(x = nodeX(splitAddr) - 11.dp, y = ROW1 - 11.dp).nodeDrag("split"))
+        if (r.hasMix) SplitMixNode("mix", "M", selectedNode, onNode, Modifier.offset(x = nodeX(mixAddr) - 11.dp, y = ROW1 - 11.dp).nodeDrag("mix"))
 
         slots.forEach { slot ->
             val pos = slot.pos
@@ -525,7 +550,7 @@ private fun IoNode(kind: String, selected: String?, onNode: (String) -> Unit, mo
 
 @Composable
 private fun SplitMixNode(kind: String, letter: String, selected: String?, onNode: (String) -> Unit, modifier: Modifier) {
-    Box(modifier.size(18.dp).clip(CircleShape).background(Bg).border(2.dp, ChainLine, CircleShape).clickable { onNode(kind) },
+    Box(modifier.size(22.dp).clip(CircleShape).background(Bg).border(2.dp, ChainLine, CircleShape).clickable { onNode(kind) },
         contentAlignment = Alignment.Center) {
         Text(letter, color = Gold, fontSize = 9.sp, fontWeight = FontWeight.Bold)
         if (selected == kind) GoldBrackets(Modifier.matchParentSize(), len = 5f)

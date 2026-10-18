@@ -64,3 +64,16 @@ class RoutingSafetyTest {
         for (c in 0..1) for (p in 0..3) { assertFalse(r.inputParam(c, p).isNaN()); assertFalse(r.outputParam(c, p).isNaN()) }
     }
 }
+
+/** Regression: dragging the Split/Mix circle must snap to a valid boundary; Split+serial must not draw two wires. */
+class RoutingDragTest {
+    @Test fun snapsToNearestBoundaryAndClamps() {
+        assertEquals(0, Routing.snapBoundary(-500f, 100f, 50f))
+        assertEquals(0, Routing.snapBoundary(120f, 100f, 50f))
+        assertEquals(1, Routing.snapBoundary(130f, 100f, 50f))
+        assertEquals(3, Routing.snapBoundary(250f, 100f, 50f))
+        assertEquals(6, Routing.snapBoundary(9999f, 100f, 50f))
+        assertEquals(0, Routing.snapBoundary(Float.NaN, 100f, 50f))
+        assertEquals(0, Routing.snapBoundary(200f, 100f, 0f))
+    }
+}

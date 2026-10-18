@@ -340,6 +340,9 @@ class Routing(private val p: PresetDump) {
             4, 6 -> safe(v, 0f, 1f)
             else -> safe(v, 0f, 100f)
         }
+        /** Nearest node boundary (0..6) for a horizontal position, used when dragging Split/Mix. */
+        fun snapBoundary(x: Float, left: Float, step: Float): Int =
+            if (step <= 0f || x.isNaN()) 0 else Math.round((x - left) / step).coerceIn(0, 6)
         fun clampInputParam(param: Int, v: Float): Float = if (param == 0) safe(v, 0f, 3f) else safe(v, -61f, 20f)
         fun clampOutputParam(param: Int, v: Float): Float = if (param == 1) safe(v, -50f, 50f) else safe(v, -61f, 20f)
 
