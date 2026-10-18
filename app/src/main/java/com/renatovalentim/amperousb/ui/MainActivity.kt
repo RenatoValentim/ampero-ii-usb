@@ -52,7 +52,7 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-private val TABS = listOf("Edit Patch", "Cloud", "Drum", "Global", "My")
+private val TABS = listOf("Edit Patch", "Presets", "Drum", "Global", "My")
 
 @Composable
 fun AppScreen(vm: AmperoViewModel) {

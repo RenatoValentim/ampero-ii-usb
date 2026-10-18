@@ -401,9 +401,10 @@ private fun TemplateGlyph(kind: Int, modifier: Modifier) {
 
 // ------------------------------------------------------------------------------------- chain
 
-private val BLOCK: Dp = 36.dp
-private val ROW1: Dp = 40.dp
-private val ROW2: Dp = 102.dp
+private val BLOCK_W: Dp = 34.dp // taller than wide, like the official app
+private val BLOCK_H: Dp = 40.dp
+private val ROW1: Dp = 42.dp
+private val ROW2: Dp = 103.dp
 private val NODE: Dp = 24.dp
 
 @Composable
@@ -420,19 +421,21 @@ private fun ChainPanel(
     BoxWithConstraints(Modifier.fillMaxWidth().height(144.dp)) {
         val density = LocalDensity.current
         val w = maxWidth
-        val left = NODE + 10.dp
-        val right = w - NODE - 10.dp
-        val step = (right - left) / 6
-        fun xOf(col: Int): Dp = left + step * col + (step - BLOCK) / 2
+        // Nine columns like the official app: input, six blocks, the Split/Mix end and the output.
+        val step = (w - 40.dp) / 8
+        val left = 20.dp + step / 2          // left edge of the first block cell
+        val right = 20.dp + step * 7         // centre of the Split/Mix end column
+        val loopX = 28.dp                    // x of the wire that returns to the lower row
+        fun xOf(col: Int): Dp = left + step * col + (step - BLOCK_W) / 2
         fun center(pos: Int): Offset = with(density) {
-            Offset((xOf(pos % 6) + BLOCK / 2).toPx(), (if (pos < 6) ROW1 else ROW2).toPx())
+            Offset((xOf(pos % 6) + BLOCK_W / 2).toPx(), (if (pos < 6) ROW1 else ROW2).toPx())
         }
         fun posAt(o: Offset): Int = with(density) {
             val row = if (o.y < ((ROW1 + ROW2) / 2).toPx()) 0 else 1
             val col = ((o.x - left.toPx()) / step.toPx()).toInt().coerceIn(0, 5)
             row * 6 + col
         }
-        fun nodeX(addr: Int): Dp = left + step * addr // boundary before column `addr`
+        fun nodeX(addr: Int): Dp = if (addr >= 6) right else left + step * addr // boundary before column `addr`; the last one has its own column
         fun snap(px: Float): Int = with(density) { Routing.snapBoundary(px, left.toPx(), step.toPx()) }
         // Split/Mix nodes follow the finger while dragged and snap to the nearest boundary; the pedal is updated on release.
         val splitAddr = if (nodeKind == "split") snap(nodePx) else r.split
@@ -466,29 +469,29 @@ private fun ChainPanel(
             val y1 = px(ROW1); val y2 = px(ROW2)
             val bColor = if (r.bInactive) Color(0xFF3A372F) else ChainLine
             val endA = px(right) - px(6.dp)
-            val aEnd = if (r.serial && r.hasSplit) px(nodeX(splitAddr)) else if (serialPath) endA else size.width - px(NODE) - px(4.dp)
-            drawLine(ChainLine, Offset(px(NODE) + px(4.dp), y1), Offset(aEnd, y1), lw)
+            val aEnd = if (r.serial && r.hasSplit) px(nodeX(splitAddr)) else if (serialPath) endA else size.width - px(NODE) - px(8.dp)
+            drawLine(ChainLine, Offset(px(NODE) + px(8.dp), y1), Offset(aEnd, y1), lw)
             if (serialPath) {
-                val rr = px(12.dp); val mid = (y1 + y2) / 2; val x0 = px(left) - px(6.dp)
+                val rr = px(12.dp); val mid = (y1 + y2) / 2; val x0 = px(loopX)
                 drawCircle(ChainLine, px(6.dp), Offset(endA + px(6.dp), y1), style = Stroke(lw))
                 drawPath(Path().apply {
                     moveTo(endA + px(6.dp), y1 + px(6.dp)); lineTo(endA + px(6.dp), mid - rr)
                     quadraticBezierTo(endA + px(6.dp), mid, endA + px(6.dp) - rr, mid); lineTo(x0 + rr, mid)
                     quadraticBezierTo(x0, mid, x0, mid + rr); lineTo(x0, y2 - rr); quadraticBezierTo(x0, y2, x0 + rr, y2)
                 }, ChainLine, style = Stroke(lw, cap = StrokeCap.Round))
-                drawLine(ChainLine, Offset(x0 + rr, y2), Offset(size.width - px(NODE) - px(4.dp), y2), lw)
+                drawLine(ChainLine, Offset(x0 + rr, y2), Offset(size.width - px(NODE) - px(8.dp), y2), lw)
             } else {
                 val b0 = if (r.hasSplit) {
-                    val sx0 = px(nodeX(splitAddr)); val x00 = px(left) - px(6.dp)
+                    val sx0 = px(nodeX(splitAddr)); val x00 = px(loopX)
                     x00 + minOf(px(14.dp), (sx0 - x00) / 2, (y2 - y1) / 4).coerceAtLeast(1f)
-                } else px(NODE) + px(4.dp)
-                drawLine(bColor, Offset(b0, y2), Offset(size.width - px(NODE) - px(4.dp), y2), lw,
+                } else px(NODE) + px(8.dp)
+                drawLine(bColor, Offset(b0, y2), Offset(size.width - px(NODE) - px(8.dp), y2), lw,
                     pathEffect = if (r.bInactive) PathEffect.dashPathEffect(floatArrayOf(px(4.dp), px(4.dp))) else null)
             }
             val mid = (y1 + y2) / 2
             if (r.hasSplit) {
                 // down from the split circle, a rounded turn, a horizontal run, another rounded turn and into the lower row
-                val sx = px(nodeX(splitAddr)); val x0 = px(left) - px(6.dp)
+                val sx = px(nodeX(splitAddr)); val x0 = px(loopX)
                 val rr = minOf(px(14.dp), (sx - x0) / 2, (y2 - y1) / 4).coerceAtLeast(1f)
                 drawPath(Path().apply {
                     moveTo(sx, y1 + px(9.dp)); lineTo(sx, mid - rr); quadraticBezierTo(sx, mid, sx - rr, mid)
@@ -496,7 +499,7 @@ private fun ChainPanel(
                 }, ChainLine, style = Stroke(lw, cap = StrokeCap.Round))
             }
             if (r.hasMix) {
-                val mx = px(nodeX(mixAddr)); val xr = px(right) + px(2.dp)
+                val mx = px(nodeX(mixAddr)); val xr = px(right)
                 val rr = minOf(px(14.dp), (xr - mx) / 2, (y2 - y1) / 4).coerceAtLeast(1f)
                 drawPath(Path().apply {
                     moveTo(xr - rr, y2); quadraticBezierTo(xr, y2, xr, y2 - rr); lineTo(xr, mid + rr); quadraticBezierTo(xr, mid, xr - rr, mid)
@@ -504,22 +507,22 @@ private fun ChainPanel(
                 }, ChainLine, style = Stroke(lw, cap = StrokeCap.Round))
             }
         }
-        IoNode("inA", selectedNode, onNode, Modifier.offset(x = 4.dp, y = ROW1 - NODE / 2))
-        if (!serialPath && !r.hasSplit) IoNode("inB", selectedNode, onNode, Modifier.offset(x = 4.dp, y = ROW2 - NODE / 2), dim = r.bInactive)
-        if (!serialPath && !(r.serial && r.hasSplit)) IoNode("outA", selectedNode, onNode, Modifier.offset(x = w - NODE - 4.dp, y = ROW1 - NODE / 2))
+        IoNode("inA", selectedNode, onNode, Modifier.offset(x = 8.dp, y = ROW1 - NODE / 2))
+        if (!serialPath && !r.hasSplit) IoNode("inB", selectedNode, onNode, Modifier.offset(x = 8.dp, y = ROW2 - NODE / 2), dim = r.bInactive)
+        if (!serialPath && !(r.serial && r.hasSplit)) IoNode("outA", selectedNode, onNode, Modifier.offset(x = w - NODE - 8.dp, y = ROW1 - NODE / 2))
         else if (serialPath) Box(Modifier.offset(x = right - 12.dp, y = ROW1 - 12.dp).size(24.dp).clickable { onNode("outA") }) {
             if (selectedNode == "outA") GoldBrackets(Modifier.matchParentSize(), len = 6f)
         }
-        if (!r.hasMix) IoNode("outB", selectedNode, onNode, Modifier.offset(x = w - NODE - 4.dp, y = ROW2 - NODE / 2), dim = r.bInactive)
-        if (r.hasSplit) SplitMixNode("split", "S", selectedNode, onNode, Modifier.offset(x = nodeX(splitAddr) - 11.dp, y = ROW1 - 11.dp).nodeDrag("split"))
-        if (r.hasMix) SplitMixNode("mix", "M", selectedNode, onNode, Modifier.offset(x = nodeX(mixAddr) - 11.dp, y = ROW1 - 11.dp).nodeDrag("mix"))
+        if (!r.hasMix) IoNode("outB", selectedNode, onNode, Modifier.offset(x = w - NODE - 8.dp, y = ROW2 - NODE / 2), dim = r.bInactive)
+        if (r.hasSplit) SplitMixNode("split", "S", selectedNode, onNode, Modifier.offset(x = nodeX(splitAddr) - 12.dp, y = ROW1 - 12.dp).nodeDrag("split"))
+        if (r.hasMix) SplitMixNode("mix", "M", selectedNode, onNode, Modifier.offset(x = nodeX(mixAddr) - 12.dp, y = ROW1 - 12.dp).nodeDrag("mix"))
 
         slots.forEach { slot ->
             val pos = slot.pos
             val dragging = dragFrom == pos
             Box(
                 Modifier.offset {
-                    val base = IntOffset(xOf(pos % 6).roundToPx(), ((if (pos < 6) ROW1 else ROW2) - BLOCK / 2).roundToPx())
+                    val base = IntOffset(xOf(pos % 6).roundToPx(), ((if (pos < 6) ROW1 else ROW2) - BLOCK_H / 2).roundToPx())
                     if (dragging) IntOffset(base.x + dragOffset.x.roundToInt(), base.y + dragOffset.y.roundToInt()) else base
                 }.zIndex(if (dragging) 2f else 0f)
                     .pointerInput(pos, canEdit, slot.empty) {
@@ -563,9 +566,9 @@ private fun IoNode(kind: String, selected: String?, onNode: (String) -> Unit, mo
 
 @Composable
 private fun SplitMixNode(kind: String, letter: String, selected: String?, onNode: (String) -> Unit, modifier: Modifier) {
-    Box(modifier.size(22.dp).clip(CircleShape).background(Bg).border(2.dp, ChainLine, CircleShape).clickable { onNode(kind) },
-        contentAlignment = Alignment.Center) {
-        Text(letter, color = Gold, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+    // Empty ring like the official app; the touch area is larger than the drawing.
+    Box(modifier.size(24.dp).clickable { onNode(kind) }, contentAlignment = Alignment.Center) {
+        Box(Modifier.size(14.dp).clip(CircleShape).background(Bg).border(1.5.dp, ChainLine, CircleShape))
         if (selected == kind) GoldBrackets(Modifier.matchParentSize(), len = 5f)
     }
 }
@@ -573,7 +576,7 @@ private fun SplitMixNode(kind: String, letter: String, selected: String?, onNode
 @Composable
 private fun ChainBlock(slot: SlotView, selected: Boolean) {
     if (slot.empty) {
-        Box(Modifier.size(BLOCK), contentAlignment = Alignment.Center) {
+        Box(Modifier.size(BLOCK_W, BLOCK_H), contentAlignment = Alignment.Center) {
             Box(Modifier.size(26.dp).clip(RoundedCornerShape(5.dp)).background(Color(0xFF111113))
                 .border(1.5.dp, Color(0xFF2E2E33), RoundedCornerShape(5.dp)))
             if (selected) GoldBrackets(Modifier.matchParentSize(), len = 7f)
@@ -581,19 +584,19 @@ private fun ChainBlock(slot: SlotView, selected: Boolean) {
         return
     }
     val color = if (slot.on) moduleColor(slot.module) else Color(0xFF5E5E64)
-    Box(Modifier.size(BLOCK)) {
+    Box(Modifier.size(BLOCK_W, BLOCK_H)) {
         Canvas(Modifier.fillMaxSize()) {
             val sw = 1.2.dp.toPx()
-            val inset = 4.dp.toPx()
+            val insetX = 2.5.dp.toPx(); val inset = 4.dp.toPx()
             val r = 3.dp.toPx()
-            val l = inset; val t = inset; val rr = size.width - inset; val b = size.height - inset
-            val gap = size.width * 0.6f
+            val l = insetX; val t = inset; val rr = size.width - insetX; val b = size.height - inset
+            val gap = size.width * 0.62f
             val path = Path().apply {
                 moveTo(l + gap * 0.4f, t); lineTo(l + r, t); quadraticBezierTo(l, t, l, t + r)
                 lineTo(l, b - r); quadraticBezierTo(l, b, l + r, b); lineTo(rr - r, b); quadraticBezierTo(rr, b, rr, b - r)
                 lineTo(rr, t + r); quadraticBezierTo(rr, t, rr - r, t); lineTo(rr - gap * 0.4f, t)
             }
-            drawRect(Color(0xFF0B0B0D), Offset(inset, inset), Size(size.width - 2 * inset, size.height - 2 * inset))
+            drawRect(Color(0xFF0B0B0D), Offset(insetX, inset), Size(size.width - 2 * insetX, size.height - 2 * inset))
             drawPath(path, color, style = Stroke(sw, cap = StrokeCap.Round))
         }
         ModuleIcon(slot.module, color, Modifier.size(20.dp).align(Alignment.Center).offset(y = 2.dp))
