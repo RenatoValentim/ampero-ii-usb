@@ -99,7 +99,7 @@ class ToneCatchTest {
         val rs = Reassembler()
         val msg = frames.mapNotNull { rs.feed(it) }.single()
         assertEquals(Commands.TONE_TOTAL, msg.cmd)
-        assertArrayEquals(ToneCatch.importBody(2, "X", f), msg.data)
+        assertArrayEquals(ToneCatch.importBody(2, "X.clo", f), msg.data)
     }
 
     @Test fun randomOrCorruptedFilesNeverCrash() {
