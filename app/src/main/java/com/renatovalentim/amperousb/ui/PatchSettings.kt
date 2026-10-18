@@ -243,11 +243,11 @@ private fun ExpTab(exp: Int, s: UiState, p: PresetDump, vm: AmperoViewModel) {
     if (obj in 0 until PresetDump.SLOTS) vm.catalog[p.slotCode(p.slotAt(obj))]?.widgets?.firstOrNull { it.id == p.expParam(exp, target) }
         ?.let { lo = it.min; hi = it.max }
     SectionLabel("Range")
-    LabeledBar("Min", fmtNum(r.min, if (hi - lo <= 10f) 1 else 0), r.min, lo, hi, s.connected) {
+    LabeledBar("Min", fmtNum(r.min, if (hi - lo <= 10f) 1 else 0), r.min, lo, hi, s.connected, step = if (hi - lo <= 10f) 0.1f else 1f) {
         vm.setExpRange(exp, target, r.copy(min = it))
     }
     Spacer(Modifier.height(16.dp))
-    LabeledBar("Max", fmtNum(r.max, if (hi - lo <= 10f) 1 else 0), r.max, lo, hi, s.connected) {
+    LabeledBar("Max", fmtNum(r.max, if (hi - lo <= 10f) 1 else 0), r.max, lo, hi, s.connected, step = if (hi - lo <= 10f) 0.1f else 1f) {
         vm.setExpRange(exp, target, r.copy(max = it))
     }
     PickerRow("Curve", listOf("Line", "Exp", "Log"), r.curve, s.connected) { vm.setExpRange(exp, target, r.copy(curve = it)) }

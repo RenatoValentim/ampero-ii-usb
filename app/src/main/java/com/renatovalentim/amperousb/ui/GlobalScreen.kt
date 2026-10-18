@@ -263,12 +263,12 @@ private fun EqPage(s: UiState, vm: AmperoViewModel) {
     ToggleRow(EQ_BANDS[band], null, g.eq[ix[0]] == 1f, on) { vm.eqValue(ix[0], if (it) 1f else 0f) }
     val f = g.eq[ix[1]].coerceIn(20f, 20000f)
     val fx = (log10(f) - log10(20f)) / (log10(20000f) - log10(20f))
-    LabeledBar("Freq", if (f >= 1000) "%.1fkHz".format(f / 1000) else "${f.roundToInt()}Hz", fx, 0f, 1f, on) {
+    LabeledBar("Freq", if (f >= 1000) "%.1fkHz".format(f / 1000) else "${f.roundToInt()}Hz", fx, 0f, 1f, on, typed = false) {
         vm.eqValue(ix[1], (20.0 * 1000.0.pow(it.toDouble())).roundToInt().toFloat())
     }
     Spacer(Modifier.height(16.dp))
     val q = g.eq[ix[2]]
-    LabeledBar("Q", "%.2f".format(q), q, 0.1f, 10f, on) { vm.eqValue(ix[2], (it * 100).roundToInt() / 100f) }
+    LabeledBar("Q", "%.2f".format(q), q, 0.1f, 10f, on, step = 0.01f) { vm.eqValue(ix[2], (it * 100).roundToInt() / 100f) }
     if (ix[3] >= 0) {
         Spacer(Modifier.height(16.dp))
         val gn = g.eq[ix[3]]

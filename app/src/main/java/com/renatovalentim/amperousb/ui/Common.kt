@@ -85,7 +85,7 @@ fun GoldBar(value: Float, min: Float, max: Float, enabled: Boolean = true, color
     val frac = ((value - min) / (max - min)).coerceIn(0f, 1f)
     fun at(x: Float) = (min + (x / w).coerceIn(0f, 1f) * (max - min))
     Box(
-        Modifier.fillMaxWidth().height(28.dp)
+        Modifier.fillMaxWidth().height(18.dp)
             .pointerInput(enabled, min, max) {
                 if (!enabled) return@pointerInput
                 detectTapGestures { onChange(at(it.x)) }
@@ -98,8 +98,8 @@ fun GoldBar(value: Float, min: Float, max: Float, enabled: Boolean = true, color
         Canvas(Modifier.fillMaxSize()) {
             w = size.width
             val r = size.height / 2
-            drawRoundRect(color.copy(alpha = if (enabled) 0.9f else 0.4f), cornerRadius = CornerRadius(r), style = Stroke(1.5.dp.toPx()))
-            val inset = 5.dp.toPx()
+            drawRoundRect(color.copy(alpha = if (enabled) 0.9f else 0.4f), cornerRadius = CornerRadius(r), style = Stroke(1.2.dp.toPx()))
+            val inset = 3.dp.toPx()
             val fillW = (size.width - 2 * inset) * frac
             if (fillW > 0f) drawRoundRect(color.copy(alpha = if (enabled) 1f else 0.4f), Offset(inset, inset),
                 Size(maxOf(fillW, size.height - 2 * inset), size.height - 2 * inset), CornerRadius(r - inset))
@@ -109,15 +109,19 @@ fun GoldBar(value: Float, min: Float, max: Float, enabled: Boolean = true, color
 
 @Composable
 fun LabeledBar(label: String, valueText: String, value: Float, min: Float, max: Float, enabled: Boolean = true,
-               onChange: (Float) -> Unit) {
+               step: Float = 1f, typed: Boolean = true, onChange: (Float) -> Unit) {
+    var typing by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxWidth()) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text(label, color = TextMain, fontSize = 16.sp, modifier = Modifier.weight(1f))
-            Text(valueText, color = TextMain, fontSize = 16.sp)
+            // tap on the value to type it, like the knobs
+            Text(valueText, color = TextMain, fontSize = 16.sp,
+                modifier = Modifier.clickable(enabled = enabled && typed) { typing = true }.padding(start = 12.dp, top = 4.dp, bottom = 4.dp))
         }
-        Spacer(Modifier.height(10.dp))
+        Spacer(Modifier.height(6.dp))
         GoldBar(value, min, max, enabled, onChange = onChange)
     }
+    if (typing) NumberInputDialog(label, value, min, max, step, { typing = false }) { typing = false; onChange(it) }
 }
 
 /** Row with a label and a value that opens a picker. */
@@ -229,12 +233,19 @@ fun NumberInputDialog(title: String, value: Float, min: Float, max: Float, step:
         },
         confirmButton = {
             TextButton(enabled = ok, onClick = {
-                val v = parsed!!.coerceIn(min, max)
-                onOk(((v - min) / step).roundToInt() * step + min)
+                onOk(snapToStep(parsed!!, min, max, step))
             }) { Text("OK", color = if (ok) Gold else Dim) }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancelar", color = Dim) } },
     )
+}
+
+/** A typed value, clamped to the range and rounded to the nearest step. */
+fun snapToStep(v: Float, min: Float, max: Float, step: Float): Float {
+    if (v.isNaN()) return min
+    val c = v.coerceIn(min, max)
+    if (step <= 0f) return c
+    return (Math.round((c - min) / step) * step + min).coerceIn(min, max)
 }
 
 fun fmtNum(v: Float, decimals: Int): String = if (decimals == 0) v.roundToInt().toString() else "%.${decimals}f".format(v)
