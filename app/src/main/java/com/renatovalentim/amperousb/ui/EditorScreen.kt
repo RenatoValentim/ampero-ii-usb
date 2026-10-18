@@ -480,15 +480,23 @@ private fun ChainPanel(
                 drawLine(bColor, Offset(px(NODE) + px(4.dp), y2), Offset(size.width - px(NODE) - px(4.dp), y2), lw,
                     pathEffect = if (r.bInactive) PathEffect.dashPathEffect(floatArrayOf(px(4.dp), px(4.dp))) else null)
             }
+            val mid = (y1 + y2) / 2
             if (r.hasSplit) {
-                val sx = px(nodeX(splitAddr))
-                drawPath(Path().apply { moveTo(sx, y1); cubicTo(sx, (y1 + y2) / 2, px(left) - px(6.dp), (y1 + y2) / 2, px(left) - px(6.dp), y2) },
-                    ChainLine, style = Stroke(lw))
+                // down from the split circle, a rounded turn, a horizontal run, another rounded turn and into the lower row
+                val sx = px(nodeX(splitAddr)); val x0 = px(left) - px(6.dp)
+                val rr = minOf(px(14.dp), (sx - x0) / 2, (y2 - y1) / 4).coerceAtLeast(1f)
+                drawPath(Path().apply {
+                    moveTo(sx, y1 + px(9.dp)); lineTo(sx, mid - rr); quadraticBezierTo(sx, mid, sx - rr, mid)
+                    lineTo(x0 + rr, mid); quadraticBezierTo(x0, mid, x0, mid + rr); lineTo(x0, y2 - rr); quadraticBezierTo(x0, y2, x0 + rr, y2)
+                }, ChainLine, style = Stroke(lw, cap = StrokeCap.Round))
             }
             if (r.hasMix) {
-                val mx = px(nodeX(mixAddr))
-                drawPath(Path().apply { moveTo(px(right) + px(2.dp), y2); cubicTo(px(right), (y1 + y2) / 2, mx, (y1 + y2) / 2, mx, y1) },
-                    ChainLine, style = Stroke(lw))
+                val mx = px(nodeX(mixAddr)); val xr = px(right) + px(2.dp)
+                val rr = minOf(px(14.dp), (xr - mx) / 2, (y2 - y1) / 4).coerceAtLeast(1f)
+                drawPath(Path().apply {
+                    moveTo(xr - rr, y2); quadraticBezierTo(xr, y2, xr, y2 - rr); lineTo(xr, mid + rr); quadraticBezierTo(xr, mid, xr - rr, mid)
+                    lineTo(mx + rr, mid); quadraticBezierTo(mx, mid, mx, mid - rr); lineTo(mx, y1 + px(9.dp))
+                }, ChainLine, style = Stroke(lw, cap = StrokeCap.Round))
             }
         }
         IoNode("inA", selectedNode, onNode, Modifier.offset(x = 4.dp, y = ROW1 - NODE / 2))
