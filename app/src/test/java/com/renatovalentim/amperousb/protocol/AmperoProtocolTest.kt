@@ -137,7 +137,7 @@ class AmperoProtocolTest {
     @Test fun longBuildersDecodeLikeCapturedEditorFrames() {
         val cases = mapOf(
             "cap_73" to Commands.copySlotTo(3, 0, true, 0, floatArrayOf(20f, 50f)),
-            "cap_81" to listOf(Commands.clearSlot(0, 0).last()),
+            "cap_81" to Commands.clearSlot(0, 0).drop(Commands.setAlgorithm(0, 0xFF, -1, false).size),
         )
         for ((name, frames) in cases) {
             val want = decode(name)
