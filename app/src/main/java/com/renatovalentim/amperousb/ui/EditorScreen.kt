@@ -221,7 +221,7 @@ private fun TopTab(label: String, selected: Boolean, onClick: () -> Unit) {
 private fun EditTab(s: UiState, vm: AmperoViewModel, openFxSelect: (Int) -> Unit) {
     var nodeSel by remember { mutableStateOf<String?>(null) }
     ToolRow(s, vm)
-    Spacer(Modifier.height(8.dp))
+    Spacer(Modifier.height(14.dp))
     val slots = s.slots(vm.catalog)
     val p = s.preset
     if (slots.isEmpty() || p == null) {
@@ -231,7 +231,7 @@ private fun EditTab(s: UiState, vm: AmperoViewModel, openFxSelect: (Int) -> Unit
     }
     ChainPanel(s, slots, p.routing, vm, selectedPos = if (nodeSel == null) s.selectedPos else null, selectedNode = nodeSel,
         onSelect = { nodeSel = null; vm.selectPos(it) }, onNode = { nodeSel = it; vm.selectPos(null) })
-    Spacer(Modifier.height(14.dp))
+    Spacer(Modifier.height(20.dp))
     val node = nodeSel
     if (node != null) {
         RoutingNodePanel(node, s, vm)
@@ -402,8 +402,8 @@ private fun TemplateGlyph(kind: Int, modifier: Modifier) {
 // ------------------------------------------------------------------------------------- chain
 
 private val BLOCK: Dp = 36.dp
-private val ROW1: Dp = 38.dp
-private val ROW2: Dp = 98.dp
+private val ROW1: Dp = 40.dp
+private val ROW2: Dp = 102.dp
 private val NODE: Dp = 24.dp
 
 @Composable
@@ -417,7 +417,7 @@ private fun ChainPanel(
     var menuPos by remember { mutableStateOf<Int?>(null) }
     var nodeKind by remember { mutableStateOf<String?>(null) }
     var nodePx by remember { mutableStateOf(0f) }
-    BoxWithConstraints(Modifier.fillMaxWidth().height(134.dp)) {
+    BoxWithConstraints(Modifier.fillMaxWidth().height(144.dp)) {
         val density = LocalDensity.current
         val w = maxWidth
         val left = NODE + 10.dp
@@ -478,7 +478,11 @@ private fun ChainPanel(
                 }, ChainLine, style = Stroke(lw, cap = StrokeCap.Round))
                 drawLine(ChainLine, Offset(x0 + rr, y2), Offset(size.width - px(NODE) - px(4.dp), y2), lw)
             } else {
-                drawLine(bColor, Offset(px(NODE) + px(4.dp), y2), Offset(size.width - px(NODE) - px(4.dp), y2), lw,
+                val b0 = if (r.hasSplit) {
+                    val sx0 = px(nodeX(splitAddr)); val x00 = px(left) - px(6.dp)
+                    x00 + minOf(px(14.dp), (sx0 - x00) / 2, (y2 - y1) / 4).coerceAtLeast(1f)
+                } else px(NODE) + px(4.dp)
+                drawLine(bColor, Offset(b0, y2), Offset(size.width - px(NODE) - px(4.dp), y2), lw,
                     pathEffect = if (r.bInactive) PathEffect.dashPathEffect(floatArrayOf(px(4.dp), px(4.dp))) else null)
             }
             val mid = (y1 + y2) / 2
@@ -594,7 +598,7 @@ private fun ChainBlock(slot: SlotView, selected: Boolean) {
         }
         ModuleIcon(slot.module, color, Modifier.size(20.dp).align(Alignment.Center).offset(y = 2.dp))
         Text(short(slot.module), color = if (slot.on) TextMain else Dim, fontSize = 8.sp, fontWeight = FontWeight.Bold,
-            modifier = Modifier.align(Alignment.TopCenter).offset(y = (-3).dp), maxLines = 1)
+            modifier = Modifier.align(Alignment.TopCenter).offset(y = (-6).dp), maxLines = 1)
         if (selected) GoldBrackets(Modifier.matchParentSize(), len = 7f)
     }
 }
@@ -631,11 +635,11 @@ private fun BlockControls(s: UiState, slot: SlotView, vm: AmperoViewModel, openF
             DoubleChevronIcon(Gold, Modifier.size(22.dp))
         }
     }
-    Spacer(Modifier.height(14.dp))
+    Spacer(Modifier.height(20.dp))
     val widgets = slot.alg?.widgets.orEmpty()
     if (widgets.isEmpty()) Text("Sem parâmetros conhecidos para este efeito.", color = Dim, fontSize = 12.sp, modifier = Modifier.padding(16.dp))
     widgets.chunked(3).forEach { row ->
-        Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp)) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 12.dp)) {
             row.forEach { w ->
                 Box(Modifier.weight(1f), contentAlignment = Alignment.TopCenter) {
                     val v = p.param(s.scene, slot.slot, w.id)
