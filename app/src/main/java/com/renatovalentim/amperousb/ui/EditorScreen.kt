@@ -633,7 +633,7 @@ private fun EmptySlotBar(pos: Int, canEdit: Boolean, openFxSelect: (Int) -> Unit
     }
 }
 
-fun fmtValue(w: Widget, v: Float): String = if (w.step >= 1f) v.roundToInt().toString() else if (w.step >= 0.1f) "%.1f".format(v) else "%.2f".format(v)
+fun fmtValue(w: Widget, v: Float): String = w.text(v)
 
 /** Rotary knob: drag up/down to turn, tap to type a value. */
 @Composable

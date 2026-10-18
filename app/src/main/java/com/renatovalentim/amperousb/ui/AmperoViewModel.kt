@@ -660,6 +660,13 @@ class AmperoViewModel(app: Application) : AndroidViewModel(app), AmperoConnectio
         })
     }
 
+    /** Little-endian number of 1, 2 or 4 bytes (the pedal echoes some settings with fewer bytes). */
+    private fun num(d: ByteArray): Int = when {
+        d.size >= 4 -> ByteBuffer.wrap(d, 0, 4).order(ByteOrder.LITTLE_ENDIAN).int
+        d.size >= 2 -> ByteBuffer.wrap(d, 0, 2).order(ByteOrder.LITTLE_ENDIAN).short.toInt() and 0xFFFF
+        else -> d[0].toInt() and 0xFF
+    }
+
     private fun handleGlobal(msg: AmperoMessage) {
         val d = msg.data
         val group = msg.cmd ushr 16
@@ -681,9 +688,9 @@ class AmperoViewModel(app: Application) : AndroidViewModel(app), AmperoConnectio
                         jackDual = intArrayOf(d[2].toInt(), d[3].toInt()), patchFsFunc = d[7].toInt() and 0xFF,
                         globalTempo = d[8].toInt() == 1,
                         globalBpm = ByteBuffer.wrap(d, 9, 2).order(ByteOrder.LITTLE_ENDIAN).short.toInt()) else g
-                    5 -> g.copy(patchFsFunc = msg.u32(0))
-                    6 -> g.copy(globalTempo = msg.u32(0) == 1)
-                    7 -> if (msg.u32(0) in 40..300) g.copy(globalBpm = msg.u32(0)) else g
+                    5 -> g.copy(patchFsFunc = num(d))
+                    6 -> g.copy(globalTempo = num(d) == 1)
+                    7 -> if (num(d) in 40..300) g.copy(globalBpm = num(d)) else g
                     else -> g
                 }
                 Commands.G_EQ -> if (field == 0 && d.size >= 148) {

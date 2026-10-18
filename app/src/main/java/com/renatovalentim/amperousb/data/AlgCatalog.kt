@@ -12,10 +12,24 @@ data class Widget(
     val step: Float,
     val default: Float,
     val type: Int,
-    val options: List<String> = emptyList(),
+    /** Value formatter id from the editor's effect table ("ValToStr_xxx"). */
+    val codeing: String = "",
 ) {
-    val isSwitch: Boolean get() = type == 3 || (type == 2 && min == 0f && max == 1f)
-    val isSelector: Boolean get() = type == 2 && !isSwitch
+    val isSwitch: Boolean get() = type == 3
+    val isSelector: Boolean get() = type == 2
+    val precision: Int get() = ValueText.precisionOf(step)
+
+    /** Text for a value, with units / item names like the editor. */
+    fun text(v: Float): String = ValueText.format(codeing, v.toDouble(), precision).ifEmpty { ValueText.setValuePrecision(v.toDouble(), precision) }
+
+    /** Item names of a selector (one per step from min to max). */
+    val options: List<String> by lazy {
+        if (type != 2 && type != 3) emptyList()
+        else {
+            val n = ((max - min) / step).toInt().coerceIn(0, 200)
+            (0..n).map { text(min + it * step) }
+        }
+    }
 }
 
 /** An effect model (algorithm), e.g. AMP "Petrus Lead HQ". */
@@ -55,7 +69,7 @@ class AlgCatalog(private val byCode: Map<Int, Alg>) {
                         min = w.getDouble(2).toFloat(), max = w.getDouble(3).toFloat(),
                         step = w.getDouble(4).toFloat().takeIf { it > 0f } ?: 1f,
                         default = w.getDouble(5).toFloat(), type = w.getInt(6),
-                        options = w.optJSONArray(7)?.let { o -> (0 until o.length()).map { o.getString(it) } } ?: emptyList(),
+                        codeing = if (w.length() > 7) w.optString(7) else "",
                     )
                 }
                 val code = o.getLong("c").toInt()
