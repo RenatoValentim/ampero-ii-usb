@@ -43,6 +43,13 @@ object Commands {
     const val EXP_STATE: Int = 0x01060001
     const val TEMPLATE_SAVE: Int = 0x02000002
     const val IR_LIST: Int = 0x04000003
+    const val IR_IMPORT: Int = 0x04000000 // addr u32, name[32], 8192 B data, checksum u16
+    const val IR_DELETE: Int = 0x04000001 // addr u32
+    const val IR_RENAME: Int = 0x04000002 // addr u32, name[32]
+    const val TONE_TOTAL: Int = 0x07000000 // Sound Clone file: request (id u32) = export; push = import
+    const val TONE_DELETE: Int = 0x07000001 // id u32
+    const val TONE_RENAME: Int = 0x07000002 // id u32, name[16]
+    const val TONE_NAMES: Int = 0x07000003 // 30 x name[17], then 30 change flags
     const val CTRL_READ: Int = 0x01070000
     const val EXP_JACK_TYPE: Int = 0x00070001
     const val EXP_JACK_SINGLE: Int = 0x00070002
@@ -212,6 +219,14 @@ object Commands {
     fun saveUserTemplate(slot: Int, name: String) = push(TEMPLATE_SAVE, le(16).putInt(slot + 5).put(fixed(name, 12)).array())
     fun requestTemplateList() = request(TEMPLATE_LIST)
     fun requestIrNames() = request(IR_LIST)
+    fun requestToneNames() = request(TONE_NAMES)
+    fun renameTone(id: Int, name: String) = push(TONE_RENAME, le(20).putInt(id).put(fixed(name, 16)).array())
+    fun deleteTone(id: Int) = push(TONE_DELETE, u32(id))
+    fun deleteUserIr(userSlot: Int) = push(IR_DELETE, u32(userSlot + IrImport.USER_SLOT_OFFSET))
+    fun renameUserIr(userSlot: Int, name: String) =
+        push(IR_RENAME, le(36).putInt(userSlot + IrImport.USER_SLOT_OFFSET).put(fixed(name, 32)).array())
+    /** Throws [IrImport.WavException] when the file is not a usable WAV. */
+    fun importUserIr(userSlot: Int, fileName: String, wav: ByteArray) = push(IR_IMPORT, IrImport.body(userSlot, fileName, wav))
     fun setGlobalBpm(v: Int) = push(GLOBAL_BPM, u32(v))
     fun setPatchFsFunction(v: Int) = push(PATCH_FS_FUNC, u32(v))
     /** EXP/CTRL jack: type (0 EXP, 1 single FS, 2 dual FS) and footswitch functions, as [index, value] u16. */
@@ -250,6 +265,20 @@ object Commands {
         if (data.size < base + PRESET_COUNT * NAME_LEN) return emptyList()
         return (0 until PRESET_COUNT).map { cString(data, base + it * NAME_LEN, NAME_LEN) }
     }
+
+    /** Sound Clone names (30 x 17 bytes); an empty slot shows "Sound Clone n" like the editor. */
+    fun parseToneNames(data: ByteArray): List<String> =
+        (0 until com.renatovalentim.amperousb.data.UserModels.TONE_COUNT).map { i ->
+            val o = i * com.renatovalentim.amperousb.data.UserModels.TONE_NAME_LEN
+            if (o + 1 > data.size) "Sound Clone ${i + 1}"
+            else cString(data, o, minOf(com.renatovalentim.amperousb.data.UserModels.TONE_NAME_LEN, data.size - o)).ifBlank { "Sound Clone ${i + 1}" }
+        }
+
+    /** User IR names (50 x 32 bytes); an unused slot (first byte 0xFF) shows "User IR n". */
+    fun parseIrNames(data: ByteArray): List<String> =
+        (0 until data.size / 32).map { i ->
+            if (data[i * 32].toInt() and 0xFF == 0xFF) "User IR ${i + 1}" else cString(data, i * 32, 32)
+        }
 
     fun cString(data: ByteArray, offset: Int, max: Int): String {
         var end = offset

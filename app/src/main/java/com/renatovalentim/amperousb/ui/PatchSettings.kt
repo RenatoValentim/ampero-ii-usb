@@ -199,7 +199,7 @@ private fun TargetAndParam(
         val alg = vm.catalog[p.slotCode(slot)]
         val widgets = alg?.widgets.orEmpty()
         val wi = widgets.indexOfFirst { it.id == param }.coerceAtLeast(0)
-        if (alg != null) Text(alg.name, color = Dim, fontSize = 13.sp, modifier = Modifier.padding(top = 8.dp))
+        if (alg != null) Text(vm.nameOf(s, p.slotCode(slot)), color = Dim, fontSize = 13.sp, modifier = Modifier.padding(top = 8.dp))
         PickerRow("Para", widgets.map { it.name }, wi, s.connected && widgets.isNotEmpty()) { onParam(widgets[it].id) }
         Divider()
     }

@@ -327,6 +327,22 @@ class Routing(private val p: PresetDump) {
         fun paramOffset(input: Boolean, chain: Int, source: Int, param: Int): Int =
             (if (input) 8 else 8 + 224) + (chain * 7 * 4 + source.coerceIn(0, 6) * 4 + param) * 4
 
+        private fun safe(v: Float, lo: Float, hi: Float): Float = if (v.isNaN()) lo.coerceAtLeast(0f).coerceAtMost(hi) else v.coerceIn(lo, hi)
+
+        /**
+         * The pedal restarts ("Para >= GetParamMinVal") when a routing value is outside the range the editor uses,
+         * so every value is clamped before it is sent. NaN becomes 0 (or the nearest bound).
+         */
+        fun clampSplitParam(mode: Int, i: Int, v: Float): Float =
+            if (mode == 1 && (i == 1 || i == 3)) safe(v, -50f, 50f) else safe(v, 0f, 100f)
+        fun clampMixParam(i: Int, v: Float): Float = when (i) {
+            1, 3 -> safe(v, -50f, 50f)
+            4, 6 -> safe(v, 0f, 1f)
+            else -> safe(v, 0f, 100f)
+        }
+        fun clampInputParam(param: Int, v: Float): Float = if (param == 0) safe(v, 0f, 3f) else safe(v, -61f, 20f)
+        fun clampOutputParam(param: Int, v: Float): Float = if (param == 1) safe(v, -50f, 50f) else safe(v, -61f, 20f)
+
         val INPUT_A: List<String> = listOf("Input", "FX Return", "USB Out 3/4", "USB Out 5/6", "USB Out 7/8")
         val INPUT_B: List<String> = INPUT_A + listOf("Chain A", "None")
         val INPUT_CHANNEL: List<String> = listOf("L", "R", "Sum", "Stereo")

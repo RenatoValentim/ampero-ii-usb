@@ -592,7 +592,7 @@ private fun BlockControls(s: UiState, slot: SlotView, vm: AmperoViewModel, openF
                 .padding(horizontal = 14.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(slot.alg?.name ?: "Efeito 0x%08X".format(slot.code), color = TextMain, fontSize = 17.sp,
+            Text(vm.nameOf(s, slot.code), color = TextMain, fontSize = 17.sp,
                 maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
             DoubleChevronIcon(Gold, Modifier.size(22.dp))
         }

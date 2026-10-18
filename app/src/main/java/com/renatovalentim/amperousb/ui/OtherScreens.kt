@@ -74,6 +74,7 @@ fun FxSelectScreen(pos: Int, s: UiState, vm: AmperoViewModel, onClose: () -> Uni
     var detail by remember { mutableStateOf<Alg?>(null) }
     var changed by remember { mutableStateOf(false) }
 
+    LaunchedEffect(s.connected) { if (s.connected) vm.requestModelNames() }
     fun cancel() {
         if (changed) {
             if (original == null) vm.clearPos(pos)
@@ -160,7 +161,7 @@ fun FxSelectScreen(pos: Int, s: UiState, vm: AmperoViewModel, onClose: () -> Uni
                             }
                             Spacer(Modifier.width(10.dp))
                             Column(Modifier.weight(1f)) {
-                                Text(a.name, color = if (sel) Gold else if (allowed) TextMain else Dim, fontSize = 17.sp, maxLines = 1,
+                                Text(vm.nameOf(s, a.code), color = if (sel) Gold else if (allowed) TextMain else Dim, fontSize = 17.sp, maxLines = 1,
                                     overflow = TextOverflow.Ellipsis)
                                 Text(a.reference.ifBlank { a.classify.ifBlank { a.module } }, color = Color(0xFFBDBDC2), fontSize = 13.sp,
                                     maxLines = 2, overflow = TextOverflow.Ellipsis, lineHeight = 16.sp)
@@ -335,27 +336,12 @@ fun CloudScreen(s: UiState, vm: AmperoViewModel, onPicked: () -> Unit) {
         }
         when (tab) {
             0 -> PatchesScreen(s, vm, onPicked, showTitle = false)
-            1 -> ToneList(s, vm)
+            1 -> ModelsScreen(s, vm)
             else -> Column(Modifier.padding(24.dp)) {
                 Text("Conta Hotone", color = TextMain, fontSize = 17.sp, fontWeight = FontWeight.Bold)
                 Spacer(Modifier.height(8.dp))
                 Text("O acervo online da Hotone (download de patches da comunidade) usa a conta e os servidores deles e não está disponível neste app. " +
                     "Aqui você gerencia tudo o que já está na sua Ampero.", color = Dim, fontSize = 14.sp)
-            }
-        }
-    }
-}
-
-@Composable
-private fun ToneList(s: UiState, vm: AmperoViewModel) {
-    LaunchedEffect(s.connected) { if (s.connected) vm.requestIrNames() }
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp)) {
-        item { Text("User IR na pedaleira", color = TextMain, fontSize = 16.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(bottom = 8.dp)) }
-        if (s.irNames.isEmpty()) item { Text(if (s.connected) "Carregando…" else "Conecte a Ampero.", color = Dim) }
-        itemsIndexed(s.irNames) { i, n ->
-            Row(Modifier.fillMaxWidth().padding(vertical = 10.dp)) {
-                Text("${i + 1}", color = Dim, modifier = Modifier.width(36.dp))
-                Text(n, color = if (n.startsWith("User IR")) Dim else TextMain)
             }
         }
     }

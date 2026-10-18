@@ -1,0 +1,146 @@
+package com.renatovalentim.amperousb.ui
+
+import android.content.Context
+import android.net.Uri
+import android.provider.OpenableColumns
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+/** Largest file we read into memory when importing (a 24-bit mono IR of 2048 samples needs far less than this). */
+internal const val MAX_IMPORT_BYTES = 64L * 1024 * 1024
+
+/** Reads a picked document without ever holding more than [MAX_IMPORT_BYTES]; null when too big or unreadable. */
+internal fun readLimited(context: Context, uri: Uri): ByteArray? = try {
+    context.contentResolver.openInputStream(uri)?.use { input ->
+        val out = java.io.ByteArrayOutputStream()
+        val buf = ByteArray(64 * 1024)
+        var total = 0L
+        while (true) {
+            val n = input.read(buf)
+            if (n < 0) break
+            total += n
+            if (total > MAX_IMPORT_BYTES) return@use null
+            out.write(buf, 0, n)
+        }
+        out.toByteArray()
+    }
+} catch (e: java.io.IOException) { null } catch (e: SecurityException) { null }
+
+internal fun displayName(context: Context, uri: Uri): String = try {
+    context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c ->
+        if (c.moveToFirst()) c.getString(0) else null
+    } ?: uri.lastPathSegment ?: "IR"
+} catch (e: SecurityException) { uri.lastPathSegment ?: "IR" }
+
+/** Manage what is stored on the pedal: user IRs (import / rename / delete) and Sound Clone / NAM slots. */
+@Composable
+fun ModelsScreen(s: UiState, vm: AmperoViewModel) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    LaunchedEffect(s.connected) { if (s.connected) vm.requestModelNames() }
+    var pickSlot by remember { mutableStateOf(-1) }
+    var rename by remember { mutableStateOf<Pair<Boolean, Int>?>(null) }
+    var confirmDelete by remember { mutableStateOf<Pair<Boolean, Int>?>(null) }
+
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        val slot = pickSlot
+        pickSlot = -1
+        if (uri == null || slot < 0) return@rememberLauncherForActivityResult
+        scope.launch {
+            val (bytes, name) = withContext(Dispatchers.IO) { readLimited(context, uri) to displayName(context, uri) }
+            if (bytes == null) { vm.toast("Não foi possível ler o arquivo (ou é grande demais)"); return@launch }
+            val err = vm.importIr(slot, name, bytes)
+            vm.toast(err ?: "IR enviado para o slot ${slot + 1}")
+        }
+    }
+
+    LazyColumn(Modifier.fillMaxWidth(), contentPadding = PaddingValues(16.dp)) {
+        item { Section("Sound Clone / NAM") }
+        item {
+            Text("Importar arquivo .nam e baixar do TONE3000 ainda não estão disponíveis: precisam do formato de envio do editor de PC.",
+                color = Dim, fontSize = 13.sp, modifier = Modifier.padding(bottom = 8.dp))
+        }
+        if (s.toneNames.isEmpty()) item { Text(if (s.connected) "Carregando…" else "Conecte a Ampero.", color = Dim) }
+        itemsIndexed(s.toneNames) { i, n -> ModelRow(i, n, s.connected, onRename = { rename = false to i }, onDelete = { confirmDelete = false to i }) }
+
+        item { Spacer(Modifier.height(18.dp)); Section("IR do usuário") }
+        item {
+            Text("Importe arquivos WAV (mono, 44,1 kHz, 24 bits). Toque em um slot para enviar.", color = Dim, fontSize = 13.sp,
+                modifier = Modifier.padding(bottom = 8.dp))
+        }
+        if (s.irNames.isEmpty()) item { Text(if (s.connected) "Carregando…" else "Conecte a Ampero.", color = Dim) }
+        itemsIndexed(s.irNames) { i, n ->
+            ModelRow(i, n, s.connected, importLabel = "Importar WAV",
+                onImport = { pickSlot = i; picker.launch(arrayOf("audio/wav", "audio/x-wav", "audio/wave", "application/octet-stream")) },
+                onRename = { rename = true to i }, onDelete = { confirmDelete = true to i })
+        }
+    }
+
+    rename?.let { (isIr, i) ->
+        val current = (if (isIr) s.irNames else s.toneNames).getOrNull(i).orEmpty()
+        TextInputDialog(if (isIr) "Renomear IR ${i + 1}" else "Renomear clone ${i + 1}", current, if (isIr) 16 else 16,
+            onDismiss = { rename = null }) { name ->
+            rename = null
+            if (name.isNotBlank()) if (isIr) vm.renameUserIr(i, name.trim()) else vm.renameTone(i, name.trim())
+        }
+    }
+    confirmDelete?.let { (isIr, i) ->
+        ConfirmDialog("Apagar", "Apagar ${if (isIr) "o IR" else "o clone"} ${i + 1} da pedaleira? Blocos que o usam ficarão mudos.", "Apagar",
+            { confirmDelete = null }) {
+            confirmDelete = null
+            if (isIr) vm.deleteUserIr(i) else vm.deleteTone(i)
+        }
+    }
+}
+
+@Composable
+private fun Section(title: String) {
+    Text(title, color = TextMain, fontSize = 16.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(bottom = 8.dp))
+}
+
+@Composable
+private fun ModelRow(
+    index: Int, name: String, enabled: Boolean, importLabel: String? = null,
+    onImport: (() -> Unit)? = null, onRename: () -> Unit, onDelete: () -> Unit,
+) {
+    var menu by remember { mutableStateOf(false) }
+    val placeholder = name.startsWith("User IR") || name.startsWith("Sound Clone")
+    Row(Modifier.fillMaxWidth().clickable(enabled = enabled) { menu = true }.padding(vertical = 10.dp)) {
+        Text("${index + 1}", color = Dim, modifier = Modifier.width(36.dp))
+        Text(name, color = if (placeholder) Dim else TextMain, modifier = Modifier.weight(1f))
+        DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+            if (importLabel != null && onImport != null) MenuItem(importLabel) { menu = false; onImport() }
+            MenuItem("Renomear") { menu = false; onRename() }
+            MenuItem("Apagar") { menu = false; onDelete() }
+        }
+    }
+}

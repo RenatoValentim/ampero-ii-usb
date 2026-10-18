@@ -18,6 +18,7 @@ import com.renatovalentim.amperousb.transport.AmperoConnection
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
+import com.renatovalentim.amperousb.data.UserModels
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 
@@ -77,6 +78,7 @@ data class UiState(
     val global: GlobalState = GlobalState(),
     val userTemplates: List<String> = emptyList(),
     val irNames: List<String> = emptyList(),
+    val toneNames: List<String> = emptyList(),
     val clipboard: SlotClip? = null,
     val toast: String? = null,
 ) {
@@ -114,7 +116,10 @@ class AmperoViewModel(app: Application) : AndroidViewModel(app), AmperoConnectio
         connection.start()
     }
 
-    override fun onCleared() = connection.stop()
+    override fun onCleared() {
+        main.removeCallbacksAndMessages(null) // pending delayed sends must not outlive the ViewModel
+        connection.stop()
+    }
 
     private fun send(frames: List<ByteArray>): Boolean = connection.send(frames)
     private fun bump() = _state.update { it.copy(presetVersion = it.presetVersion + 1) }
@@ -446,11 +451,13 @@ class AmperoViewModel(app: Application) : AndroidViewModel(app), AmperoConnectio
         if (send(Commands.setRouteOutput(chain, dest))) withPreset { it.routing.setOutput(chain, dest) }
     }
 
-    fun setRouteInputParam(chain: Int, param: Int, v: Float) {
+    fun setRouteInputParam(chain: Int, param: Int, value: Float) {
+        val v = com.renatovalentim.amperousb.protocol.Routing.clampInputParam(param, value)
         if (send(Commands.setRouteInputParam(chain, param, v))) withPreset { it.routing.setInputParam(chain, param, v) }
     }
 
-    fun setRouteOutputParam(chain: Int, param: Int, v: Float) {
+    fun setRouteOutputParam(chain: Int, param: Int, value: Float) {
+        val v = com.renatovalentim.amperousb.protocol.Routing.clampOutputParam(param, value)
         if (send(Commands.setRouteOutputParam(chain, param, v))) withPreset { it.routing.setOutputParam(chain, param, v) }
     }
 
@@ -466,15 +473,36 @@ class AmperoViewModel(app: Application) : AndroidViewModel(app), AmperoConnectio
     /** The pedal crashes on out-of-range routing values, so they are always clamped to the editor's ranges. */
     fun setSplitParam(i: Int, v: Float) {
         val mode = _state.value.preset?.routing?.splitMode ?: 0
-        val c = if (mode == 1 && (i == 1 || i == 3)) v.coerceIn(-50f, 50f) else v.coerceIn(0f, 100f)
+        val c = com.renatovalentim.amperousb.protocol.Routing.clampSplitParam(mode, i, v)
         if (send(Commands.setSplitParam(i, c))) withPreset { it.routing.setSplitParam(i, c) }
     }
     fun setMixParam(i: Int, v: Float) {
-        val c = when (i) { 1, 3 -> v.coerceIn(-50f, 50f); 4, 6 -> v.coerceIn(0f, 1f); else -> v.coerceIn(0f, 100f) }
+        val c = com.renatovalentim.amperousb.protocol.Routing.clampMixParam(i, v)
         if (send(Commands.setMixParam(i, c))) withPreset { it.routing.setMixParam(i, c) }
     }
 
     fun requestIrNames() = send(Commands.requestIrNames())
+    fun requestToneNames() = send(Commands.requestToneNames())
+
+    /** Sends a user IR (WAV file contents) to slot 0..49. Returns an error text or null when it was sent. */
+    fun importIr(userSlot: Int, fileName: String, wav: ByteArray): String? {
+        val frames = try { Commands.importUserIr(userSlot, fileName, wav) } catch (e: com.renatovalentim.amperousb.protocol.IrImport.WavException) {
+            return e.message ?: "Arquivo inválido"
+        }
+        if (!send(frames)) return "Pedaleira desconectada"
+        main.postDelayed({ requestIrNames() }, 1500)
+        return null
+    }
+    fun renameUserIr(userSlot: Int, name: String) { if (send(Commands.renameUserIr(userSlot, name))) main.postDelayed({ requestIrNames() }, 400) }
+    fun deleteUserIr(userSlot: Int) { if (send(Commands.deleteUserIr(userSlot))) main.postDelayed({ requestIrNames() }, 400) }
+    fun renameTone(id: Int, name: String) { if (send(Commands.renameTone(id, name))) main.postDelayed({ requestToneNames() }, 400) }
+    fun deleteTone(id: Int) { if (send(Commands.deleteTone(id))) main.postDelayed({ requestToneNames() }, 400) }
+    /** Names of the user IR / Sound Clone / NAM models, shown in the blocks. */
+    fun requestModelNames() { requestIrNames(); requestToneNames() }
+
+    /** Name for a block: the real name of user IR / Clone / NAM models, the catalog name otherwise. */
+    fun nameOf(s: UiState, code: Int): String =
+        UserModels.displayName(code, catalog[code]?.name ?: "Efeito 0x%08X".format(code), s.irNames, s.toneNames)
 
     fun setPerBank(n: Int) {
         prefs.edit().putInt("perBank", n).apply()
@@ -559,6 +587,7 @@ class AmperoViewModel(app: Application) : AndroidViewModel(app), AmperoConnectio
             main.postDelayed({
                 send(Commands.requestDrum())
                 send(Commands.requestGlobal(Commands.G_CONTROL))
+                requestModelNames()
             }, 400)
         }
     }
@@ -643,8 +672,9 @@ class AmperoViewModel(app: Application) : AndroidViewModel(app), AmperoConnectio
             Commands.LIST_CHANGED -> main.postDelayed({ loadNames() }, 200)
             Commands.FIRMWARE -> _state.update { it.copy(firmware = Commands.cString(d, 0, d.size)) }
             Commands.IR_LIST -> _state.update { s ->
-                s.copy(irNames = (0 until d.size / 32).map { i -> if (u8(i * 32) == 0xFF) "User IR ${i + 1}" else Commands.cString(d, i * 32, 32) })
+                s.copy(irNames = Commands.parseIrNames(d))
             }
+            Commands.TONE_NAMES -> _state.update { s -> s.copy(toneNames = Commands.parseToneNames(d)) }
             Commands.DRUM -> if (d.size >= 6) _state.update {
                 it.copy(drum = DrumState(playing = u8(5) == 1, bpm = msg.u16(2), volume = u8(1), sync = u8(0) == 1, style = u8(4)))
             }
