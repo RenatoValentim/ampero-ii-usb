@@ -113,7 +113,7 @@ private fun PatchBox(s: UiState, vm: AmperoViewModel, openPatches: () -> Unit, o
     val idx = s.currentIndex
     Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, top = 12.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
         Row(
-            Modifier.weight(1f).height(44.dp).border(1.dp, Color(0xFF34343A), RoundedCornerShape(4.dp))
+            Modifier.weight(1f).height(40.dp).border(1.dp, Color(0xFF34343A), RoundedCornerShape(4.dp))
                 .clickable(onClick = openPatches).padding(horizontal = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -252,7 +252,7 @@ private fun ToolRow(s: UiState, vm: AmperoViewModel) {
     Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
         Box {
             Row(
-                Modifier.height(44.dp).cutPanel().clickable { sceneMenu = true }.padding(horizontal = 10.dp),
+                Modifier.height(40.dp).cutPanel().clickable { sceneMenu = true }.padding(horizontal = 10.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Box(contentAlignment = Alignment.Center) {
@@ -276,7 +276,7 @@ private fun ToolRow(s: UiState, vm: AmperoViewModel) {
         }
         Spacer(Modifier.weight(1f))
         Row(
-            Modifier.height(44.dp).cutPanel().clickable(enabled = p != null) { tempoDialog = true }.padding(horizontal = 12.dp),
+            Modifier.height(40.dp).cutPanel().clickable(enabled = p != null) { tempoDialog = true }.padding(horizontal = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             MetronomeIcon(TextMain, Modifier.size(22.dp))
@@ -288,7 +288,7 @@ private fun ToolRow(s: UiState, vm: AmperoViewModel) {
             Text(p?.volume(s.scene)?.toString() ?: "--", color = TextMain, fontSize = 16.sp)
         }
         Spacer(Modifier.width(8.dp))
-        Box(Modifier.size(44.dp).clip(RoundedCornerShape(5.dp)).background(Color(0xFF232327)).clickable(enabled = p != null) {
+        Box(Modifier.size(40.dp).clip(RoundedCornerShape(5.dp)).background(Color(0xFF232327)).clickable(enabled = p != null) {
             routing = true; vm.requestTemplates()
         }, contentAlignment = Alignment.Center) {
             RoutingIcon(TextMain, Modifier.size(26.dp))
@@ -401,10 +401,10 @@ private fun TemplateGlyph(kind: Int, modifier: Modifier) {
 
 // ------------------------------------------------------------------------------------- chain
 
-private val BLOCK: Dp = 38.dp
-private val ROW1: Dp = 40.dp
-private val ROW2: Dp = 106.dp
-private val NODE: Dp = 26.dp
+private val BLOCK: Dp = 36.dp
+private val ROW1: Dp = 38.dp
+private val ROW2: Dp = 98.dp
+private val NODE: Dp = 24.dp
 
 @Composable
 private fun ChainPanel(
@@ -417,7 +417,7 @@ private fun ChainPanel(
     var menuPos by remember { mutableStateOf<Int?>(null) }
     var nodeKind by remember { mutableStateOf<String?>(null) }
     var nodePx by remember { mutableStateOf(0f) }
-    BoxWithConstraints(Modifier.fillMaxWidth().height(146.dp)) {
+    BoxWithConstraints(Modifier.fillMaxWidth().height(134.dp)) {
         val density = LocalDensity.current
         val w = maxWidth
         val left = NODE + 10.dp
@@ -461,8 +461,8 @@ private fun ChainPanel(
                 moveTo(0f, t + cut); lineTo(cut, t); lineTo(size.width - cut, t); lineTo(size.width, t + cut)
                 moveTo(0f, b - cut); lineTo(cut, b); lineTo(size.width - cut, b); lineTo(size.width, b - cut)
             }
-            drawPath(frame, Color(0xFF2A2A2E), style = Stroke(px(1.5.dp)))
-            val lw = px(2.dp)
+            drawPath(frame, Color(0xFF2A2A2E), style = Stroke(px(1.dp)))
+            val lw = px(1.2.dp)
             val y1 = px(ROW1); val y2 = px(ROW2)
             val bColor = if (r.bInactive) Color(0xFF3A372F) else ChainLine
             val endA = px(right) - px(6.dp)
@@ -579,11 +579,11 @@ private fun ChainBlock(slot: SlotView, selected: Boolean) {
     val color = if (slot.on) moduleColor(slot.module) else Color(0xFF5E5E64)
     Box(Modifier.size(BLOCK)) {
         Canvas(Modifier.fillMaxSize()) {
-            val sw = 1.6.dp.toPx()
+            val sw = 1.2.dp.toPx()
             val inset = 4.dp.toPx()
             val r = 3.dp.toPx()
             val l = inset; val t = inset; val rr = size.width - inset; val b = size.height - inset
-            val gap = size.width * 0.2f
+            val gap = size.width * 0.6f
             val path = Path().apply {
                 moveTo(l + gap * 0.4f, t); lineTo(l + r, t); quadraticBezierTo(l, t, l, t + r)
                 lineTo(l, b - r); quadraticBezierTo(l, b, l + r, b); lineTo(rr - r, b); quadraticBezierTo(rr, b, rr, b - r)
@@ -594,7 +594,7 @@ private fun ChainBlock(slot: SlotView, selected: Boolean) {
         }
         ModuleIcon(slot.module, color, Modifier.size(20.dp).align(Alignment.Center).offset(y = 2.dp))
         Text(short(slot.module), color = if (slot.on) TextMain else Dim, fontSize = 8.sp, fontWeight = FontWeight.Bold,
-            modifier = Modifier.align(Alignment.TopCenter).offset(y = (-1).dp), maxLines = 1)
+            modifier = Modifier.align(Alignment.TopCenter).offset(y = (-3).dp), maxLines = 1)
         if (selected) GoldBrackets(Modifier.matchParentSize(), len = 7f)
     }
 }
@@ -615,13 +615,13 @@ private fun BlockControls(s: UiState, slot: SlotView, vm: AmperoViewModel, openF
     val p = s.preset ?: return
     Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
         Box(
-            Modifier.size(46.dp).clip(RoundedCornerShape(4.dp)).background(if (slot.on) Color(0xFF16323F) else PanelHi)
+            Modifier.size(42.dp).clip(RoundedCornerShape(4.dp)).background(if (slot.on) Color(0xFF16323F) else PanelHi)
                 .clickable(enabled = s.connected) { vm.toggleSlot(slot.slot) },
             contentAlignment = Alignment.Center,
-        ) { PowerIcon(if (slot.on) Color(0xFF1FA8E0) else Dim, Modifier.size(28.dp)) }
+        ) { PowerIcon(if (slot.on) Color(0xFF1FA8E0) else Dim, Modifier.size(26.dp)) }
         Spacer(Modifier.width(8.dp))
         Row(
-            Modifier.weight(1f).height(46.dp).clip(RoundedCornerShape(4.dp)).background(Panel)
+            Modifier.weight(1f).height(42.dp).clip(RoundedCornerShape(4.dp)).background(Panel)
                 .clickable { if (s.scene == 0) openFxSelect(slot.pos) else vm.toast("Troque de efeito na Cena 1") }
                 .padding(horizontal = 14.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -655,7 +655,7 @@ private fun BlockControls(s: UiState, slot: SlotView, vm: AmperoViewModel, openF
 @Composable
 private fun EmptySlotBar(pos: Int, canEdit: Boolean, openFxSelect: (Int) -> Unit) {
     Row(
-        Modifier.fillMaxWidth().padding(horizontal = 16.dp).height(46.dp).clip(RoundedCornerShape(4.dp)).background(Panel)
+        Modifier.fillMaxWidth().padding(horizontal = 16.dp).height(42.dp).clip(RoundedCornerShape(4.dp)).background(Panel)
             .clickable(enabled = canEdit) { openFxSelect(pos) }.padding(horizontal = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -678,10 +678,10 @@ fun Knob(w: Widget, value: Float, color: Color, enabled: Boolean, key: String, o
     if (!dragging) local = value
     val range = (w.max - w.min).takeIf { it > 0f } ?: 1f
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(w.name, color = color, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(w.name, color = color, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
         Spacer(Modifier.height(6.dp))
         Box(
-            Modifier.size(76.dp)
+            Modifier.size(68.dp)
                 .pointerInput(key, enabled) { if (enabled) detectTapGestures(onTap = { typing = true }) }
                 .pointerInput(key, enabled) {
                     if (!enabled) return@pointerInput

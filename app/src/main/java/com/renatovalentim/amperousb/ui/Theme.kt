@@ -14,7 +14,7 @@ val PanelHi = Color(0xFF26262B)
 val Line = Color(0xFF2E2E33)
 val Gold = Color(0xFFD9A85B)
 val GoldDim = Color(0xFF7D6A45)
-val ChainLine = Color(0xFF6E6142)
+val ChainLine = Color(0xFF5C5239)
 val Dim = Color(0xFF8E8E94)
 val TextMain = Color(0xFFF2F2F2)
 
