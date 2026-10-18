@@ -17,9 +17,13 @@ jobs:
           java-version: 17
       - uses: gradle/actions/setup-gradle@v3
       - name: Unit tests (protocol vs real captures)
-        run: ./gradlew --no-daemon testDebugUnitTest
+        run: |
+          set -o pipefail
+          ./gradlew --no-daemon testDebugUnitTest 2>&1 | tee build.log
       - name: Build APK
-        run: ./gradlew --no-daemon assembleDebug
+        run: |
+          set -o pipefail
+          ./gradlew --no-daemon assembleDebug 2>&1 | tee -a build.log
       - name: Rename APK
         run: cp app/build/outputs/apk/debug/app-debug.apk AmperoUSB-${{ github.run_number }}.apk
       - uses: actions/upload-artifact@v4
@@ -31,6 +35,14 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: gh release create "build-${{ github.run_number }}" AmperoUSB-*.apk --title "Build ${{ github.run_number }}" --notes "APK de teste (debug)." --latest
+      - name: Publish failure log to the ci-log branch
+        if: failure()
+        run: |
+          mkdir -p /tmp/ci && cp build.log /tmp/ci/build.log || true
+          find app/build/test-results -name '*.xml' -exec cp {} /tmp/ci/ \; 2>/dev/null || true
+          cd /tmp/ci && git init -q && git checkout -q -b ci-log
+          git -c user.name=ci -c user.email=ci@local add -A && git -c user.name=ci -c user.email=ci@local commit -qm "log ${{ github.run_number }}"
+          git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" ci-log
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
