@@ -45,7 +45,13 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         WindowCompat.setDecorFitsSystemWindows(window, false)
         setContent {
-            MaterialTheme(colorScheme = darkColorScheme(primary = Gold, background = Bg, surface = Panel)) {
+            MaterialTheme(colorScheme = darkColorScheme(
+                primary = Gold, background = Bg, surface = Panel,
+                // no gold tint on dialogs and menus: they use the same panel colour as the rest of the app
+                surfaceTint = androidx.compose.ui.graphics.Color.Transparent,
+                surfaceContainer = Panel, surfaceContainerHigh = Panel, surfaceContainerHighest = PanelHi,
+                surfaceContainerLow = Panel, surfaceContainerLowest = Bg, surfaceVariant = PanelHi,
+            )) {
                 AppScreen(vm)
             }
         }

@@ -71,9 +71,9 @@ fun PatchSettingsTab(s: UiState, vm: AmperoViewModel) {
 private fun IndexChips(labels: List<String>, selected: Int, onSelect: (Int) -> Unit) {
     Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         labels.forEachIndexed { i, l ->
-            Box(Modifier.weight(1f).height(52.dp).clip(RoundedCornerShape(3.dp)).background(Panel)
+            Box(Modifier.weight(1f).height(48.dp).clip(RoundedCornerShape(3.dp)).background(Panel)
                 .clickable { onSelect(i) }.padding(horizontal = 6.dp), contentAlignment = Alignment.Center) {
-                Text(l, color = if (i == selected) Gold else TextMain, fontSize = 13.sp, textAlign = TextAlign.Center, maxLines = 2,
+                Text(l, color = if (i == selected) Gold else TextMain, fontSize = 13.sp, textAlign = TextAlign.Center, maxLines = 1, softWrap = false,
                     overflow = TextOverflow.Ellipsis)
                 if (i == selected) GoldBrackets(Modifier.matchParentSize(), len = 7f)
             }
@@ -94,7 +94,9 @@ private fun fsLabel(s: UiState, p: PresetDump, vm: AmperoViewModel, fs: Int): St
         val on = p.ctrlSlots(ctrl).withIndex().filter { it.value }.map { (pos, _) ->
             "${positionLabel(pos)} ${slotName(s, p, vm, pos) ?: ""}".trim()
         }
-        return on.joinToString(", ").ifEmpty { "Ctrl" }
+        // one line like the official app: the first effect and how many more it controls
+        return if (on.isEmpty()) "Ctrl" else on.first() + if (on.size > 1) " +${on.size - 1}" else ""
+
     }
     return if (f == FsFunctions.OFF) "OFF" else FsFunctions.name(f)
 }
@@ -106,7 +108,7 @@ private fun FootswitchTab(s: UiState, p: PresetDump, vm: AmperoViewModel) {
     IndexChips((0 until 4).map { "${it + 1}  ${fsLabel(s, p, vm, it)}" }, fs) { fs = it }
     val f = p.footswitch(fs)
     val ctrl = FsFunctions.ctrlIndex(f)
-    SectionLabel("Effect Slot")
+    SectionLabel("Effect Slot ${fs + 1}")
     for (row in 0 until 2) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             for (col in 0 until 6) {
