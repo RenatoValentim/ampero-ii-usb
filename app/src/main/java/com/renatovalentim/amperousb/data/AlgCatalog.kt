@@ -25,6 +25,11 @@ class AlgCatalog(private val byCode: Map<Int, Alg>) {
 
     operator fun get(code: Int): Alg? = byCode[code]
 
+    /** All effects in table order. */
+    fun all(): List<Alg> = ordered
+
+    private val ordered: List<Alg> = byCode.values.toList()
+
     /** Category of a slot even when the exact algorithm is unknown (top byte of the code). */
     fun moduleOf(code: Int): String = byCode[code]?.module ?: byCode.values.firstOrNull { it.code ushr 24 == code ushr 24 }?.module ?: "FX"
 
@@ -37,7 +42,7 @@ class AlgCatalog(private val byCode: Map<Int, Alg>) {
 
         fun parse(json: String): AlgCatalog {
             val arr = JSONArray(json)
-            val map = HashMap<Int, Alg>(arr.length() * 2)
+            val map = LinkedHashMap<Int, Alg>(arr.length() * 2)
             for (i in 0 until arr.length()) {
                 val o = arr.getJSONObject(i)
                 val ws = o.getJSONArray("w")

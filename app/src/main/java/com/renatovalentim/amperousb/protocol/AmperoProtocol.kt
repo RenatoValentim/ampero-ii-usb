@@ -152,6 +152,13 @@ object Commands {
         SCENE -> "scene"
         FIRMWARE -> "firmware(?)"
         0x00080003 -> "global.toggle(?)"
+        0x01040002 -> "slot.alg"
+        0x000A0000 -> "drum"
+        0x000A0001 -> "drum.sync"
+        0x000A0002 -> "drum.volume"
+        0x000A0003 -> "drum.bpm"
+        0x000A0004 -> "drum.style"
+        0x000A0005 -> "drum.play"
         0x01090008 -> "scene.?(?)"
         0x01060001 -> "exp.state(?)"
         0x010A0003 -> "slot.time(?)"
@@ -191,6 +198,28 @@ object Commands {
         tail?.copyInto(data, 13, 0, minOf(tail.size, SLOT_STATES_LEN - 13))
         return AmperoProtocol.buildFrames(SLOT_STATES, data, AmperoProtocol.TRANS_PUSH)
     }
+
+    /**
+     * Experimental: put an effect model in a slot. Layout from the official app:
+     * slot u8 | algID u8 | model u32 (algorithm code) | onOff u8.
+     */
+    fun changeAlg(slot: Int, code: Int, on: Boolean = true): List<ByteArray> {
+        val data = ByteBuffer.allocate(7).order(ByteOrder.LITTLE_ENDIAN)
+            .put(slot.toByte()).put((code ushr 24).toByte()).putInt(code).put((if (on) 1 else 0).toByte()).array()
+        return AmperoProtocol.buildFrames(CHANGE_ALG, data, AmperoProtocol.TRANS_PUSH)
+    }
+
+    /** Experimental drum machine controls (codes from the official app; value as u32). */
+    fun drum(cmd: Int, value: Int): List<ByteArray> = AmperoProtocol.buildFrames(cmd, le32(value), AmperoProtocol.TRANS_PUSH)
+    fun requestDrum(): List<ByteArray> = AmperoProtocol.buildFrames(DRUM, ByteArray(0), AmperoProtocol.TRANS_REQUEST)
+
+    const val CHANGE_ALG: Int = 0x01040002
+    const val DRUM: Int = 0x000A0000
+    const val DRUM_SYNC: Int = 0x000A0001
+    const val DRUM_VOLUME: Int = 0x000A0002
+    const val DRUM_BPM: Int = 0x000A0003
+    const val DRUM_STYLE: Int = 0x000A0004
+    const val DRUM_STATE: Int = 0x000A0005
 
     const val SLOT_STATES_LEN: Int = 28
     const val ALL_SLOT_STATES: Int = 0x01090008 // pushed: 4 scenes x 12 on/off bytes

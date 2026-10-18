@@ -24,6 +24,14 @@ data class SlotView(
     val empty: Boolean get() = code == -1
 }
 
+data class DrumState(
+    val playing: Boolean = false,
+    val bpm: Int = 120,
+    val volume: Int = 30,
+    val sync: Boolean = false,
+    val style: Int = 0,
+)
+
 data class UiState(
     val connected: Boolean = false,
     val deviceName: String? = null,
@@ -35,6 +43,8 @@ data class UiState(
     val scene: Int = 0,
     val selectedSlot: Int? = null,
     val log: List<String> = emptyList(),
+    val perBank: Int = 4,
+    val drum: DrumState = DrumState(),
 ) {
     val currentName: String? get() = preset?.name ?: currentIndex?.let { names.getOrNull(it) }
 
@@ -60,6 +70,7 @@ class AmperoViewModel(app: Application) : AndroidViewModel(app), AmperoConnectio
     init {
         val cached = prefs.getString("names", null)?.split('\n')
         if (cached != null && cached.size == Commands.PRESET_COUNT) _state.update { it.copy(names = cached) }
+        _state.update { it.copy(perBank = prefs.getInt("perBank", 4)) }
         connection.start()
     }
 
@@ -121,11 +132,44 @@ class AmperoViewModel(app: Application) : AndroidViewModel(app), AmperoConnectio
         }
     }
 
+    /** Experimental: put another effect model in a slot (edit buffer only, not saved). */
+    fun changeAlg(slot: Int, code: Int) {
+        if (connection.send(Commands.changeAlg(slot, code))) {
+            log("→ bloco ${slot + 1}: ${catalog[code]?.name ?: "0x%08X".format(code)}")
+            // mirror locally (the pedal resets the new model to its defaults)
+            _state.value.preset?.let { p ->
+                p.setSlotCode(slot, code)
+                catalog[code]?.widgets?.forEach { w -> for (sc in 0 until PresetDump.SCENES) p.setParam(sc, slot, w.id, w.default) }
+            }
+            _state.update { it.copy(presetVersion = it.presetVersion + 1, selectedSlot = slot) }
+        }
+    }
+
+    fun setPerBank(n: Int) {
+        prefs.edit().putInt("perBank", n).apply()
+        _state.update { it.copy(perBank = n) }
+    }
+
+    // drum machine (experimental)
+    fun drumPlay(play: Boolean) = drum(Commands.DRUM_STATE, if (play) 1 else 0) { it.copy(playing = play) }
+    fun drumBpm(v: Int) = drum(Commands.DRUM_BPM, v) { it.copy(bpm = v) }
+    fun drumVolume(v: Int) = drum(Commands.DRUM_VOLUME, v) { it.copy(volume = v) }
+    fun drumSync(on: Boolean) = drum(Commands.DRUM_SYNC, if (on) 1 else 0) { it.copy(sync = on) }
+    fun drumStyle(i: Int) = drum(Commands.DRUM_STYLE, i) { it.copy(style = i) }
+    fun drumRefresh() = connection.send(Commands.requestDrum())
+
+    private fun drum(cmd: Int, value: Int, upd: (DrumState) -> DrumState) {
+        if (connection.send(Commands.drum(cmd, value))) {
+            _state.update { it.copy(drum = upd(it.drum)) }
+            log("→ drum ${Commands.name(cmd)} = $value")
+        }
+    }
+
     fun clearLog() = _state.update { it.copy(log = emptyList()) }
 
     fun label(index: Int): String {
         val name = _state.value.names.getOrNull(index)
-        return "%03d".format(index + 1) + (name?.let { " · $it" } ?: "")
+        return patchLabel(index, _state.value.perBank) + (name?.let { " · $it" } ?: "")
     }
 
     // ------------------------------------------------------------- listener

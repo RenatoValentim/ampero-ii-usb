@@ -21,6 +21,7 @@ class PresetDump(raw: ByteArray) {
 
     fun slotCode(slot: Int): Int = bb().getInt(SLOT_TABLE + slot * 4)
     fun isEmpty(slot: Int): Boolean = slotCode(slot) == -1
+    fun setSlotCode(slot: Int, code: Int) { bb().putInt(SLOT_TABLE + slot * 4, code) }
 
     fun param(scene: Int, slot: Int, id: Int): Float = bb().getFloat(paramOffset(scene, slot, id))
     fun setParam(scene: Int, slot: Int, id: Int, value: Float) {
@@ -32,6 +33,10 @@ class PresetDump(raw: ByteArray) {
     fun setStates(scene: Int, states: BooleanArray) {
         for (s in 0 until SLOTS) data[STATES + scene * SLOTS + s] = if (states[s]) 1 else 0
     }
+
+    /** Patch volume and tempo per scene (u16 at 5100 / 5108). */
+    fun volume(scene: Int): Int = bb().getShort(STATES + SCENES * SLOTS + scene * 2).toInt() and 0xFFFF
+    fun bpm(scene: Int): Int = bb().getShort(STATES + SCENES * SLOTS + SCENES * 2 + scene * 2).toInt() and 0xFFFF
 
     fun sceneNames(): List<String> {
         val names = ArrayList<String>()
