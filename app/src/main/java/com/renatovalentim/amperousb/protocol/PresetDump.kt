@@ -205,7 +205,7 @@ class PresetDump(raw: ByteArray) {
 
     internal fun rByte(o: Int): Int = data[ROUTING + o].toInt()
     internal fun rShort(o: Int): Int = bb().getShort(ROUTING + o).toInt()
-    internal fun rFloat(o: Int): Float = bb().getFloat(ROUTING + o)
+    internal fun rFloat(o: Int): Float = bb().getFloat(ROUTING + o).let { if (it.isNaN()) 0f else it }
     internal fun wByte(o: Int, v: Int) { data[ROUTING + o] = v.toByte() }
     internal fun wShort(o: Int, v: Int) { bb().putShort(ROUTING + o, v.toShort()) }
     internal fun wFloat(o: Int, v: Float) { bb().putFloat(ROUTING + o, v) }

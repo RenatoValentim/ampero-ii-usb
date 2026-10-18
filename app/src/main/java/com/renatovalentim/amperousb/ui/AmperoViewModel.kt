@@ -463,8 +463,16 @@ class AmperoViewModel(app: Application) : AndroidViewModel(app), AmperoConnectio
             for (i in 0 until 10) p.routing.setSplitParam(i, d.getOrElse(i) { 0f })
         }
     }
-    fun setSplitParam(i: Int, v: Float) { if (send(Commands.setSplitParam(i, v))) withPreset { it.routing.setSplitParam(i, v) } }
-    fun setMixParam(i: Int, v: Float) { if (send(Commands.setMixParam(i, v))) withPreset { it.routing.setMixParam(i, v) } }
+    /** The pedal crashes on out-of-range routing values, so they are always clamped to the editor's ranges. */
+    fun setSplitParam(i: Int, v: Float) {
+        val mode = _state.value.preset?.routing?.splitMode ?: 0
+        val c = if (mode == 1 && (i == 1 || i == 3)) v.coerceIn(-50f, 50f) else v.coerceIn(0f, 100f)
+        if (send(Commands.setSplitParam(i, c))) withPreset { it.routing.setSplitParam(i, c) }
+    }
+    fun setMixParam(i: Int, v: Float) {
+        val c = when (i) { 1, 3 -> v.coerceIn(-50f, 50f); 4, 6 -> v.coerceIn(0f, 1f); else -> v.coerceIn(0f, 100f) }
+        if (send(Commands.setMixParam(i, c))) withPreset { it.routing.setMixParam(i, c) }
+    }
 
     fun requestIrNames() = send(Commands.requestIrNames())
 
