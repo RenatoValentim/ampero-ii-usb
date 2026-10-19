@@ -75,6 +75,21 @@ class UserModelsTest {
         assertEquals("Cab Teste", names[2])
     }
 
+    @Test fun irLeftoverGarbageFromThePedalIsShownAsEmpty() {
+        val data = ByteArray(50 * 32)
+        "MARK-EV12L-3".toByteArray().copyInto(data, 0)
+        "BMAN-P10Q-2".toByteArray().copyInto(data, 32 * 26)
+        // Real pedal reply: overlapping "User IR N" strings (not at a 32-byte stride) after the last real IR.
+        "User IR 28\u0000\u0000User IR 38\u0000\u0000User IR User IR 29\u0000".toByteArray(Charsets.ISO_8859_1)
+            .copyInto(data, 32 * 27)
+        "Resoluti".toByteArray().copyInto(data, 32 * 29 + 4)
+        val names = Commands.parseIrNames(data)
+        assertEquals("MARK-EV12L-3", names[0])
+        assertEquals("BMAN-P10Q-2", names[26])
+        assertEquals("User IR 28", names[27])
+        assertEquals("User IR 30", names[29])
+    }
+
     @Test fun renameAndDeleteFramesCarryThePedalAddress() {
         fun decode(f: List<ByteArray>) = Reassembler().let { rs -> f.mapNotNull { rs.feed(it) }.single() }
         val rename = decode(Commands.renameUserIr(3, "Novo"))

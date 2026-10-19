@@ -280,7 +280,9 @@ object Commands {
     /** User IR names (50 x 32 bytes); an unused slot (first byte 0xFF) shows "User IR n". */
     fun parseIrNames(data: ByteArray): List<String> =
         (0 until data.size / 32).map { i ->
-            if (data[i * 32].toInt() and 0xFF == 0xFF) "User IR ${i + 1}" else cString(data, i * 32, 32)
+            val name = if (data[i * 32].toInt() and 0xFF == 0xFF) "" else cString(data, i * 32, 32)
+            // Empty slots come back as 0xFF or as overlapping "User IR N" leftovers; show a clean default.
+            if (name.isEmpty() || name.startsWith("User IR") || name.any { it.code < 32 || it.code > 126 }) "User IR ${i + 1}" else name
         }
 
     fun cString(data: ByteArray, offset: Int, max: Int): String {
