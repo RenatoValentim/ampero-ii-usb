@@ -90,6 +90,35 @@ class UserModelsTest {
         assertEquals("User IR 30", names[29])
     }
 
+    @Test fun namBlocksUseTheNamListNotTheCloneList() {
+        // Real pedal: Sound Clone list and NAM list are different (0x07000003 vs 0x08000003).
+        val clones = listOf("DREAM CLEAN")
+        val nams = listOf("BetterCallSaul", "BlackTea")
+        assertEquals("BlackTea", UserModels.displayName(0x10000001, "NAM Slot 2", emptyList(), clones, nams))
+        assertEquals("NAM Slot 3", UserModels.displayName(0x10000002, "NAM Slot 3", emptyList(), clones, nams))
+        assertEquals("DREAM CLEAN", UserModels.displayName(0x0F000000, "Sound Clone 1", emptyList(), clones, nams))
+    }
+
+    @Test fun parsesNamNamesLikeTheRealPedal() {
+        val data = ByteArray(540) { 0xFF.toByte() }
+        "BetterCallSaul".toByteArray().copyInto(data, 0); data[14] = 0
+        "BlackTea".toByteArray().copyInto(data, 17); data[25] = 0
+        val names = Commands.parseNamNames(data)
+        assertEquals(30, names.size)
+        assertEquals("BetterCallSaul", names[0])
+        assertEquals("BlackTea", names[1])
+        assertEquals("NAM 3", names[2])
+    }
+
+    @Test fun namRenameAndDeleteFramesCarryTheSlot() {
+        fun decode(f: List<ByteArray>) = Reassembler().let { rs -> f.mapNotNull { rs.feed(it) }.single() }
+        val r = decode(Commands.renameNam(1, "ZZNam"))
+        assertEquals(Commands.NAM_RENAME, r.cmd)
+        assertEquals(1, r.u32(0))
+        assertEquals("ZZNam", Commands.cString(r.data, 4, 16))
+        assertEquals(Commands.NAM_DELETE, decode(Commands.deleteNam(2)).cmd)
+    }
+
     @Test fun renameAndDeleteFramesCarryThePedalAddress() {
         fun decode(f: List<ByteArray>) = Reassembler().let { rs -> f.mapNotNull { rs.feed(it) }.single() }
         val rename = decode(Commands.renameUserIr(3, "Novo"))

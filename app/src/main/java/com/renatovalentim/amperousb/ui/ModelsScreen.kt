@@ -69,8 +69,9 @@ fun ModelsScreen(s: UiState, vm: AmperoViewModel) {
     LaunchedEffect(s.connected) { if (s.connected) vm.requestModelNames() }
     var pickSlot by remember { mutableStateOf(-1) }
     var pickTone by remember { mutableStateOf(false) }
-    var rename by remember { mutableStateOf<Pair<Boolean, Int>?>(null) }
-    var confirmDelete by remember { mutableStateOf<Pair<Boolean, Int>?>(null) }
+    // kind: 0 = user IR, 1 = Sound Clone, 2 = NAM
+    var rename by remember { mutableStateOf<Pair<Int, Int>?>(null) }
+    var confirmDelete by remember { mutableStateOf<Pair<Int, Int>?>(null) }
 
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         val slot = pickSlot
@@ -86,14 +87,22 @@ fun ModelsScreen(s: UiState, vm: AmperoViewModel) {
     }
 
     LazyColumn(Modifier.fillMaxWidth(), contentPadding = PaddingValues(16.dp)) {
-        item { Section("Sound Clone / NAM") }
+        item { Section("Sound Clone") }
         item {
-            Text("Importe arquivos de Sound Clone (.clo / .tone) exportados pelo editor. Arquivos .nam e TONE3000 ainda precisam ser convertidos no editor de PC.",
+            Text("Importe arquivos de Sound Clone (.clo / .tone) exportados pelo editor.",
                 color = Dim, fontSize = 13.sp, modifier = Modifier.padding(bottom = 8.dp))
         }
         if (s.toneNames.isEmpty()) item { Text(if (s.connected) "Carregando…" else "Conecte a Ampero.", color = Dim) }
         itemsIndexed(s.toneNames) { i, n -> ModelRow(i, n, s.connected, importLabel = "Importar Sound Clone",
-            onImport = { pickSlot = i; pickTone = true; picker.launch(arrayOf("*/*")) }, onRename = { rename = false to i }, onDelete = { confirmDelete = false to i }) }
+            onImport = { pickSlot = i; pickTone = true; picker.launch(arrayOf("*/*")) }, onRename = { rename = 1 to i }, onDelete = { confirmDelete = 1 to i }) }
+
+        item { Spacer(Modifier.height(18.dp)); Section("NAM") }
+        item {
+            Text("Modelos NAM guardados na pedaleira. A importação de .nam ainda precisa ser feita no editor de PC.", color = Dim, fontSize = 13.sp,
+                modifier = Modifier.padding(bottom = 8.dp))
+        }
+        if (s.namNames.isEmpty()) item { Text(if (s.connected) "Carregando…" else "Conecte a Ampero.", color = Dim) }
+        itemsIndexed(s.namNames) { i, n -> ModelRow(i, n, s.connected, onRename = { rename = 2 to i }, onDelete = { confirmDelete = 2 to i }) }
 
         item { Spacer(Modifier.height(18.dp)); Section("IR do usuário") }
         item {
@@ -104,23 +113,28 @@ fun ModelsScreen(s: UiState, vm: AmperoViewModel) {
         itemsIndexed(s.irNames) { i, n ->
             ModelRow(i, n, s.connected, importLabel = "Importar WAV",
                 onImport = { pickSlot = i; pickTone = false; picker.launch(arrayOf("audio/wav", "audio/x-wav", "audio/wave", "application/octet-stream")) },
-                onRename = { rename = true to i }, onDelete = { confirmDelete = true to i })
+                onRename = { rename = 0 to i }, onDelete = { confirmDelete = 0 to i })
         }
     }
 
-    rename?.let { (isIr, i) ->
-        val current = (if (isIr) s.irNames else s.toneNames).getOrNull(i).orEmpty()
-        TextInputDialog(if (isIr) "Renomear IR ${i + 1}" else "Renomear clone ${i + 1}", current, if (isIr) 16 else 16,
-            onDismiss = { rename = null }) { name ->
+    rename?.let { (kind, i) ->
+        val current = when (kind) { 0 -> s.irNames; 1 -> s.toneNames; else -> s.namNames }.getOrNull(i).orEmpty()
+        val label = when (kind) { 0 -> "IR"; 1 -> "clone"; else -> "NAM" }
+        TextInputDialog("Renomear $label ${i + 1}", current, 16, onDismiss = { rename = null }) { name ->
             rename = null
-            if (name.isNotBlank()) if (isIr) vm.renameUserIr(i, name.trim()) else vm.renameTone(i, name.trim())
+            if (name.isNotBlank()) when (kind) {
+                0 -> vm.renameUserIr(i, name.trim())
+                1 -> vm.renameTone(i, name.trim())
+                else -> vm.renameNam(i, name.trim())
+            }
         }
     }
-    confirmDelete?.let { (isIr, i) ->
-        ConfirmDialog("Apagar", "Apagar ${if (isIr) "o IR" else "o clone"} ${i + 1} da pedaleira? Blocos que o usam ficarão mudos.", "Apagar",
+    confirmDelete?.let { (kind, i) ->
+        val what = when (kind) { 0 -> "o IR"; 1 -> "o clone"; else -> "o NAM" }
+        ConfirmDialog("Apagar", "Apagar $what ${i + 1} da pedaleira? Blocos que o usam ficarão mudos.", "Apagar",
             { confirmDelete = null }) {
             confirmDelete = null
-            if (isIr) vm.deleteUserIr(i) else vm.deleteTone(i)
+            when (kind) { 0 -> vm.deleteUserIr(i); 1 -> vm.deleteTone(i); else -> vm.deleteNam(i) }
         }
     }
 }
@@ -136,7 +150,7 @@ private fun ModelRow(
     onImport: (() -> Unit)? = null, onRename: () -> Unit, onDelete: () -> Unit,
 ) {
     var menu by remember { mutableStateOf(false) }
-    val placeholder = name.startsWith("User IR") || name.startsWith("Sound Clone")
+    val placeholder = name.startsWith("User IR") || name.startsWith("Sound Clone") || (name.startsWith("NAM ") && name.drop(4).all { it.isDigit() })
     Row(Modifier.fillMaxWidth().clickable(enabled = enabled) { menu = true }.padding(vertical = 10.dp)) {
         Text("${index + 1}", color = Dim, modifier = Modifier.width(36.dp))
         Text(name, color = if (placeholder) Dim else TextMain, modifier = Modifier.weight(1f))

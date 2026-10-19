@@ -50,6 +50,9 @@ object Commands {
     const val TONE_DELETE: Int = 0x07000001 // id u32
     const val TONE_RENAME: Int = 0x07000002 // id u32, name[16]
     const val TONE_NAMES: Int = 0x07000003 // 30 x name[17], then 30 change flags
+    const val NAM_DELETE: Int = 0x08000001 // slot u32
+    const val NAM_RENAME: Int = 0x08000002 // slot u32, name[16]
+    const val NAM_NAMES: Int = 0x08000003 // 30 x name[17], then 30 flags (same layout as the Sound Clone list)
     const val CTRL_READ: Int = 0x01070000
     const val EXP_JACK_TYPE: Int = 0x00070001
     const val EXP_JACK_SINGLE: Int = 0x00070002
@@ -220,6 +223,9 @@ object Commands {
     fun requestTemplateList() = request(TEMPLATE_LIST)
     fun requestIrNames() = request(IR_LIST)
     fun requestToneNames() = request(TONE_NAMES)
+    fun requestNamNames() = request(NAM_NAMES)
+    fun renameNam(slot: Int, name: String) = push(NAM_RENAME, le(20).putInt(slot).put(fixed(name, 16)).array())
+    fun deleteNam(slot: Int) = push(NAM_DELETE, u32(slot))
     fun renameTone(id: Int, name: String) = push(TONE_RENAME, le(20).putInt(id).put(fixed(name, 16)).array())
     fun deleteTone(id: Int) = push(TONE_DELETE, u32(id))
     /** Sends a Sound Clone file to slot [slot] (0..29); throws [ToneCatch.ToneException] for an invalid file. */
@@ -269,12 +275,17 @@ object Commands {
     }
 
     /** Sound Clone names (30 x 17 bytes); an empty slot shows "Sound Clone n" like the editor. */
-    fun parseToneNames(data: ByteArray): List<String> =
+    fun parseToneNames(data: ByteArray): List<String> = parseSlotNames(data, "Sound Clone")
+
+    /** NAM names: same layout as the Sound Clone list, empty slots show "NAM n". */
+    fun parseNamNames(data: ByteArray): List<String> = parseSlotNames(data, "NAM")
+
+    private fun parseSlotNames(data: ByteArray, label: String): List<String> =
         (0 until com.renatovalentim.amperousb.data.UserModels.TONE_COUNT).map { i ->
             val o = i * com.renatovalentim.amperousb.data.UserModels.TONE_NAME_LEN
             // an empty slot comes as 17 bytes of 0xFF (seen on the real pedal), like the unused IR slots
-            if (o + 1 > data.size || data[o].toInt() and 0xFF == 0xFF) "Sound Clone ${i + 1}"
-            else cString(data, o, minOf(com.renatovalentim.amperousb.data.UserModels.TONE_NAME_LEN, data.size - o)).ifBlank { "Sound Clone ${i + 1}" }
+            if (o + 1 > data.size || data[o].toInt() and 0xFF == 0xFF) "$label ${i + 1}"
+            else cString(data, o, minOf(com.renatovalentim.amperousb.data.UserModels.TONE_NAME_LEN, data.size - o)).ifBlank { "$label ${i + 1}" }
         }
 
     /** User IR names (50 x 32 bytes); an unused slot (first byte 0xFF) shows "User IR n". */

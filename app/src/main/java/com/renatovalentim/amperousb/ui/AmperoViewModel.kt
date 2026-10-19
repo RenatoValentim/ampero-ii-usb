@@ -79,6 +79,7 @@ data class UiState(
     val userTemplates: List<String> = emptyList(),
     val irNames: List<String> = emptyList(),
     val toneNames: List<String> = emptyList(),
+    val namNames: List<String> = emptyList(),
     val clipboard: SlotClip? = null,
     val toast: String? = null,
 ) {
@@ -483,6 +484,7 @@ class AmperoViewModel(app: Application) : AndroidViewModel(app), AmperoConnectio
 
     fun requestIrNames() = send(Commands.requestIrNames())
     fun requestToneNames() = send(Commands.requestToneNames())
+    fun requestNamNames() = send(Commands.requestNamNames())
 
     /** Sends a user IR (WAV file contents) to slot 0..49. Returns an error text or null when it was sent. */
     fun importIr(userSlot: Int, fileName: String, wav: ByteArray): String? {
@@ -506,11 +508,13 @@ class AmperoViewModel(app: Application) : AndroidViewModel(app), AmperoConnectio
     fun renameTone(id: Int, name: String) { if (send(Commands.renameTone(id, name))) main.postDelayed({ requestToneNames() }, 400) }
     fun deleteTone(id: Int) { if (send(Commands.deleteTone(id))) main.postDelayed({ requestToneNames() }, 400) }
     /** Names of the user IR / Sound Clone / NAM models, shown in the blocks. */
-    fun requestModelNames() { requestIrNames(); requestToneNames() }
+    fun renameNam(slot: Int, name: String) { if (send(Commands.renameNam(slot, name))) main.postDelayed({ requestNamNames() }, 400) }
+    fun deleteNam(slot: Int) { if (send(Commands.deleteNam(slot))) main.postDelayed({ requestNamNames() }, 400) }
+    fun requestModelNames() { requestIrNames(); requestToneNames(); requestNamNames() }
 
     /** Name for a block: the real name of user IR / Clone / NAM models, the catalog name otherwise. */
     fun nameOf(s: UiState, code: Int): String =
-        UserModels.displayName(code, catalog[code]?.name ?: "Efeito 0x%08X".format(code), s.irNames, s.toneNames)
+        UserModels.displayName(code, catalog[code]?.name ?: "Efeito 0x%08X".format(code), s.irNames, s.toneNames, s.namNames)
 
     fun setPerBank(n: Int) {
         prefs.edit().putInt("perBank", n).apply()
@@ -683,6 +687,7 @@ class AmperoViewModel(app: Application) : AndroidViewModel(app), AmperoConnectio
                 s.copy(irNames = Commands.parseIrNames(d))
             }
             Commands.TONE_NAMES -> _state.update { s -> s.copy(toneNames = Commands.parseToneNames(d)) }
+            Commands.NAM_NAMES -> _state.update { s -> s.copy(namNames = Commands.parseNamNames(d)) }
             Commands.DRUM -> if (d.size >= 6) _state.update {
                 it.copy(drum = DrumState(playing = u8(5) == 1, bpm = msg.u16(2), volume = u8(1), sync = u8(0) == 1, style = u8(4)))
             }

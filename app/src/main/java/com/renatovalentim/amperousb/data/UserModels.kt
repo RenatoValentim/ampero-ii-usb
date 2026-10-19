@@ -33,11 +33,12 @@ object UserModels {
      * Name to show for [code]. [fallback] is the catalog placeholder; a name read from the pedal wins
      * unless it is blank. Names never contain control characters.
      */
-    fun displayName(code: Int, fallback: String, irNames: List<String>, toneNames: List<String>): String {
+    fun displayName(code: Int, fallback: String, irNames: List<String>, toneNames: List<String>, namNames: List<String> = emptyList()): String {
         val i = indexOf(code)
         val real = when (kindOf(code)) {
             Kind.IR -> irNames.getOrNull(i)
-            Kind.CLONE, Kind.NAM -> toneNames.getOrNull(i)
+            Kind.CLONE -> toneNames.getOrNull(i)
+            Kind.NAM -> namNames.getOrNull(i)
             null -> null
         }?.filter { it >= ' ' }?.trim()
         return if (real.isNullOrEmpty()) fallback else real
