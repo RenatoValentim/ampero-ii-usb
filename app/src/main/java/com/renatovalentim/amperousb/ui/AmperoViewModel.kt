@@ -491,8 +491,12 @@ class AmperoViewModel(app: Application) : AndroidViewModel(app), AmperoConnectio
     fun exportNam(slot: Int) { send(Commands.requestNamExport(slot)) }
     fun clearExport() = _state.update { it.copy(export = null) }
     fun importNam(slot: Int, fileName: String, file: ByteArray): String? {
-        val frames = try { Commands.importNam(slot, com.renatovalentim.amperousb.protocol.ToneCatch.cleanName(fileName), file) } catch (e: com.renatovalentim.amperousb.protocol.ToneCatch.ToneException) {
+        val frames = try {
+            namImportFrames(slot, fileName, file)
+        } catch (e: com.renatovalentim.amperousb.protocol.ToneCatch.ToneException) {
             return e.message ?: "Arquivo inválido"
+        } catch (e: com.renatovalentim.amperousb.protocol.NamConverter.NamException) {
+            return e.message ?: "Arquivo .nam inválido"
         }
         if (!send(frames)) return "Pedaleira desconectada"
         main.postDelayed({ requestNamNames() }, 1500)
@@ -782,3 +786,11 @@ class AmperoViewModel(app: Application) : AndroidViewModel(app), AmperoConnectio
 }
 
 fun positionLabel(pos: Int): String = if (pos < 6) "A${pos + 1}" else "B${pos - 5}"
+
+/** A .nam (JSON) is converted to the pedal's native blob first; a .bman exported from the pedal goes as is. */
+internal fun namImportFrames(slot: Int, fileName: String, file: ByteArray): List<ByteArray> {
+    val clean = com.renatovalentim.amperousb.protocol.ToneCatch.cleanName(fileName)
+    if (!com.renatovalentim.amperousb.protocol.NamConverter.looksLikeNam(file)) return Commands.importNam(slot, clean, file)
+    val c = com.renatovalentim.amperousb.protocol.NamConverter.convert(String(file, Charsets.UTF_8))
+    return Commands.importNam(slot, c.name.ifBlank { clean }, c.blob)
+}

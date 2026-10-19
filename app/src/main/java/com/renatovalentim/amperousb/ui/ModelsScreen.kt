@@ -118,11 +118,11 @@ fun ModelsScreen(s: UiState, vm: AmperoViewModel) {
 
         item { Spacer(Modifier.height(18.dp)); Section("NAM") }
         item {
-            Text("Modelos NAM guardados na pedaleira (somente os leves). Use Exportar para fazer backup e Importar para restaurar; a conversão de .nam é feita no editor de PC.", color = Dim, fontSize = 13.sp,
+            Text("Importe arquivos .nam leves (A2 do TONE3000) direto do celular, ou um .bman exportado daqui. A Ampero só roda o tamanho leve; os outros são recusados.", color = Dim, fontSize = 13.sp,
                 modifier = Modifier.padding(bottom = 8.dp))
         }
         if (s.namNames.isEmpty()) item { Text(if (s.connected) "Carregando…" else "Conecte a Ampero.", color = Dim) }
-        itemsIndexed(s.namNames) { i, n -> ModelRow(i, n, s.connected, importLabel = "Importar NAM (.bman)",
+        itemsIndexed(s.namNames) { i, n -> ModelRow(i, n, s.connected, importLabel = "Importar NAM (.nam leve)",
             onImport = { pickSlot = i; pickKind = 2; picker.launch(arrayOf("*/*")) }, onExport = { vm.exportNam(i) },
             onRename = { rename = 2 to i }, onDelete = { confirmDelete = 2 to i }) }
 
