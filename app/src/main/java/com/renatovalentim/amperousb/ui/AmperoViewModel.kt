@@ -80,6 +80,8 @@ data class UiState(
     val irNames: List<String> = emptyList(),
     val toneNames: List<String> = emptyList(),
     val namNames: List<String> = emptyList(),
+    /** Last Sound Clone / NAM read back from the pedal, waiting to be saved as a file. */
+    val export: com.renatovalentim.amperousb.protocol.ModelExport? = null,
     val clipboard: SlotClip? = null,
     val toast: String? = null,
 ) {
@@ -485,6 +487,17 @@ class AmperoViewModel(app: Application) : AndroidViewModel(app), AmperoConnectio
     fun requestIrNames() = send(Commands.requestIrNames())
     fun requestToneNames() = send(Commands.requestToneNames())
     fun requestNamNames() = send(Commands.requestNamNames())
+    fun exportTone(slot: Int) { send(Commands.requestToneExport(slot)) }
+    fun exportNam(slot: Int) { send(Commands.requestNamExport(slot)) }
+    fun clearExport() = _state.update { it.copy(export = null) }
+    fun importNam(slot: Int, fileName: String, file: ByteArray): String? {
+        val frames = try { Commands.importNam(slot, com.renatovalentim.amperousb.protocol.ToneCatch.cleanName(fileName), file) } catch (e: com.renatovalentim.amperousb.protocol.ToneCatch.ToneException) {
+            return e.message ?: "Arquivo inválido"
+        }
+        if (!send(frames)) return "Pedaleira desconectada"
+        main.postDelayed({ requestNamNames() }, 1500)
+        return null
+    }
 
     /** Sends a user IR (WAV file contents) to slot 0..49. Returns an error text or null when it was sent. */
     fun importIr(userSlot: Int, fileName: String, wav: ByteArray): String? {
@@ -687,6 +700,8 @@ class AmperoViewModel(app: Application) : AndroidViewModel(app), AmperoConnectio
                 s.copy(irNames = Commands.parseIrNames(d))
             }
             Commands.TONE_NAMES -> _state.update { s -> s.copy(toneNames = Commands.parseToneNames(d)) }
+            Commands.TONE_TOTAL -> com.renatovalentim.amperousb.protocol.ModelExchange.parse(d, false)?.let { e -> _state.update { it.copy(export = e) } }
+            Commands.NAM_TOTAL -> com.renatovalentim.amperousb.protocol.ModelExchange.parse(d, true)?.let { e -> _state.update { it.copy(export = e) } }
             Commands.NAM_NAMES -> _state.update { s -> s.copy(namNames = Commands.parseNamNames(d)) }
             Commands.DRUM -> if (d.size >= 6) _state.update {
                 it.copy(drum = DrumState(playing = u8(5) == 1, bpm = msg.u16(2), volume = u8(1), sync = u8(0) == 1, style = u8(4)))

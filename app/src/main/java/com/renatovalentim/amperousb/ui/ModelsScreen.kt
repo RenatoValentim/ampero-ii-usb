@@ -68,22 +68,41 @@ fun ModelsScreen(s: UiState, vm: AmperoViewModel) {
     val scope = rememberCoroutineScope()
     LaunchedEffect(s.connected) { if (s.connected) vm.requestModelNames() }
     var pickSlot by remember { mutableStateOf(-1) }
-    var pickTone by remember { mutableStateOf(false) }
+    var pickKind by remember { mutableStateOf(0) } // 0 = IR, 1 = Sound Clone, 2 = NAM
     // kind: 0 = user IR, 1 = Sound Clone, 2 = NAM
     var rename by remember { mutableStateOf<Pair<Int, Int>?>(null) }
     var confirmDelete by remember { mutableStateOf<Pair<Int, Int>?>(null) }
 
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         val slot = pickSlot
-        val pickToneNow = pickTone
+        val kindNow = pickKind
         pickSlot = -1
         if (uri == null || slot < 0) return@rememberLauncherForActivityResult
         scope.launch {
             val (bytes, name) = withContext(Dispatchers.IO) { readLimited(context, uri) to displayName(context, uri) }
             if (bytes == null) { vm.toast("Não foi possível ler o arquivo (ou é grande demais)"); return@launch }
-            val err = if (pickToneNow) vm.importTone(slot, name, bytes) else vm.importIr(slot, name, bytes)
-            vm.toast(err ?: (if (pickToneNow) "Clone enviado para o slot ${slot + 1}" else "IR enviado para o slot ${slot + 1}"))
+            val err = when (kindNow) { 1 -> vm.importTone(slot, name, bytes); 2 -> vm.importNam(slot, name, bytes); else -> vm.importIr(slot, name, bytes) }
+            vm.toast(err ?: when (kindNow) { 1 -> "Clone enviado para o slot ${slot + 1}"; 2 -> "NAM enviado para o slot ${slot + 1}"; else -> "IR enviado para o slot ${slot + 1}" })
         }
+    }
+
+    // Saving what the pedal sent back for an export request.
+    var saving by remember { mutableStateOf<com.renatovalentim.amperousb.protocol.ModelExport?>(null) }
+    val saver = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { uri ->
+        val e = saving
+        saving = null
+        vm.clearExport()
+        if (uri == null || e == null) return@rememberLauncherForActivityResult
+        scope.launch {
+            val ok = withContext(Dispatchers.IO) {
+                try { context.contentResolver.openOutputStream(uri)?.use { it.write(e.file) } != null } catch (x: java.io.IOException) { false }
+            }
+            vm.toast(if (ok) "Arquivo salvo (${e.fileName})" else "Não foi possível salvar o arquivo")
+        }
+    }
+    LaunchedEffect(s.export) {
+        val e = s.export
+        if (e != null && saving == null) { saving = e; saver.launch(e.fileName) }
     }
 
     LazyColumn(Modifier.fillMaxWidth(), contentPadding = PaddingValues(16.dp)) {
@@ -94,15 +113,18 @@ fun ModelsScreen(s: UiState, vm: AmperoViewModel) {
         }
         if (s.toneNames.isEmpty()) item { Text(if (s.connected) "Carregando…" else "Conecte a Ampero.", color = Dim) }
         itemsIndexed(s.toneNames) { i, n -> ModelRow(i, n, s.connected, importLabel = "Importar Sound Clone",
-            onImport = { pickSlot = i; pickTone = true; picker.launch(arrayOf("*/*")) }, onRename = { rename = 1 to i }, onDelete = { confirmDelete = 1 to i }) }
+            onImport = { pickSlot = i; pickKind = 1; picker.launch(arrayOf("*/*")) }, onExport = { vm.exportTone(i) },
+            onRename = { rename = 1 to i }, onDelete = { confirmDelete = 1 to i }) }
 
         item { Spacer(Modifier.height(18.dp)); Section("NAM") }
         item {
-            Text("Modelos NAM guardados na pedaleira. A importação de .nam ainda precisa ser feita no editor de PC.", color = Dim, fontSize = 13.sp,
+            Text("Modelos NAM guardados na pedaleira (somente os leves). Use Exportar para fazer backup e Importar para restaurar; a conversão de .nam é feita no editor de PC.", color = Dim, fontSize = 13.sp,
                 modifier = Modifier.padding(bottom = 8.dp))
         }
         if (s.namNames.isEmpty()) item { Text(if (s.connected) "Carregando…" else "Conecte a Ampero.", color = Dim) }
-        itemsIndexed(s.namNames) { i, n -> ModelRow(i, n, s.connected, onRename = { rename = 2 to i }, onDelete = { confirmDelete = 2 to i }) }
+        itemsIndexed(s.namNames) { i, n -> ModelRow(i, n, s.connected, importLabel = "Importar NAM (.bman)",
+            onImport = { pickSlot = i; pickKind = 2; picker.launch(arrayOf("*/*")) }, onExport = { vm.exportNam(i) },
+            onRename = { rename = 2 to i }, onDelete = { confirmDelete = 2 to i }) }
 
         item { Spacer(Modifier.height(18.dp)); Section("IR do usuário") }
         item {
@@ -112,7 +134,7 @@ fun ModelsScreen(s: UiState, vm: AmperoViewModel) {
         if (s.irNames.isEmpty()) item { Text(if (s.connected) "Carregando…" else "Conecte a Ampero.", color = Dim) }
         itemsIndexed(s.irNames) { i, n ->
             ModelRow(i, n, s.connected, importLabel = "Importar WAV",
-                onImport = { pickSlot = i; pickTone = false; picker.launch(arrayOf("audio/wav", "audio/x-wav", "audio/wave", "application/octet-stream")) },
+                onImport = { pickSlot = i; pickKind = 0; picker.launch(arrayOf("audio/wav", "audio/x-wav", "audio/wave", "application/octet-stream")) },
                 onRename = { rename = 0 to i }, onDelete = { confirmDelete = 0 to i })
         }
     }
@@ -147,7 +169,7 @@ private fun Section(title: String) {
 @Composable
 private fun ModelRow(
     index: Int, name: String, enabled: Boolean, importLabel: String? = null,
-    onImport: (() -> Unit)? = null, onRename: () -> Unit, onDelete: () -> Unit,
+    onImport: (() -> Unit)? = null, onExport: (() -> Unit)? = null, onRename: () -> Unit, onDelete: () -> Unit,
 ) {
     var menu by remember { mutableStateOf(false) }
     val placeholder = name.startsWith("User IR") || name.startsWith("Sound Clone") || (name.startsWith("NAM ") && name.drop(4).all { it.isDigit() })
@@ -156,6 +178,7 @@ private fun ModelRow(
         Text(name, color = if (placeholder) Dim else TextMain, modifier = Modifier.weight(1f))
         DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
             if (importLabel != null && onImport != null) MenuItem(importLabel) { menu = false; onImport() }
+            if (onExport != null && !placeholder) MenuItem("Exportar") { menu = false; onExport() }
             MenuItem("Renomear") { menu = false; onRename() }
             MenuItem("Apagar") { menu = false; onDelete() }
         }

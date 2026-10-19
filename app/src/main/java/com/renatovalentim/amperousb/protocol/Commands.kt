@@ -50,6 +50,7 @@ object Commands {
     const val TONE_DELETE: Int = 0x07000001 // id u32
     const val TONE_RENAME: Int = 0x07000002 // id u32, name[16]
     const val TONE_NAMES: Int = 0x07000003 // 30 x name[17], then 30 change flags
+    const val NAM_TOTAL: Int = 0x08000000 // native NAM blob ("BMAN"): request (slot u32) = export; push = import
     const val NAM_DELETE: Int = 0x08000001 // slot u32
     const val NAM_RENAME: Int = 0x08000002 // slot u32, name[16]
     const val NAM_NAMES: Int = 0x08000003 // 30 x name[17], then 30 flags (same layout as the Sound Clone list)
@@ -224,6 +225,10 @@ object Commands {
     fun requestIrNames() = request(IR_LIST)
     fun requestToneNames() = request(TONE_NAMES)
     fun requestNamNames() = request(NAM_NAMES)
+    fun requestToneExport(slot: Int) = request(TONE_TOTAL, u32(slot))
+    fun requestNamExport(slot: Int) = request(NAM_TOTAL, u32(slot))
+    /** Throws [ToneCatch.ToneException] when the file is not a native NAM model. */
+    fun importNam(slot: Int, name: String, file: ByteArray) = push(NAM_TOTAL, NamModel.importBody(slot, name, file))
     fun renameNam(slot: Int, name: String) = push(NAM_RENAME, le(20).putInt(slot).put(fixed(name, 16)).array())
     fun deleteNam(slot: Int) = push(NAM_DELETE, u32(slot))
     fun renameTone(id: Int, name: String) = push(TONE_RENAME, le(20).putInt(id).put(fixed(name, 16)).array())

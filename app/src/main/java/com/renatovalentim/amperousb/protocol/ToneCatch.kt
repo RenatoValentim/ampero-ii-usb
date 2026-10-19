@@ -75,9 +75,11 @@ object ToneCatch {
     }
 
     /** Body of the 0x07000000 push: sum16 u16, 0 u16, slot u32, name[20], 1 u32, file. */
-    fun importBody(slot: Int, name: String, file: ByteArray): ByteArray {
+    fun importBody(slot: Int, name: String, file: ByteArray): ByteArray = envelope(slot, name, normalize(file))
+
+    /** Same envelope for Sound Clone (0x07000000) and NAM (0x08000000) files: only the file inside differs. */
+    fun envelope(slot: Int, name: String, tone: ByteArray): ByteArray {
         require(slot in 0 until com.renatovalentim.amperousb.data.UserModels.TONE_COUNT) { "slot inválido: $slot" }
-        val tone = normalize(file)
         val nameBytes = ByteArray(NAME_BYTES)
         name.filter { it >= ' ' && it.code < 127 }.trim().take(com.renatovalentim.amperousb.data.UserModels.TONE_NAME_LEN - 1)
             .toByteArray(Charsets.ISO_8859_1).copyInto(nameBytes)
