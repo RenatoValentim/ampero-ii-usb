@@ -272,7 +272,8 @@ object Commands {
     fun parseToneNames(data: ByteArray): List<String> =
         (0 until com.renatovalentim.amperousb.data.UserModels.TONE_COUNT).map { i ->
             val o = i * com.renatovalentim.amperousb.data.UserModels.TONE_NAME_LEN
-            if (o + 1 > data.size) "Sound Clone ${i + 1}"
+            // an empty slot comes as 17 bytes of 0xFF (seen on the real pedal), like the unused IR slots
+            if (o + 1 > data.size || data[o].toInt() and 0xFF == 0xFF) "Sound Clone ${i + 1}"
             else cString(data, o, minOf(com.renatovalentim.amperousb.data.UserModels.TONE_NAME_LEN, data.size - o)).ifBlank { "Sound Clone ${i + 1}" }
         }
 

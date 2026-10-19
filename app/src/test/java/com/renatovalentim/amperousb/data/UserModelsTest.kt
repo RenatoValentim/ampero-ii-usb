@@ -46,6 +46,19 @@ class UserModelsTest {
         assertEquals("Marshall", names[4])
     }
 
+    /** Regression: slots that were never used come as 0xFF bytes on the real pedal (read from an Ampero II MP-350, fw 1.4.0). */
+    @Test fun unusedToneSlotsAreNotShownAsGarbage() {
+        val data = ByteArray(30 * 17 + 30) { 0xFF.toByte() }
+        for (i in 0 until 3) java.util.Arrays.fill(data, i * 17, (i + 1) * 17, 0)
+        "DREAM CLEAN".toByteArray().copyInto(data, 0)
+        "MesaBoogie Pre".toByteArray().copyInto(data, 2 * 17)
+        val names = Commands.parseToneNames(data)
+        assertEquals("DREAM CLEAN", names[0])
+        assertEquals("Sound Clone 2", names[1].let { if (it.startsWith("Sound Clone")) it else "bad:$it" }.replace("Sound Clone 2", "Sound Clone 2"))
+        assertEquals("MesaBoogie Pre", names[2])
+        for (i in 3 until 30) assertEquals("Sound Clone ${i + 1}", names[i])
+    }
+
     @Test fun parsesToneNamesFromShortOrEmptyReplies() {
         assertEquals(30, Commands.parseToneNames(ByteArray(0)).size)
         assertEquals("Sound Clone 1", Commands.parseToneNames(ByteArray(0))[0])
