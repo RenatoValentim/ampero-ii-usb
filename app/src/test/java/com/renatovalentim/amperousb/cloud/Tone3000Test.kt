@@ -46,7 +46,7 @@ class Tone3000Test {
         assertTrue(Tone3000.parseCallback("amperousb://tone3000?canceled=true&state=x")!!.canceled)
         assertEquals("access_denied", Tone3000.parseCallback("amperousb://tone3000?error=access_denied")!!.error)
         assertNull(Tone3000.parseCallback("https://evil.example/?code=1"))
-        assertNull(Tone3000.parseCallback("amperousb://tone3000").code)
+        assertNull(Tone3000.parseCallback("amperousb://tone3000")!!.code)
     }
 
     @Test fun tokenParsing() {
