@@ -64,6 +64,14 @@ class NamConverterTest {
         assertEquals("04010ad7233c", c.copyOfRange(286, 292).joinToString("") { "%02x".format(it) })
     }
 
+    @Test fun goldenBlobMatchesTheReferenceEncoder() {
+        // Reference made with the encoder validated byte-for-byte against the pedal (BetterCallSaul, BlackTea).
+        val m = wavenet(loudness = -17.25).put("weights", JSONArray((0 until 1871).map { Math.sin(it.toDouble()) * 0.5 }))
+        val blob = NamConverter.convert(m.toString()).blob
+        assertEquals(0xde2945bd.toInt(), ByteBuffer.wrap(blob).order(ByteOrder.LITTLE_ENDIAN).getInt(24))
+        assertEquals(0xb0198be7L, java.util.zip.CRC32().apply { update(blob) }.value)
+    }
+
     @Test fun crcLeavesItsOwnFieldOut() {
         val blob = NamConverter.convert(slimmable().toString()).blob
         val before = NamConverter.crc(blob)
