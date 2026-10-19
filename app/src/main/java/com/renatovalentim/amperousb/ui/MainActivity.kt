@@ -44,6 +44,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         WindowCompat.setDecorFitsSystemWindows(window, false)
+        if (savedInstanceState == null) handleLink(intent)
         setContent {
             MaterialTheme(colorScheme = darkColorScheme(
                 primary = Gold, background = Bg, surface = Panel,
@@ -55,6 +56,18 @@ class MainActivity : ComponentActivity() {
                 AppScreen(vm)
             }
         }
+    }
+
+    override fun onNewIntent(intent: android.content.Intent) {
+        super.onNewIntent(intent)
+        handleLink(intent)
+    }
+
+    /** amperousb://tone3000?… coming back from the browser; consumed once. */
+    private fun handleLink(intent: android.content.Intent?) {
+        val uri = intent?.data?.toString() ?: return
+        intent.data = null
+        vm.tone3000Callback(uri)
     }
 }
 

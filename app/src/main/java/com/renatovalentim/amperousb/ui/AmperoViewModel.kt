@@ -490,6 +490,51 @@ class AmperoViewModel(app: Application) : AndroidViewModel(app), AmperoConnectio
     fun exportTone(slot: Int) { send(Commands.requestToneExport(slot)) }
     fun exportNam(slot: Int) { send(Commands.requestNamExport(slot)) }
     fun clearExport() = _state.update { it.copy(export = null) }
+
+    // ------------------------------------------------------------------ TONE3000
+    var tone3000ClientId: String
+        get() = prefs.getString("t3kClientId", "").orEmpty()
+        set(v) { prefs.edit().putString("t3kClientId", v.trim()).apply() }
+
+    /** Starts the Select flow for a NAM slot; returns the URL to open in the browser, or null without a key. */
+    fun tone3000Start(slot: Int): String? {
+        val id = tone3000ClientId
+        if (id.isBlank()) return null
+        val verifier = com.renatovalentim.amperousb.cloud.Tone3000.newVerifier()
+        val st = com.renatovalentim.amperousb.cloud.Tone3000.newState()
+        // kept in prefs: the app may be killed while the browser is open
+        prefs.edit().putString("t3kVerifier", verifier).putString("t3kState", st).putInt("t3kSlot", slot).apply()
+        return com.renatovalentim.amperousb.cloud.Tone3000.authorizeUrl(id, verifier, st)
+    }
+
+    /** Redirect back from tone3000.com: download the A2 model, convert it and send it to the pending slot. */
+    fun tone3000Callback(uri: String, http: com.renatovalentim.amperousb.cloud.Http = com.renatovalentim.amperousb.cloud.UrlHttp) {
+        val cb = com.renatovalentim.amperousb.cloud.Tone3000.parseCallback(uri) ?: return
+        val expected = prefs.getString("t3kState", null)
+        val verifier = prefs.getString("t3kVerifier", null)
+        val slot = prefs.getInt("t3kSlot", -1)
+        prefs.edit().remove("t3kState").remove("t3kVerifier").remove("t3kSlot").apply() // one use only
+        if (cb.canceled) { toast("Seleção no TONE3000 cancelada"); return }
+        if (expected == null || verifier == null || cb.state != expected) { toast("Resposta do TONE3000 não confere; tente de novo"); return }
+        if (cb.error != null || cb.code == null || cb.toneId == null || slot !in 0 until UserModels.TONE_COUNT) {
+            toast("TONE3000: ${cb.error ?: "nenhum tom escolhido"}"); return
+        }
+        val clientId = tone3000ClientId
+        toast("Baixando do TONE3000…")
+        Thread {
+            val msg = try {
+                val (model, file) = com.renatovalentim.amperousb.cloud.tone3000Download(http, clientId, verifier, cb.code, cb.toneId)
+                val name = model.name.ifBlank { "TONE3000" }
+                val frames = namImportFrames(slot, "$name.nam", file)
+                main.post { if (send(frames)) main.postDelayed({ requestNamNames() }, 1500) }
+                "NAM \"$name\" enviado para o slot ${slot + 1}"
+            } catch (e: com.renatovalentim.amperousb.cloud.Tone3000.Tone3000Exception) { e.message }
+            catch (e: com.renatovalentim.amperousb.protocol.NamConverter.NamException) { e.message }
+            catch (e: com.renatovalentim.amperousb.protocol.ToneCatch.ToneException) { e.message }
+            catch (e: java.io.IOException) { "Sem conexão com o TONE3000" }
+            main.post { toast(msg) }
+        }.start()
+    }
     fun importNam(slot: Int, fileName: String, file: ByteArray): String? {
         val frames = try {
             namImportFrames(slot, fileName, file)

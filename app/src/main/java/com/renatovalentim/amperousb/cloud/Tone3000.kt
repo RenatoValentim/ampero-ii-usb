@@ -1,0 +1,130 @@
+package com.renatovalentim.amperousb.cloud
+
+import org.json.JSONArray
+import org.json.JSONObject
+import java.net.URLEncoder
+import java.security.MessageDigest
+import java.security.SecureRandom
+import java.util.Base64
+
+/**
+ * TONE3000 "Select" flow (OAuth 2.0 + PKCE, public client): the user picks a tone on tone3000.com,
+ * the site redirects back to the app with a code and the tone id, and the app downloads the A2 model,
+ * which already carries the light submodel the Ampero runs. Only the publishable key (client_id) is used.
+ */
+object Tone3000 {
+    const val BASE: String = "https://www.tone3000.com/api/v1"
+    const val REDIRECT: String = "amperousb://tone3000"
+
+    class Tone3000Exception(message: String) : Exception(message)
+
+    /** 43..128 chars from the unreserved set, as RFC 7636 asks. */
+    fun newVerifier(random: SecureRandom = SecureRandom()): String =
+        Base64.getUrlEncoder().withoutPadding().encodeToString(ByteArray(48).also { random.nextBytes(it) })
+
+    fun challenge(verifier: String): String = Base64.getUrlEncoder().withoutPadding()
+        .encodeToString(MessageDigest.getInstance("SHA-256").digest(verifier.toByteArray(Charsets.US_ASCII)))
+
+    fun newState(random: SecureRandom = SecureRandom()): String =
+        Base64.getUrlEncoder().withoutPadding().encodeToString(ByteArray(16).also { random.nextBytes(it) })
+
+    private fun enc(s: String): String = URLEncoder.encode(s, "UTF-8")
+
+    fun authorizeUrl(clientId: String, verifier: String, state: String): String = "$BASE/oauth/authorize?" + listOf(
+        "client_id" to clientId, "redirect_uri" to REDIRECT, "response_type" to "code",
+        "code_challenge" to challenge(verifier), "code_challenge_method" to "S256", "state" to state,
+        "prompt" to "select_tone", "format" to "nam", "architecture" to "2", "menubar" to "true",
+    ).joinToString("&") { (k, v) -> "$k=${enc(v)}" }
+
+    class Callback(val code: String?, val state: String?, val toneId: String?, val canceled: Boolean, val error: String?)
+
+    /** Query of the redirect "amperousb://tone3000?code=…&state=…&tone_id=…". */
+    fun parseCallback(uri: String): Callback? {
+        if (!uri.startsWith(REDIRECT)) return null
+        val q = uri.substringAfter('?', "").substringBefore('#')
+        val p = q.split('&').filter { it.isNotEmpty() }.associate {
+            val k = it.substringBefore('=')
+            k to java.net.URLDecoder.decode(it.substringAfter('=', ""), "UTF-8")
+        }
+        return Callback(p["code"], p["state"], p["tone_id"], p["canceled"] == "true", p["error"])
+    }
+
+    fun tokenForm(clientId: String, code: String, verifier: String): String = listOf(
+        "grant_type" to "authorization_code", "code" to code, "code_verifier" to verifier,
+        "redirect_uri" to REDIRECT, "client_id" to clientId,
+    ).joinToString("&") { (k, v) -> "$k=${enc(v)}" }
+
+    fun parseToken(body: String): String {
+        val j = try { JSONObject(body) } catch (e: Exception) { throw Tone3000Exception("Resposta inválida do TONE3000") }
+        return j.optString("access_token").ifBlank { throw Tone3000Exception(j.optString("error_description", j.optString("error", "Login no TONE3000 falhou"))) }
+    }
+
+    class Model(val id: String, val name: String, val size: String, val url: String, val architecture: Int?)
+
+    /** The model list may come as an array or wrapped in "data" / "models" / "items" (paginated). */
+    fun parseModels(body: String): List<Model> {
+        val arr: JSONArray = try {
+            val t = body.trimStart()
+            if (t.startsWith("[")) JSONArray(t) else JSONObject(t).let { o -> o.optJSONArray("data") ?: o.optJSONArray("models") ?: o.optJSONArray("items") ?: JSONArray() }
+        } catch (e: Exception) { throw Tone3000Exception("Resposta inválida do TONE3000") }
+        return (0 until arr.length()).mapNotNull { i ->
+            val m = arr.optJSONObject(i) ?: return@mapNotNull null
+            val url = m.optString("model_url")
+            if (!url.startsWith("https://")) return@mapNotNull null
+            Model(m.opt("id")?.toString().orEmpty(), m.optString("name"), m.optString("size"), url,
+                if (m.isNull("architecture_version")) null else m.optInt("architecture_version"))
+        }
+    }
+
+    /** An A2 model holds the light submodel; among several, prefer the one marked lite, then the first. */
+    fun pick(models: List<Model>): Model {
+        val a2 = models.filter { it.architecture == 2 }
+        if (a2.isEmpty()) throw Tone3000Exception("Esse tom não tem modelo A2 (a Ampero só roda o NAM leve do A2)")
+        return a2.firstOrNull { it.size.equals("lite", true) } ?: a2.first()
+    }
+}
+
+/** Minimal HTTP seam so the whole download can be tested without network. */
+interface Http {
+    /** Returns status code and body bytes. */
+    fun request(method: String, url: String, headers: Map<String, String>, body: ByteArray? = null): Pair<Int, ByteArray>
+}
+
+object UrlHttp : Http {
+    override fun request(method: String, url: String, headers: Map<String, String>, body: ByteArray?): Pair<Int, ByteArray> {
+        val c = java.net.URL(url).openConnection() as java.net.HttpURLConnection
+        try {
+            c.requestMethod = method
+            c.connectTimeout = 15_000; c.readTimeout = 30_000
+            headers.forEach { (k, v) -> c.setRequestProperty(k, v) }
+            if (body != null) { c.doOutput = true; c.outputStream.use { it.write(body) } }
+            val code = c.responseCode
+            val stream = if (code in 200..299) c.inputStream else c.errorStream
+            val bytes = stream?.use { input ->
+                val out = java.io.ByteArrayOutputStream()
+                val buf = ByteArray(32 * 1024)
+                while (true) {
+                    val n = input.read(buf); if (n < 0) break
+                    out.write(buf, 0, n)
+                    if (out.size() > 32 * 1024 * 1024) throw Tone3000.Tone3000Exception("Arquivo grande demais")
+                }
+                out.toByteArray()
+            } ?: ByteArray(0)
+            return code to bytes
+        } finally { c.disconnect() }
+    }
+}
+
+/** Code → token → model list → .nam file of the picked A2 model. */
+fun tone3000Download(http: Http, clientId: String, verifier: String, code: String, toneId: String): Pair<Tone3000.Model, ByteArray> {
+    val (ts, tb) = http.request("POST", "${Tone3000.BASE}/oauth/token", mapOf("Content-Type" to "application/x-www-form-urlencoded"),
+        Tone3000.tokenForm(clientId, code, verifier).toByteArray())
+    if (ts !in 200..299) throw Tone3000.Tone3000Exception("Login no TONE3000 falhou ($ts)")
+    val auth = mapOf("Authorization" to "Bearer ${Tone3000.parseToken(String(tb))}")
+    val (ms, mb) = http.request("GET", "${Tone3000.BASE}/models?tone_id=${java.net.URLEncoder.encode(toneId, "UTF-8")}&architecture=2&page_size=100", auth)
+    if (ms !in 200..299) throw Tone3000.Tone3000Exception("Não foi possível listar os modelos ($ms)")
+    val model = Tone3000.pick(Tone3000.parseModels(String(mb)))
+    val (fs, fb) = http.request("GET", model.url, auth)
+    if (fs !in 200..299) throw Tone3000.Tone3000Exception("Download do modelo falhou ($fs)")
+    return model to fb
+}

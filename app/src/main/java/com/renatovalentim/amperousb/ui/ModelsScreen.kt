@@ -72,6 +72,7 @@ fun ModelsScreen(s: UiState, vm: AmperoViewModel) {
     // kind: 0 = user IR, 1 = Sound Clone, 2 = NAM
     var rename by remember { mutableStateOf<Pair<Int, Int>?>(null) }
     var confirmDelete by remember { mutableStateOf<Pair<Int, Int>?>(null) }
+    var editKey by remember { mutableStateOf(false) }
 
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         val slot = pickSlot
@@ -118,12 +119,25 @@ fun ModelsScreen(s: UiState, vm: AmperoViewModel) {
 
         item { Spacer(Modifier.height(18.dp)); Section("NAM") }
         item {
-            Text("Importe arquivos .nam leves (A2 do TONE3000) direto do celular, ou um .bman exportado daqui. A Ampero só roda o tamanho leve; os outros são recusados.", color = Dim, fontSize = 13.sp,
+            Text("Toque num slot para buscar um tom no TONE3000 ou importar um .nam (A2) do celular; o app converte para o modelo leve que a Ampero roda. Também aceita .bman exportado daqui.", color = Dim, fontSize = 13.sp,
                 modifier = Modifier.padding(bottom = 8.dp))
+        }
+        item {
+            val key = vm.tone3000ClientId
+            Row(Modifier.fillMaxWidth().clickable { editKey = true }.padding(vertical = 8.dp)) {
+                Text("Chave pública do TONE3000", color = TextMain, modifier = Modifier.weight(1f))
+                Text(if (key.isBlank()) "definir" else "…" + key.takeLast(6), color = Gold)
+            }
         }
         if (s.namNames.isEmpty()) item { Text(if (s.connected) "Carregando…" else "Conecte a Ampero.", color = Dim) }
         itemsIndexed(s.namNames) { i, n -> ModelRow(i, n, s.connected, importLabel = "Importar NAM (.nam leve)",
             onImport = { pickSlot = i; pickKind = 2; picker.launch(arrayOf("*/*")) }, onExport = { vm.exportNam(i) },
+            onCloud = {
+                val url = vm.tone3000Start(i)
+                if (url == null) editKey = true
+                else try { context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(url))) }
+                catch (e: android.content.ActivityNotFoundException) { vm.toast("Nenhum navegador instalado") }
+            },
             onRename = { rename = 2 to i }, onDelete = { confirmDelete = 2 to i }) }
 
         item { Spacer(Modifier.height(18.dp)); Section("IR do usuário") }
@@ -139,6 +153,12 @@ fun ModelsScreen(s: UiState, vm: AmperoViewModel) {
         }
     }
 
+    if (editKey) {
+        TextInputDialog("Chave pública do TONE3000 (tone3000.com/settings)", vm.tone3000ClientId, 200, onDismiss = { editKey = false }) { k ->
+            editKey = false
+            vm.tone3000ClientId = k
+        }
+    }
     rename?.let { (kind, i) ->
         val current = when (kind) { 0 -> s.irNames; 1 -> s.toneNames; else -> s.namNames }.getOrNull(i).orEmpty()
         val label = when (kind) { 0 -> "IR"; 1 -> "clone"; else -> "NAM" }
@@ -169,7 +189,7 @@ private fun Section(title: String) {
 @Composable
 private fun ModelRow(
     index: Int, name: String, enabled: Boolean, importLabel: String? = null,
-    onImport: (() -> Unit)? = null, onExport: (() -> Unit)? = null, onRename: () -> Unit, onDelete: () -> Unit,
+    onImport: (() -> Unit)? = null, onExport: (() -> Unit)? = null, onCloud: (() -> Unit)? = null, onRename: () -> Unit, onDelete: () -> Unit,
 ) {
     var menu by remember { mutableStateOf(false) }
     val placeholder = name.startsWith("User IR") || name.startsWith("Sound Clone") || (name.startsWith("NAM ") && name.drop(4).all { it.isDigit() })
@@ -178,6 +198,7 @@ private fun ModelRow(
         Text(name, color = if (placeholder) Dim else TextMain, modifier = Modifier.weight(1f))
         DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
             if (importLabel != null && onImport != null) MenuItem(importLabel) { menu = false; onImport() }
+            if (onCloud != null) MenuItem("Buscar no TONE3000") { menu = false; onCloud() }
             if (onExport != null && !placeholder) MenuItem("Exportar") { menu = false; onExport() }
             MenuItem("Renomear") { menu = false; onRename() }
             MenuItem("Apagar") { menu = false; onDelete() }
