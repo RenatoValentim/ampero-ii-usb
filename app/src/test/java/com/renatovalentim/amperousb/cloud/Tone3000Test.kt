@@ -17,7 +17,7 @@ import java.util.Base64
 class Tone3000Test {
     @Test fun pkceChallengeFollowsRfc7636() {
         // RFC 7636 appendix B
-        assertEquals("E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM", Tone3000.challenge("dBjftJeZ4CVP-1mB92K27uhbUJU1p1r_wW1gFWFOEjXk"))
+        assertEquals("E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM", Tone3000.challenge("dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk"))
         val v = Tone3000.newVerifier()
         assertTrue(v.length in 43..128)
         assertTrue(v.all { it.isLetterOrDigit() || it in "-._~" })
