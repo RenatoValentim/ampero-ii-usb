@@ -468,10 +468,11 @@ private fun ResetPage(s: UiState, vm: AmperoViewModel) {
 fun GlobalMenu(onPage: (Int) -> Unit) {
     Column(Modifier.fillMaxSize()) {
         ScreenTitle("Global Settings")
-        Spacer(Modifier.height(16.dp))
+        // scrollable even when it fits: pulling down gives the stretch overscroll of the Stage app
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(top = 12.dp)) {
         PAGES.forEachIndexed { i, title ->
             Row(
-                Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 7.dp).height(UiSpec.MENU_ROW_HEIGHT)
+                Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 4.dp).height(UiSpec.MENU_ROW_HEIGHT)
                     .clip(CutCornerShape(bottomEnd = UiSpec.MENU_ROW_CUT)).border(1.dp, UiSpec.MENU_ROW_BORDER, CutCornerShape(bottomEnd = UiSpec.MENU_ROW_CUT))
                     .clickable { onPage(i) }.padding(horizontal = 14.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -483,4 +484,5 @@ fun GlobalMenu(onPage: (Int) -> Unit) {
             }
         }
     }
+        }
 }
