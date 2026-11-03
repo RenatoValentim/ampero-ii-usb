@@ -1,5 +1,7 @@
 package com.renatovalentim.amperousb.ui
 
+import com.renatovalentim.amperousb.i18n.tr
+import com.renatovalentim.amperousb.i18n.trf
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -59,7 +61,7 @@ fun GlobalScreen(s: UiState, vm: AmperoViewModel) {
         Column(Modifier.fillMaxSize()) {
             ScreenTitle(PAGES[page], onBack = { page = -1 })
             Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp)) {
-                if (!s.connected) Text("Conecte a Ampero para ler e alterar as configurações.", color = Dim, modifier = Modifier.padding(vertical = 16.dp))
+                if (!s.connected) Text(tr("Conecte a Ampero para ler e alterar as configurações."), color = Dim, modifier = Modifier.padding(vertical = 16.dp))
                 when (page) {
                     0 -> IoPage(s, vm)
                     1 -> UsbPage(s, vm)
@@ -131,7 +133,7 @@ private fun IoPage(s: UiState, vm: AmperoViewModel) {
     if (trs) PickerRow("Input Mode (R)", F.INPUT_MODES, g.ioV(F.INPUT_R).coerceAtMost(2), on) { set(F.INPUT_R, it) }
     else PickerRow("Input Mode (R)", F.INPUT_R_XLR, if (g.ioV(F.INPUT_R) == 3) 1 else 0, on) { set(F.INPUT_R, if (it == 0) 0 else 3) }
     Divider()
-    ToggleRow("48V(R)", "Phantom power para a entrada combo (microfone)", g.ioV(F.V48) == 1, on) { set(F.V48, if (it) 1 else 0) }
+    ToggleRow("48V(R)", tr("Phantom power para a entrada combo (microfone)"), g.ioV(F.V48) == 1, on) { set(F.V48, if (it) 1 else 0) }
     Divider()
     PickerRow("Unbalanced Output", F.OUTPUT_MODES, g.ioV(F.UNBAL_OUT), on) { set(F.UNBAL_OUT, it) }
     Divider()
@@ -186,7 +188,7 @@ private fun ControlsPage(s: UiState, vm: AmperoViewModel) {
     Divider()
     PickerRow("Bank Select Mode", F.BANK_MODES, g.dispV(F.BANK_SELECT), on) { vm.setGlobal(Commands.G_DISPLAY, F.BANK_SELECT, it) }
     Divider()
-    ToggleRow("Auto Cab Match", "Escolhe a caixa automaticamente ao trocar de amplificador", g.dispV(F.CAB_FOLLOW) == 1, on) {
+    ToggleRow("Auto Cab Match", tr("Escolhe a caixa automaticamente ao trocar de amplificador"), g.dispV(F.CAB_FOLLOW) == 1, on) {
         vm.setGlobal(Commands.G_DISPLAY, F.CAB_FOLLOW, if (it) 1 else 0)
     }
     Divider()
@@ -199,7 +201,7 @@ private fun ControlsPage(s: UiState, vm: AmperoViewModel) {
         PickerRow("FS 2", names, opts.indexOf(g.jackDual[1]).coerceAtLeast(0), on) { vm.setJackDual(1, opts[it]) }
     }
     Divider()
-    ToggleRow("Global Tempo", "Usa o mesmo BPM em todos os patches", g.globalTempo, on) { vm.setGlobalTempo(it) }
+    ToggleRow("Global Tempo", tr("Usa o mesmo BPM em todos os patches"), g.globalTempo, on) { vm.setGlobalTempo(it) }
 }
 
 @Composable
@@ -275,8 +277,8 @@ private fun EqPage(s: UiState, vm: AmperoViewModel) {
         LabeledBar("Gain", "${gn.roundToInt()}dB", gn, -20f, 20f, on) { vm.eqValue(ix[3], it.roundToInt().toFloat()) }
     }
     Spacer(Modifier.height(20.dp))
-    Text("Restaurar EQ padrão", color = Gold, modifier = Modifier.clickable(enabled = on) { reset = true }.padding(vertical = 8.dp))
-    if (reset) ConfirmDialog("Global EQ", "Voltar o EQ global para o padrão?", "Restaurar", { reset = false }) { reset = false; vm.eqReset() }
+    Text(tr("Restaurar EQ padrão"), color = Gold, modifier = Modifier.clickable(enabled = on) { reset = true }.padding(vertical = 8.dp))
+    if (reset) ConfirmDialog("Global EQ", tr("Voltar o EQ global para o padrão?"), tr("Restaurar"), { reset = false }) { reset = false; vm.eqReset() }
 }
 
 /** Approximate response of the 8 bands (RBJ biquads), drawn on a log axis. */
@@ -340,7 +342,7 @@ private fun DisplayPage(s: UiState, vm: AmperoViewModel) {
     fun set(f: Int, v: Int) = vm.setGlobal(Commands.G_DISPLAY, f, v)
     SectionLabel("PATCH MODE")
     Row(Modifier.fillMaxWidth()) {
-        listOf("Mode 1" to "A01-1", "Mode 2" to "Nome").forEachIndexed { i, (n, big) ->
+        listOf("Mode 1" to "A01-1", "Mode 2" to tr("Nome")).forEachIndexed { i, (n, big) ->
             DisplayChoice(n, big, g.dispV(F.PATCH_MODE) == i, on, Modifier.weight(1f)) { set(F.PATCH_MODE, i) }
             if (i == 0) Spacer(Modifier.width(12.dp))
         }
@@ -396,9 +398,9 @@ private fun ResetPage(s: UiState, vm: AmperoViewModel) {
     var confirm by remember { mutableStateOf<Int?>(null) }
     var second by remember { mutableStateOf<Int?>(null) }
     val items = listOf(
-        "Reset Global" to "Volta as configurações globais ao padrão de fábrica.",
-        "Reset Patches" to "Substitui TODOS os patches pelos de fábrica. Os seus patches serão perdidos.",
-        "Reset All Data" to "Apaga tudo (globais, patches, IRs, clones) e volta ao estado de fábrica.",
+        "Reset Global" to tr("Volta as configurações globais ao padrão de fábrica."),
+        "Reset Patches" to tr("Substitui TODOS os patches pelos de fábrica. Os seus patches serão perdidos."),
+        "Reset All Data" to tr("Apaga tudo (globais, patches, IRs, clones) e volta ao estado de fábrica."),
     )
     items.forEachIndexed { i, (t, d) ->
         Column(Modifier.fillMaxWidth().padding(vertical = 14.dp)) {
@@ -412,10 +414,10 @@ private fun ResetPage(s: UiState, vm: AmperoViewModel) {
         Divider()
     }
     confirm?.let { i ->
-        ConfirmDialog(items[i].first, items[i].second + "\n\nDeseja continuar?", "Continuar", { confirm = null }) { confirm = null; second = i }
+        ConfirmDialog(items[i].first, items[i].second + "\n\n" + tr("Deseja continuar?"), tr("Continuar"), { confirm = null }) { confirm = null; second = i }
     }
     second?.let { i ->
-        ConfirmDialog("Tem certeza?", "Esta ação não pode ser desfeita.", items[i].first, { second = null }) { second = null; vm.factoryReset(i) }
+        ConfirmDialog(tr("Tem certeza?"), tr("Esta ação não pode ser desfeita."), items[i].first, { second = null }) { second = null; vm.factoryReset(i) }
     }
 }
 

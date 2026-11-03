@@ -1,5 +1,7 @@
 package com.renatovalentim.amperousb.ui
 
+import com.renatovalentim.amperousb.i18n.tr
+import com.renatovalentim.amperousb.i18n.trf
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -45,7 +47,7 @@ private val SETTINGS_TABS = listOf("Footswitch", "Quick Access", "Patch MIDI", "
 fun PatchSettingsTab(s: UiState, vm: AmperoViewModel) {
     val p = s.preset
     if (p == null) {
-        Text("Carregando patch…", color = Dim, modifier = Modifier.padding(24.dp)); return
+        Text(tr("Carregando patch…"), color = Dim, modifier = Modifier.padding(24.dp)); return
     }
     var tab by rememberSaveable { mutableIntStateOf(0) }
     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 6.dp)) {
@@ -125,7 +127,7 @@ private fun FootswitchTab(s: UiState, p: PresetDump, vm: AmperoViewModel) {
         }
         Spacer(Modifier.height(6.dp))
     }
-    SectionLabel("Função")
+    SectionLabel(tr("Função"))
     FsFunctions.PATCH_OPTIONS.chunked(3).forEach { row ->
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             row.forEach { code ->
@@ -202,7 +204,7 @@ private fun TargetAndParam(
         val widgets = alg?.widgets.orEmpty()
         val wi = widgets.indexOfFirst { it.id == param }.coerceAtLeast(0)
         if (alg != null) Text(vm.nameOf(s, p.slotCode(slot)), color = Dim, fontSize = 13.sp, modifier = Modifier.padding(top = 8.dp))
-        PickerRow("Para", widgets.map { it.name }, wi, s.connected && widgets.isNotEmpty()) { onParam(widgets[it].id) }
+        PickerRow(tr("Para"), widgets.map { it.name }, wi, s.connected && widgets.isNotEmpty()) { onParam(widgets[it].id) }
         Divider()
     }
 }
@@ -216,14 +218,14 @@ private fun QuickAccessTab(s: UiState, p: PresetDump, vm: AmperoViewModel) {
         if (r.input(1) != 5 && r.input(1) != 6) add(15 to "Input Level B")
     }
     val label = { i: Int -> targetOptions(p, extras).firstOrNull { it.first == p.quickTarget(i) }?.second ?: "OFF" }
-    IndexChips((0 until 3).map { "Para ${it + 1}\n${label(it)}" }, knob) { knob = it }
+    IndexChips((0 until 3).map { trf("Para %d", it + 1) + "\n" + label(it) }, knob) { knob = it }
     TargetAndParam(s, p, vm, p.quickTarget(knob), p.quickParam(knob), extras,
         onTarget = { vm.setQuickTarget(knob, it) }, onParam = { vm.setQuickParam(knob, it) })
 }
 
 @Composable
 private fun PatchMidiTab(p: PresetDump, vm: AmperoViewModel, enabled: Boolean) {
-    Text("Mensagens enviadas ao carregar este patch", color = Dim, fontSize = 13.sp, modifier = Modifier.padding(vertical = 8.dp))
+    Text(tr("Mensagens enviadas ao carregar este patch"), color = Dim, fontSize = 13.sp, modifier = Modifier.padding(vertical = 8.dp))
     for (m in 0 until 6) MidiRow(m + 1, p.midi(-1, m), enabled) { vm.setPatchMidi(m, it) }
 }
 
@@ -251,7 +253,7 @@ private fun ExpTab(exp: Int, s: UiState, p: PresetDump, vm: AmperoViewModel) {
         vm.setExpRange(exp, target, r.copy(max = it))
     }
     PickerRow("Curve", listOf("Line", "Exp", "Log"), r.curve, s.connected) { vm.setExpRange(exp, target, r.copy(curve = it)) }
-    ToggleRow("Auto-OFF", "Desliga o efeito com o pedal parado no início", r.autoOff, s.connected) {
+    ToggleRow("Auto-OFF", tr("Desliga o efeito com o pedal parado no início"), r.autoOff, s.connected) {
         vm.setExpRange(exp, target, r.copy(autoOff = it))
     }
     if (r.autoOff) LabeledBar("OFF Time", "${r.offTimeMs.roundToInt()}ms", r.offTimeMs, 20f, 2000f, s.connected) {

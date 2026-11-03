@@ -1,5 +1,7 @@
 package com.renatovalentim.amperousb.protocol
 
+import com.renatovalentim.amperousb.i18n.tr
+import com.renatovalentim.amperousb.i18n.trf
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 
@@ -52,17 +54,17 @@ object ToneCatch {
 
     /** Checks a file and returns it in the size the pedal expects (older, smaller files are padded and re-signed). */
     fun normalize(file: ByteArray): ByteArray {
-        if (file.size < HEADER_BYTES + DATA_BYTES) throw ToneException("Arquivo pequeno demais para ser um Sound Clone")
+        if (file.size < HEADER_BYTES + DATA_BYTES) throw ToneException(tr("Arquivo pequeno demais para ser um Sound Clone"))
         val b = bb(file)
         val magic = b.getInt(0)
-        if (magic != MAGIC_TONE && magic != MAGIC_CLO) throw ToneException("Não é um arquivo de Sound Clone")
+        if (magic != MAGIC_TONE && magic != MAGIC_CLO) throw ToneException(tr("Não é um arquivo de Sound Clone"))
         val size = b.getInt(OFFSET_SIZE)
-        if (size < HEADER_BYTES + DATA_BYTES || size > file.size) throw ToneException("Arquivo de Sound Clone truncado")
+        if (size < HEADER_BYTES + DATA_BYTES || size > file.size) throw ToneException(tr("Arquivo de Sound Clone truncado"))
         val stored = b.getShort(OFFSET_CRC).toInt() and 0xFFFF
-        if (crc16(file, CRC_FROM, size) != stored) throw ToneException("Arquivo de Sound Clone corrompido (CRC)")
+        if (crc16(file, CRC_FROM, size) != stored) throw ToneException(tr("Arquivo de Sound Clone corrompido (CRC)"))
         val extend = b.getInt(OFFSET_EXTEND_SIZE)
-        if (extend < 0 || HEADER_BYTES + DATA_BYTES + extend != size) throw ToneException("Tamanho do Sound Clone inconsistente")
-        if (extend > EXTEND_HIGH) throw ToneException("Sound Clone de outra plataforma (grande demais)")
+        if (extend < 0 || HEADER_BYTES + DATA_BYTES + extend != size) throw ToneException(tr("Tamanho do Sound Clone inconsistente"))
+        if (extend > EXTEND_HIGH) throw ToneException(tr("Sound Clone de outra plataforma (grande demais)"))
         if (extend == EXTEND_HIGH) return file.copyOf(size)
         val out = ByteArray(FILE_BYTES)
         file.copyInto(out, 0, 0, size)

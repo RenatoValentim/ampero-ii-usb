@@ -1,5 +1,7 @@
 package com.renatovalentim.amperousb.transport
 
+import com.renatovalentim.amperousb.i18n.tr
+import com.renatovalentim.amperousb.i18n.trf
 import android.content.Context
 import android.media.midi.MidiDevice
 import android.media.midi.MidiDeviceInfo
@@ -53,7 +55,7 @@ class AmperoConnection(context: Context, private val listener: Listener) {
             if (device?.info?.id == info.id) {
                 close()
                 listener.onStatus(false, null)
-                listener.onLog("Ampero desconectada")
+                listener.onLog(tr("Ampero desconectada"))
             }
         }
     }
@@ -88,7 +90,7 @@ class AmperoConnection(context: Context, private val listener: Listener) {
             for (f in frames) port.send(f, 0, f.size)
             true
         } catch (e: Exception) {
-            listener.onLog("Erro ao enviar: ${e.message}")
+            listener.onLog(trf("Erro ao enviar: %s", e.message))
             false
         }
     }
@@ -108,10 +110,10 @@ class AmperoConnection(context: Context, private val listener: Listener) {
     }
 
     private fun open(info: MidiDeviceInfo) {
-        listener.onLog("Abrindo ${describe(info)}…")
+        listener.onLog(trf("Abrindo %s…", describe(info)))
         midiManager.openDevice(info, { dev ->
             if (dev == null) {
-                listener.onLog("Falha ao abrir o dispositivo")
+                listener.onLog(tr("Falha ao abrir o dispositivo"))
                 listener.onStatus(false, null)
                 return@openDevice
             }
@@ -121,11 +123,11 @@ class AmperoConnection(context: Context, private val listener: Listener) {
             sendPort = dev.openInputPort(inIdx)
             receivePort = dev.openOutputPort(outIdx)?.also { it.connect(receiver) }
             if (sendPort == null || receivePort == null) {
-                listener.onLog("Portas MIDI indisponíveis (outro app usando a Ampero?)")
+                listener.onLog(tr("Portas MIDI indisponíveis (outro app usando a Ampero?)"))
                 close()
                 listener.onStatus(false, null)
             } else {
-                listener.onLog("Conectado: ${describe(info)}")
+                listener.onLog(trf("Conectado: %s", describe(info)))
                 listener.onStatus(true, describe(info))
             }
         }, main)

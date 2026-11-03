@@ -1,5 +1,7 @@
 package com.renatovalentim.amperousb.protocol
 
+import com.renatovalentim.amperousb.i18n.tr
+import com.renatovalentim.amperousb.i18n.trf
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 
@@ -21,10 +23,10 @@ object IrImport {
 
     /** Reads a RIFF/WAVE (PCM, 24-bit) file. Unknown chunks (LIST, junk, ...) are skipped. */
     fun parseWav(file: ByteArray): Wav {
-        if (file.size < 44) throw WavException("Arquivo muito pequeno")
+        if (file.size < 44) throw WavException(tr("Arquivo muito pequeno"))
         val bb = ByteBuffer.wrap(file).order(ByteOrder.LITTLE_ENDIAN)
         if (String(file, 0, 4, Charsets.ISO_8859_1) != "RIFF" || String(file, 8, 4, Charsets.ISO_8859_1) != "WAVE")
-            throw WavException("Não é um arquivo WAV")
+            throw WavException(tr("Não é um arquivo WAV"))
         var pos = 12
         var channels = 0; var rate = 0; var bits = 0; var format = 0
         var dataOff = -1; var dataLen = 0
@@ -33,7 +35,7 @@ object IrImport {
             val len = bb.getInt(pos + 4).toLong() and 0xFFFFFFFFL
             val body = pos + 8
             if (id == "fmt ") {
-                if (body + 16 > file.size) throw WavException("Cabeçalho incompleto")
+                if (body + 16 > file.size) throw WavException(tr("Cabeçalho incompleto"))
                 format = bb.getShort(body).toInt() and 0xFFFF
                 channels = bb.getShort(body + 2).toInt() and 0xFFFF
                 rate = bb.getInt(body + 4)
@@ -49,13 +51,13 @@ object IrImport {
             if (next > file.size) break
             pos = next.toInt()
         }
-        if (dataOff < 0) throw WavException("Sem dados de áudio")
-        if (format != 1) throw WavException("Só PCM é suportado")
-        if (bits != 24) throw WavException("Precisa ser 24 bits (é $bits)")
-        if (channels < 1) throw WavException("Canais inválidos")
+        if (dataOff < 0) throw WavException(tr("Sem dados de áudio"))
+        if (format != 1) throw WavException(tr("Só PCM é suportado"))
+        if (bits != 24) throw WavException(trf("Precisa ser 24 bits (é %d)", bits))
+        if (channels < 1) throw WavException(tr("Canais inválidos"))
         val frameBytes = 3 * channels
         val frames = dataLen / frameBytes
-        if (frames == 0) throw WavException("Arquivo sem amostras")
+        if (frames == 0) throw WavException(tr("Arquivo sem amostras"))
         return Wav(channels, rate, bits, file.copyOfRange(dataOff, dataOff + frames * frameBytes), frames)
     }
 

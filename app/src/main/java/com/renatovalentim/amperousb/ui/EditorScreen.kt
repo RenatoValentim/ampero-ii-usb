@@ -1,5 +1,7 @@
 package com.renatovalentim.amperousb.ui
 
+import com.renatovalentim.amperousb.i18n.tr
+import com.renatovalentim.amperousb.i18n.trf
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -99,8 +101,8 @@ fun NotConnectedBanner(vm: AmperoViewModel) {
             .padding(horizontal = 12.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text("Ampero não conectada — ligue o cabo OTG", color = Color(0xFFFFB4AB), fontSize = 13.sp, modifier = Modifier.weight(1f))
-        TextButton(onClick = vm::reconnect) { Text("Procurar", color = Gold) }
+        Text(tr("Ampero não conectada — ligue o cabo OTG"), color = Color(0xFFFFB4AB), fontSize = 13.sp, modifier = Modifier.weight(1f))
+        TextButton(onClick = vm::reconnect) { Text(tr("Procurar"), color = Gold) }
     }
 }
 
@@ -136,27 +138,27 @@ private fun PatchBox(s: UiState, vm: AmperoViewModel, openPatches: () -> Unit, o
             }
             DropdownMenu(expanded = menu, onDismissRequest = { menu = false }, modifier = Modifier.background(Panel)) {
                 val enabled = idx != null && s.connected
-                MenuItem("Renomear", enabled) { menu = false; dialog = "rename" }
-                MenuItem("Salvar como…", enabled) { menu = false; onSaveAs() }
-                MenuItem("Copiar para…", enabled) { menu = false; dialog = "copy" }
-                MenuItem("Estilo", enabled) { menu = false; dialog = "style" }
-                MenuItem("Apagar patch", enabled) { menu = false; dialog = "delete" }
-                MenuItem("Recarregar", enabled) { menu = false; idx?.let(vm::selectPatch) }
+                MenuItem(tr("Renomear"), enabled) { menu = false; dialog = "rename" }
+                MenuItem(tr("Salvar como…"), enabled) { menu = false; onSaveAs() }
+                MenuItem(tr("Copiar para…"), enabled) { menu = false; dialog = "copy" }
+                MenuItem(tr("Estilo"), enabled) { menu = false; dialog = "style" }
+                MenuItem(tr("Apagar patch"), enabled) { menu = false; dialog = "delete" }
+                MenuItem(tr("Recarregar"), enabled) { menu = false; idx?.let(vm::selectPatch) }
             }
         }
     }
     if (idx != null) when (dialog) {
-        "rename" -> TextInputDialog("Renomear ${patchLabel(idx, s.perBank)}", s.currentName ?: "", 16, onDismiss = { dialog = null }) {
+        "rename" -> TextInputDialog(trf("Renomear %s", patchLabel(idx, s.perBank)), s.currentName ?: "", 16, onDismiss = { dialog = null }) {
             dialog = null; vm.renamePatch(idx, it)
         }
-        "copy" -> PatchPickerDialog("Copiar para", s, idx, onDismiss = { dialog = null }) { dst ->
+        "copy" -> PatchPickerDialog(tr("Copiar para"), s, idx, onDismiss = { dialog = null }) { dst ->
             dialog = null; vm.copyPatch(dst, idx)
         }
-        "style" -> ChoiceDialog("Estilo", PATCH_STYLES, PATCH_STYLES.indexOf(s.styles.getOrNull(idx)), onDismiss = { dialog = null }) {
+        "style" -> ChoiceDialog(tr("Estilo"), PATCH_STYLES, PATCH_STYLES.indexOf(s.styles.getOrNull(idx)), onDismiss = { dialog = null }) {
             dialog = null; vm.setStyle(idx, PATCH_STYLES[it])
         }
-        "delete" -> ConfirmDialog("Apagar patch", "Apagar ${patchLabel(idx, s.perBank)} \"${s.currentName}\"? Ele ficará vazio (Empty).",
-            "Apagar", onDismiss = { dialog = null }) { dialog = null; vm.deletePatch(idx) }
+        "delete" -> ConfirmDialog(tr("Apagar patch"), trf("Apagar %s \"%s\"? Ele ficará vazio (Empty).", patchLabel(idx, s.perBank), s.currentName),
+            tr("Apagar"), onDismiss = { dialog = null }) { dialog = null; vm.deletePatch(idx) }
     }
 }
 
@@ -196,7 +198,7 @@ private fun SaveDialog(s: UiState, vm: AmperoViewModel, onDismiss: () -> Unit) {
                     Text(name, color = TextMain, modifier = Modifier.weight(1f))
                 }
                 if (target != s.currentIndex && s.names.getOrNull(target)?.let { it != "Empty" } == true)
-                    Text("Isto substitui o patch que está nesse número.", color = Color(0xFFE0A050), fontSize = 12.sp)
+                    Text(tr("Isto substitui o patch que está nesse número."), color = Color(0xFFE0A050), fontSize = 12.sp)
             }
         },
         confirmButton = { TextButton(onClick = { onDismiss(); vm.savePatch(target, name) }) { Text("OK", color = Gold) } },
@@ -225,7 +227,7 @@ private fun EditTab(s: UiState, vm: AmperoViewModel, openFxSelect: (Int) -> Unit
     val slots = s.slots(vm.catalog)
     val p = s.preset
     if (slots.isEmpty() || p == null) {
-        Text(if (s.connected) "Carregando patch…" else "Conecte a Ampero para ver a cadeia de efeitos.", color = Dim,
+        Text(if (s.connected) tr("Carregando patch…") else tr("Conecte a Ampero para ver a cadeia de efeitos."), color = Dim,
             modifier = Modifier.padding(24.dp))
         return
     }
@@ -294,7 +296,7 @@ private fun ToolRow(s: UiState, vm: AmperoViewModel) {
             RoutingIcon(TextMain, Modifier.size(26.dp))
         }
     }
-    if (renameScene && p != null) TextInputDialog("Scene ${s.scene + 1} — nome", p.sceneName(s.scene), 7,
+    if (renameScene && p != null) TextInputDialog(trf("Scene %d — nome", s.scene + 1), p.sceneName(s.scene), 7,
         onDismiss = { renameScene = false }) { renameScene = false; vm.renameScene(s.scene, it) }
     if (tempoDialog && p != null) TempoVolumeDialog(s, vm) { tempoDialog = false }
     if (routing) TemplateDialog(s, vm) { routing = false }
@@ -364,15 +366,15 @@ private fun TemplateDialog(s: UiState, vm: AmperoViewModel, onDismiss: () -> Uni
                     Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                         Text("${i + 1}. $n", color = if (n == "Empty") Dim else TextMain, fontSize = 15.sp,
                             modifier = Modifier.weight(1f).clickable(enabled = n != "Empty") { onDismiss(); vm.applyTemplate(5 + i) }.padding(vertical = 6.dp))
-                        Text("Salvar aqui", color = Gold, fontSize = 13.sp, modifier = Modifier.clickable { saveSlot = i }.padding(6.dp))
+                        Text(tr("Salvar aqui"), color = Gold, fontSize = 13.sp, modifier = Modifier.clickable { saveSlot = i }.padding(6.dp))
                     }
                 }
             }
         },
-        confirmButton = { TextButton(onClick = onDismiss) { Text("Fechar", color = Gold) } },
+        confirmButton = { TextButton(onClick = onDismiss) { Text(tr("Fechar"), color = Gold) } },
     )
     saveSlot?.let { slot ->
-        TextInputDialog("Salvar routing atual como modelo ${slot + 1}", s.userTemplates.getOrNull(slot)?.takeIf { it != "Empty" } ?: "", 11,
+        TextInputDialog(trf("Salvar routing atual como modelo %d", slot + 1), s.userTemplates.getOrNull(slot)?.takeIf { it != "Empty" } ?: "", 11,
             onDismiss = { saveSlot = null }) { saveSlot = null; vm.saveUserTemplate(slot, it) }
     }
 }
@@ -548,12 +550,12 @@ private fun ChainPanel(
                 ChainBlock(slot, selected = pos == selectedPos)
                 DropdownMenu(expanded = menuPos == pos, onDismissRequest = { menuPos = null }, modifier = Modifier.background(Panel)) {
                     if (!slot.empty) {
-                        MenuItem(if (slot.on) "Desligar" else "Ligar", s.connected) { menuPos = null; vm.toggleSlot(slot.slot) }
-                        MenuItem("Copiar") { menuPos = null; vm.copyBlock(pos) }
+                        MenuItem(if (slot.on) tr("Desligar") else tr("Ligar"), s.connected) { menuPos = null; vm.toggleSlot(slot.slot) }
+                        MenuItem(tr("Copiar")) { menuPos = null; vm.copyBlock(pos) }
                     }
-                    MenuItem("Colar" + (s.clipboard?.let { " (${it.name})" } ?: ""), canEdit && s.clipboard != null) { menuPos = null; vm.pasteBlock(pos) }
-                    if (!slot.empty) MenuItem("Excluir", canEdit) { menuPos = null; vm.clearPos(pos) }
-                    if (!slot.empty) MenuItem("Segure e arraste para mover", false) {}
+                    MenuItem(tr("Colar") + (s.clipboard?.let { " (${it.name})" } ?: ""), canEdit && s.clipboard != null) { menuPos = null; vm.pasteBlock(pos) }
+                    if (!slot.empty) MenuItem(tr("Excluir"), canEdit) { menuPos = null; vm.clearPos(pos) }
+                    if (!slot.empty) MenuItem(tr("Segure e arraste para mover"), false) {}
                 }
             }
         }
@@ -626,7 +628,7 @@ private fun BlockControls(s: UiState, slot: SlotView, vm: AmperoViewModel, openF
         Spacer(Modifier.width(8.dp))
         Row(
             Modifier.weight(1f).height(42.dp).clip(RoundedCornerShape(4.dp)).background(Panel)
-                .clickable { if (s.scene == 0) openFxSelect(slot.pos) else vm.toast("Troque de efeito na Cena 1") }
+                .clickable { if (s.scene == 0) openFxSelect(slot.pos) else vm.toast(tr("Troque de efeito na Cena 1")) }
                 .padding(horizontal = 14.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -637,7 +639,7 @@ private fun BlockControls(s: UiState, slot: SlotView, vm: AmperoViewModel, openF
     }
     Spacer(Modifier.height(20.dp))
     val widgets = slot.alg?.widgets.orEmpty()
-    if (widgets.isEmpty()) Text("Sem parâmetros conhecidos para este efeito.", color = Dim, fontSize = 12.sp, modifier = Modifier.padding(16.dp))
+    if (widgets.isEmpty()) Text(tr("Sem parâmetros conhecidos para este efeito."), color = Dim, fontSize = 12.sp, modifier = Modifier.padding(16.dp))
     widgets.chunked(3).forEach { row ->
         Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 12.dp)) {
             row.forEach { w ->
@@ -665,7 +667,7 @@ private fun EmptySlotBar(pos: Int, canEdit: Boolean, openFxSelect: (Int) -> Unit
     ) {
         PlusIcon(Dim, Modifier.size(18.dp))
         Spacer(Modifier.width(10.dp))
-        Text(if (canEdit) "${positionLabel(pos)} vazio — escolher efeito" else "Adicione efeitos na Cena 1", color = Dim, fontSize = 16.sp,
+        Text(if (canEdit) trf("%s vazio — escolher efeito", positionLabel(pos)) else tr("Adicione efeitos na Cena 1"), color = Dim, fontSize = 16.sp,
             modifier = Modifier.weight(1f))
         DoubleChevronIcon(Gold, Modifier.size(22.dp))
     }
@@ -787,7 +789,7 @@ private fun RoutingNodePanel(kind: String, s: UiState, vm: AmperoViewModel) {
                     val lv = r.inputParam(chain, 1)
                     LabeledBar("Level", dbText(lv), lv, -61f, 20f, edit) { vm.setRouteInputParam(chain, 1, it.roundToInt().toFloat()) }
                 }
-                if (chain == 1 && !r.hasSplit && edit) TextButton(onClick = { vm.setSplitNode(3) }) { Text("Adicionar Split (A → B)", color = Gold) }
+                if (chain == 1 && !r.hasSplit && edit) TextButton(onClick = { vm.setSplitNode(3) }) { Text(tr("Adicionar Split (A → B)"), color = Gold) }
             }
             "outA", "outB" -> {
                 val chain = if (kind == "outA") 0 else 1
@@ -802,7 +804,7 @@ private fun RoutingNodePanel(kind: String, s: UiState, vm: AmperoViewModel) {
                     val pan = r.outputParam(chain, 1)
                     LabeledBar("Pan", panText(pan), pan, -50f, 50f, edit) { vm.setRouteOutputParam(chain, 1, it.roundToInt().toFloat()) }
                 }
-                if (chain == 1 && !r.hasMix && edit) TextButton(onClick = { vm.setMixNode(5) }) { Text("Adicionar Mix (B → A)", color = Gold) }
+                if (chain == 1 && !r.hasMix && edit) TextButton(onClick = { vm.setMixNode(5) }) { Text(tr("Adicionar Mix (B → A)"), color = Gold) }
             }
             "split" -> {
                 SectionLabel("Split")
@@ -816,8 +818,8 @@ private fun RoutingNodePanel(kind: String, s: UiState, vm: AmperoViewModel) {
                     }
                     Spacer(Modifier.height(16.dp))
                 }
-                NodeMoveRow("Posição do Split", r.split, edit) { vm.setSplitNode(it) }
-                TextButton(enabled = edit, onClick = { vm.setSplitNode(-1) }) { Text("Remover Split", color = Gold) }
+                NodeMoveRow(tr("Posição do Split"), r.split, edit) { vm.setSplitNode(it) }
+                TextButton(enabled = edit, onClick = { vm.setSplitNode(-1) }) { Text(tr("Remover Split"), color = Gold) }
             }
             "mix" -> {
                 SectionLabel("Mix")
@@ -829,15 +831,15 @@ private fun RoutingNodePanel(kind: String, s: UiState, vm: AmperoViewModel) {
                         }
                         Spacer(Modifier.height(16.dp))
                     }
-                ToggleRow("B Polarity", "Inverte a fase da cadeia B", r.mixParam(4) == 1f, edit) { vm.setMixParam(4, if (it) 1f else 0f) }
+                ToggleRow("B Polarity", tr("Inverte a fase da cadeia B"), r.mixParam(4) == 1f, edit) { vm.setMixParam(4, if (it) 1f else 0f) }
                 val m = r.mixParam(5)
                 LabeledBar("Master", m.roundToInt().toString(), m, 0f, 100f, edit) { vm.setMixParam(5, it.roundToInt().toFloat()) }
                 ToggleRow("Master Sum", null, r.mixParam(6) == 1f, edit) { vm.setMixParam(6, if (it) 1f else 0f) }
-                NodeMoveRow("Posição do Mix", r.mix, edit) { vm.setMixNode(it) }
-                TextButton(enabled = edit, onClick = { vm.setMixNode(-1) }) { Text("Remover Mix", color = Gold) }
+                NodeMoveRow(tr("Posição do Mix"), r.mix, edit) { vm.setMixNode(it) }
+                TextButton(enabled = edit, onClick = { vm.setMixNode(-1) }) { Text(tr("Remover Mix"), color = Gold) }
             }
         }
-        if (!edit) Text("Routing só pode ser editado na Cena 1.", color = Dim, fontSize = 12.sp, modifier = Modifier.padding(top = 8.dp))
+        if (!edit) Text(tr("Routing só pode ser editado na Cena 1."), color = Dim, fontSize = 12.sp, modifier = Modifier.padding(top = 8.dp))
     }
 }
 
@@ -848,7 +850,7 @@ private fun NodeMoveRow(label: String, addr: Int, enabled: Boolean, onMove: (Int
         Box(Modifier.size(36.dp).clickable(enabled = enabled && addr > 0) { onMove(addr - 1) }, contentAlignment = Alignment.Center) {
             ChevronIcon(true, if (addr > 0) Gold else Dim, Modifier.size(18.dp))
         }
-        Text(if (addr == 0) "antes de A1" else "após A$addr", color = Gold, fontSize = 15.sp)
+        Text(if (addr == 0) tr("antes de A1") else trf("após A%d", addr), color = Gold, fontSize = 15.sp)
         Box(Modifier.size(36.dp).clickable(enabled = enabled && addr < 6) { onMove(addr + 1) }, contentAlignment = Alignment.Center) {
             ChevronIcon(false, if (addr < 6) Gold else Dim, Modifier.size(18.dp))
         }

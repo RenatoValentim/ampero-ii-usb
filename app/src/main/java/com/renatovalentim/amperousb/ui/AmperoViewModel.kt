@@ -1,5 +1,7 @@
 package com.renatovalentim.amperousb.ui
 
+import com.renatovalentim.amperousb.i18n.tr
+import com.renatovalentim.amperousb.i18n.trf
 import android.app.Application
 import android.content.Context
 import android.os.Handler
@@ -74,6 +76,8 @@ data class UiState(
     val selectedPos: Int? = null,
     val log: List<String> = emptyList(),
     val perBank: Int = 4,
+    val langChoice: com.renatovalentim.amperousb.i18n.LangChoice = com.renatovalentim.amperousb.i18n.LangChoice.AUTO,
+    val lang: com.renatovalentim.amperousb.i18n.Lang = com.renatovalentim.amperousb.i18n.Lang.EN,
     val drum: DrumState = DrumState(),
     val global: GlobalState = GlobalState(),
     val userTemplates: List<String> = emptyList(),
@@ -115,6 +119,7 @@ class AmperoViewModel(app: Application) : AndroidViewModel(app), AmperoConnectio
     init {
         prefs.edit().remove(com.renatovalentim.amperousb.data.DeviceSession.LEGACY_KEY).apply() // old cache had no device
         _state.update { it.copy(perBank = prefs.getInt("perBank", 4)) }
+        refreshLang()
         connection.start()
     }
 
@@ -164,7 +169,7 @@ class AmperoViewModel(app: Application) : AndroidViewModel(app), AmperoConnectio
             }
             if (index == cur) withPreset { it.name = name } else main.postDelayed({ selectPatch(index) }, 300)
             main.postDelayed({ loadNames() }, 600)
-            toast("Patch salvo em ${patchLabel(index, _state.value.perBank)}")
+            toast(trf("Patch salvo em %s", patchLabel(index, _state.value.perBank)))
         }
     }
 
@@ -267,10 +272,10 @@ class AmperoViewModel(app: Application) : AndroidViewModel(app), AmperoConnectio
     fun placeAlg(pos: Int, alg: Alg) {
         val s = _state.value
         val p = s.preset ?: return
-        if (s.scene != 0) { toast("Troque de efeito na Cena 1"); return }
+        if (s.scene != 0) { toast(tr("Troque de efeito na Cena 1")); return }
         val module = Modules.byteFor(alg.module, alg.code)
         if (module < 0) return
-        if (!canPlace(pos, module)) { toast("Máximo de 2 blocos IR/Clone por patch"); return }
+        if (!canPlace(pos, module)) { toast(tr("Máximo de 2 blocos IR/Clone por patch")); return }
         val slot = p.slotAt(pos)
         if (send(Commands.setAlgorithm(slot, module, alg.code, true))) {
             p.setSlot(slot, module, alg.code)
@@ -286,7 +291,7 @@ class AmperoViewModel(app: Application) : AndroidViewModel(app), AmperoConnectio
     fun clearPos(pos: Int) {
         val s = _state.value
         val p = s.preset ?: return
-        if (s.scene != 0) { toast("Remova blocos na Cena 1"); return }
+        if (s.scene != 0) { toast(tr("Remova blocos na Cena 1")); return }
         val slot = p.slotAt(pos)
         if (send(Commands.clearSlot(s.scene, slot))) {
             p.setSlot(slot, -1, -1)
@@ -319,15 +324,15 @@ class AmperoViewModel(app: Application) : AndroidViewModel(app), AmperoConnectio
         val params = FloatArray(PresetDump.PARAMS_PER_SLOT) { p.param(s.scene, slot, it) }
         _state.update { it.copy(clipboard = SlotClip(p.module(slot), p.slotCode(slot), p.isOn(s.scene, slot), params,
             catalog[p.slotCode(slot)]?.name ?: "")) }
-        toast("Bloco copiado")
+        toast(tr("Bloco copiado"))
     }
 
     fun pasteBlock(pos: Int) {
         val s = _state.value
         val p = s.preset ?: return
         val clip = s.clipboard ?: return
-        if (s.scene != 0) { toast("Cole blocos na Cena 1"); return }
-        if (!canPlace(pos, clip.module)) { toast("Máximo de 2 blocos IR/Clone por patch"); return }
+        if (s.scene != 0) { toast(tr("Cole blocos na Cena 1")); return }
+        if (!canPlace(pos, clip.module)) { toast(tr("Máximo de 2 blocos IR/Clone por patch")); return }
         val slot = p.slotAt(pos)
         if (send(Commands.copySlotTo(slot, clip.module, clip.on, clip.code, clip.params))) {
             p.setSlot(slot, clip.module, clip.code)
@@ -435,7 +440,7 @@ class AmperoViewModel(app: Application) : AndroidViewModel(app), AmperoConnectio
     // ------------------------------------------------------------------ routing
 
     fun applyTemplate(id: Int) {
-        if (_state.value.scene != 0) { toast("Mude o routing na Cena 1"); return }
+        if (_state.value.scene != 0) { toast(tr("Mude o routing na Cena 1")); return }
         if (send(Commands.applyTemplate(id))) log("→ routing: ${com.renatovalentim.amperousb.protocol.Routing.TEMPLATES.getOrElse(id) { "user ${id - 4}" }}")
     }
 
@@ -513,24 +518,24 @@ class AmperoViewModel(app: Application) : AndroidViewModel(app), AmperoConnectio
         val verifier = prefs.getString("t3kVerifier", null)
         val slot = prefs.getInt("t3kSlot", -1)
         prefs.edit().remove("t3kState").remove("t3kVerifier").remove("t3kSlot").apply() // one use only
-        if (cb.canceled) { toast("Seleção no TONE3000 cancelada"); return }
-        if (expected == null || verifier == null || cb.state != expected) { toast("Resposta do TONE3000 não confere; tente de novo"); return }
+        if (cb.canceled) { toast(tr("Seleção no TONE3000 cancelada")); return }
+        if (expected == null || verifier == null || cb.state != expected) { toast(tr("Resposta do TONE3000 não confere; tente de novo")); return }
         if (cb.error != null || cb.code == null || cb.toneId == null || slot !in 0 until UserModels.TONE_COUNT) {
-            toast("TONE3000: ${cb.error ?: "nenhum tom escolhido"}"); return
+            toast("TONE3000: " + (cb.error ?: tr("nenhum tom escolhido"))); return
         }
         val clientId = tone3000ClientId
-        toast("Baixando do TONE3000…")
+        toast(tr("Baixando do TONE3000…"))
         Thread {
             val msg = try {
                 val (model, file) = com.renatovalentim.amperousb.cloud.tone3000Download(http, clientId, verifier, cb.code, cb.toneId)
                 val name = model.name.ifBlank { "TONE3000" }
                 val frames = namImportFrames(slot, "$name.nam", file)
                 main.post { if (send(frames)) main.postDelayed({ requestNamNames() }, 1500) }
-                "NAM \"$name\" enviado para o slot ${slot + 1}"
+                trf("NAM \"%s\" enviado para o slot %d", name, slot + 1)
             } catch (e: com.renatovalentim.amperousb.cloud.Tone3000.Tone3000Exception) { e.message }
             catch (e: com.renatovalentim.amperousb.protocol.NamConverter.NamException) { e.message }
             catch (e: com.renatovalentim.amperousb.protocol.ToneCatch.ToneException) { e.message }
-            catch (e: java.io.IOException) { "Sem conexão com o TONE3000" }
+            catch (e: java.io.IOException) { tr("Sem conexão com o TONE3000") }
             main.post { toast(msg) }
         }.start()
     }
@@ -538,11 +543,11 @@ class AmperoViewModel(app: Application) : AndroidViewModel(app), AmperoConnectio
         val frames = try {
             namImportFrames(slot, fileName, file)
         } catch (e: com.renatovalentim.amperousb.protocol.ToneCatch.ToneException) {
-            return e.message ?: "Arquivo inválido"
+            return e.message ?: tr("Arquivo inválido")
         } catch (e: com.renatovalentim.amperousb.protocol.NamConverter.NamException) {
-            return e.message ?: "Arquivo .nam inválido"
+            return e.message ?: tr("Arquivo .nam inválido")
         }
-        if (!send(frames)) return "Pedaleira desconectada"
+        if (!send(frames)) return tr("Pedaleira desconectada")
         main.postDelayed({ requestNamNames() }, 1500)
         return null
     }
@@ -550,17 +555,17 @@ class AmperoViewModel(app: Application) : AndroidViewModel(app), AmperoConnectio
     /** Sends a user IR (WAV file contents) to slot 0..49. Returns an error text or null when it was sent. */
     fun importIr(userSlot: Int, fileName: String, wav: ByteArray): String? {
         val frames = try { Commands.importUserIr(userSlot, fileName, wav) } catch (e: com.renatovalentim.amperousb.protocol.IrImport.WavException) {
-            return e.message ?: "Arquivo inválido"
+            return e.message ?: tr("Arquivo inválido")
         }
-        if (!send(frames)) return "Pedaleira desconectada"
+        if (!send(frames)) return tr("Pedaleira desconectada")
         main.postDelayed({ requestIrNames() }, 1500)
         return null
     }
     fun importTone(slot: Int, fileName: String, file: ByteArray): String? {
         val frames = try { Commands.importTone(slot, com.renatovalentim.amperousb.protocol.ToneCatch.cleanName(fileName), file) } catch (e: com.renatovalentim.amperousb.protocol.ToneCatch.ToneException) {
-            return e.message ?: "Arquivo inválido"
+            return e.message ?: tr("Arquivo inválido")
         }
-        if (!send(frames)) return "Pedaleira desconectada"
+        if (!send(frames)) return tr("Pedaleira desconectada")
         main.postDelayed({ requestToneNames() }, 1500)
         return null
     }
@@ -575,7 +580,21 @@ class AmperoViewModel(app: Application) : AndroidViewModel(app), AmperoConnectio
 
     /** Name for a block: the real name of user IR / Clone / NAM models, the catalog name otherwise. */
     fun nameOf(s: UiState, code: Int): String =
-        UserModels.displayName(code, catalog[code]?.name ?: "Efeito 0x%08X".format(code), s.irNames, s.toneNames, s.namNames)
+        UserModels.displayName(code, catalog[code]?.name ?: trf("Efeito 0x%08X", code), s.irNames, s.toneNames, s.namNames)
+
+    /** Re-reads the phone language (it may change while the app runs) and applies the saved choice. */
+    fun refreshLang(phone: java.util.Locale = java.util.Locale.getDefault()) {
+        val choice = com.renatovalentim.amperousb.i18n.LangChoice.values()
+            .firstOrNull { it.name == prefs.getString("lang", null) } ?: com.renatovalentim.amperousb.i18n.LangChoice.AUTO
+        val l = com.renatovalentim.amperousb.i18n.I18n.resolve(choice, phone)
+        com.renatovalentim.amperousb.i18n.I18n.lang = l
+        _state.update { it.copy(langChoice = choice, lang = l) }
+    }
+
+    fun setLangChoice(choice: com.renatovalentim.amperousb.i18n.LangChoice) {
+        prefs.edit().putString("lang", choice.name).apply()
+        refreshLang()
+    }
 
     fun setPerBank(n: Int) {
         prefs.edit().putInt("perBank", n).apply()
@@ -637,7 +656,7 @@ class AmperoViewModel(app: Application) : AndroidViewModel(app), AmperoConnectio
     /** 0 = global settings, 1 = all patches, 2 = everything (0x05000006). */
     fun factoryReset(kind: Int) {
         if (send(Commands.factoryReset(kind))) {
-            toast("Restaurando padrão de fábrica…")
+            toast(tr("Restaurando padrão de fábrica…"))
             main.postDelayed({ refreshAll() }, 3000)
         }
     }

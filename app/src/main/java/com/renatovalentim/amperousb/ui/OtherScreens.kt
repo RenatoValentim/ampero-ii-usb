@@ -1,5 +1,7 @@
 package com.renatovalentim.amperousb.ui
 
+import com.renatovalentim.amperousb.i18n.tr
+import com.renatovalentim.amperousb.i18n.trf
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -96,7 +98,7 @@ fun FxSelectScreen(pos: Int, s: UiState, vm: AmperoViewModel, onClose: () -> Uni
         }
         Divider()
         if (banner) Row(Modifier.fillMaxWidth().background(Color(0xFF8C7448)).padding(horizontal = 16.dp, vertical = 9.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text("Segure um efeito da lista para ver os detalhes", color = TextMain, fontSize = 14.sp, modifier = Modifier.weight(1f))
+            Text(tr("Segure um efeito da lista para ver os detalhes"), color = TextMain, fontSize = 14.sp, modifier = Modifier.weight(1f))
             CloseIcon(Color(0xFFD8D0C0), Modifier.size(16.dp).clickable { banner = false })
         }
         Row(Modifier.fillMaxSize()) {
@@ -150,7 +152,7 @@ fun FxSelectScreen(pos: Int, s: UiState, vm: AmperoViewModel, onClose: () -> Uni
                             Modifier.fillMaxWidth().pointerInput(a.code, allowed) {
                                 detectTapGestures(onTap = {
                                     if (allowed && !sel) { vm.placeAlg(pos, a); changed = true }
-                                    else if (!allowed) vm.toast("Máximo de 2 blocos IR/Clone por patch")
+                                    else if (!allowed) vm.toast(tr("Máximo de 2 blocos IR/Clone por patch"))
                                 }, onLongPress = { detail = a })
                             }.padding(horizontal = 8.dp, vertical = 8.dp),
                             verticalAlignment = Alignment.CenterVertically,
@@ -188,22 +190,22 @@ fun EffectInfoDialog(a: Alg, onDismiss: () -> Unit) {
                 Text("${a.module}${a.classify.takeIf { it.isNotBlank() }?.let { " · $it" } ?: ""}", color = moduleColor(a.module), fontSize = 14.sp)
                 if (a.reference.isNotBlank()) {
                     Spacer(Modifier.height(10.dp))
-                    Text("Baseado em", color = Dim, fontSize = 12.sp)
+                    Text(tr("Baseado em"), color = Dim, fontSize = 12.sp)
                     Text(a.reference, color = TextMain, fontSize = 15.sp)
                 }
                 if (a.widgets.isNotEmpty()) {
                     Spacer(Modifier.height(12.dp))
-                    Text("Controles", color = Dim, fontSize = 12.sp)
+                    Text(tr("Controles"), color = Dim, fontSize = 12.sp)
                     a.widgets.forEach { w ->
                         Text("• ${w.name}: " + when {
-                            w.isSwitch -> "liga/desliga"
+                            w.isSwitch -> tr("liga/desliga")
                             w.options.isNotEmpty() -> w.options.joinToString(" / ")
-                            else -> "${fmtValue(w, w.min)} a ${fmtValue(w, w.max)} (padrão ${fmtValue(w, w.default)})"
+                            else -> trf("%s a %s (padrão %s)", fmtValue(w, w.min), fmtValue(w, w.max), fmtValue(w, w.default))
                         }, color = TextMain, fontSize = 13.sp)
                     }
                 }
                 Spacer(Modifier.height(10.dp))
-                Text("Nomes de fabricantes e produtos são marcas de seus respectivos donos e servem só para identificar o timbre de referência.",
+                Text(tr("Nomes de fabricantes e produtos são marcas de seus respectivos donos e servem só para identificar o timbre de referência."),
                     color = Dim, fontSize = 11.sp)
             }
         },
@@ -239,7 +241,7 @@ fun PatchesScreen(s: UiState, vm: AmperoViewModel, onPicked: () -> Unit, showTit
     LaunchedEffect(s.connected) { if (s.connected && s.names.isEmpty()) vm.loadNames() }
     Column(Modifier.fillMaxSize()) {
         if (showTitle) ScreenTitle("Patches", trailing = {
-            Text("Atualizar", color = Gold, fontSize = 14.sp, modifier = Modifier.clickable(enabled = s.connected) { vm.loadNames() }.padding(6.dp))
+            Text(tr("Atualizar"), color = Gold, fontSize = 14.sp, modifier = Modifier.clickable(enabled = s.connected) { vm.loadNames() }.padding(6.dp))
         })
         Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
             Row(Modifier.weight(1f).height(46.dp).border(1.dp, Color(0xFF34343A), RoundedCornerShape(4.dp)).padding(horizontal = 12.dp),
@@ -264,7 +266,7 @@ fun PatchesScreen(s: UiState, vm: AmperoViewModel, onPicked: () -> Unit, showTit
             }
         }
         if (s.names.isEmpty()) {
-            Text(if (s.connected) "Carregando lista…" else "Conecte a Ampero para ver os patches.", color = Dim, modifier = Modifier.padding(24.dp))
+            Text(if (s.connected) tr("Carregando lista…") else tr("Conecte a Ampero para ver os patches."), color = Dim, modifier = Modifier.padding(24.dp))
             return@Column
         }
         val rows = s.names.withIndex().filter { (i, n) ->
@@ -291,11 +293,11 @@ fun PatchesScreen(s: UiState, vm: AmperoViewModel, onPicked: () -> Unit, showTit
                             Text("•••", color = Dim, fontSize = 14.sp)
                         }
                         DropdownMenu(expanded = menu, onDismissRequest = { menu = false }, modifier = Modifier.background(Panel)) {
-                            MenuItem("Renomear") { menu = false; action = "rename" to i }
-                            MenuItem("Copiar para…") { menu = false; action = "copy" to i }
-                            MenuItem("Mover para…") { menu = false; action = "move" to i }
-                            MenuItem("Estilo") { menu = false; action = "style" to i }
-                            MenuItem("Apagar") { menu = false; action = "delete" to i }
+                            MenuItem(tr("Renomear")) { menu = false; action = "rename" to i }
+                            MenuItem(tr("Copiar para…")) { menu = false; action = "copy" to i }
+                            MenuItem(tr("Mover para…")) { menu = false; action = "move" to i }
+                            MenuItem(tr("Estilo")) { menu = false; action = "style" to i }
+                            MenuItem(tr("Apagar")) { menu = false; action = "delete" to i }
                         }
                     }
                 }
@@ -306,13 +308,13 @@ fun PatchesScreen(s: UiState, vm: AmperoViewModel, onPicked: () -> Unit, showTit
     action?.let { (kind, i) ->
         val name = s.names.getOrElse(i) { "" }
         when (kind) {
-            "rename" -> TextInputDialog("Renomear ${patchLabel(i, s.perBank)}", name, 16, onDismiss = { action = null }) { action = null; vm.renamePatch(i, it) }
-            "copy" -> PatchPickerDialog("Copiar \"$name\" para", s, i, { action = null }) { action = null; vm.copyPatch(it, i) }
-            "move" -> PatchPickerDialog("Mover \"$name\" para", s, i, { action = null }) { action = null; vm.movePatch(it, i) }
-            "style" -> ChoiceDialog("Estilo", PATCH_STYLES, PATCH_STYLES.indexOf(s.styles.getOrNull(i)), { action = null }) {
+            "rename" -> TextInputDialog(trf("Renomear %s", patchLabel(i, s.perBank)), name, 16, onDismiss = { action = null }) { action = null; vm.renamePatch(i, it) }
+            "copy" -> PatchPickerDialog(trf("Copiar \"%s\" para", name), s, i, { action = null }) { action = null; vm.copyPatch(it, i) }
+            "move" -> PatchPickerDialog(trf("Mover \"%s\" para", name), s, i, { action = null }) { action = null; vm.movePatch(it, i) }
+            "style" -> ChoiceDialog(tr("Estilo"), PATCH_STYLES, PATCH_STYLES.indexOf(s.styles.getOrNull(i)), { action = null }) {
                 action = null; vm.setStyle(i, PATCH_STYLES[it])
             }
-            "delete" -> ConfirmDialog("Apagar patch", "Apagar ${patchLabel(i, s.perBank)} \"$name\"?", "Apagar", { action = null }) {
+            "delete" -> ConfirmDialog(tr("Apagar patch"), trf("Apagar %s \"%s\"?", patchLabel(i, s.perBank), name), tr("Apagar"), { action = null }) {
                 action = null; vm.deletePatch(i)
             }
         }
@@ -340,10 +342,9 @@ fun CloudScreen(s: UiState, vm: AmperoViewModel, onPicked: () -> Unit) {
             2 -> ModelsScreen(s, vm, ModelSection.NAM)
             3 -> ModelsScreen(s, vm, ModelSection.IR)
             else -> Column(Modifier.padding(24.dp)) {
-                Text("Conta Hotone", color = TextMain, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                Text(tr("Conta Hotone"), color = TextMain, fontSize = 17.sp, fontWeight = FontWeight.Bold)
                 Spacer(Modifier.height(8.dp))
-                Text("O acervo online da Hotone (download de patches da comunidade) usa a conta e os servidores deles e não está disponível neste app. " +
-                    "Aqui você gerencia tudo o que já está na sua Ampero.", color = Dim, fontSize = 14.sp)
+                Text(tr("O acervo online da Hotone (download de patches da comunidade) usa a conta e os servidores deles e não está disponível neste app. Aqui você gerencia tudo o que já está na sua Ampero."), color = Dim, fontSize = 14.sp)
             }
         }
     }
@@ -404,11 +405,11 @@ fun MyScreen(s: UiState, vm: AmperoViewModel) {
     Column(Modifier.fillMaxSize()) {
         ScreenTitle("My")
         Column(Modifier.padding(16.dp)) {
-            InfoLine("Dispositivo", s.deviceName ?: "não conectado")
+            InfoLine(tr("Dispositivo"), s.deviceName ?: tr("não conectado"))
             InfoLine("Firmware", s.firmware ?: "—")
-            InfoLine("Conexão", if (s.connected) "USB (OTG)" else "—")
+            InfoLine(tr("Conexão"), if (s.connected) "USB (OTG)" else "—")
             Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text("Patches por banco", color = TextMain, modifier = Modifier.weight(1f))
+                Text(tr("Patches por banco"), color = TextMain, modifier = Modifier.weight(1f))
                 listOf(3, 4, 5).forEach { n ->
                     Box(Modifier.padding(start = 6.dp).size(40.dp).clip(RoundedCornerShape(4.dp)).background(if (s.perBank == n) PanelHi else Panel)
                         .clickable { vm.setPerBank(n) }, contentAlignment = Alignment.Center) {
@@ -416,11 +417,25 @@ fun MyScreen(s: UiState, vm: AmperoViewModel) {
                     }
                 }
             }
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                TextButton(onClick = vm::reconnect) { Text("Procurar Ampero", color = Gold) }
-                TextButton(onClick = vm::clearLog) { Text("Limpar log", color = Dim) }
+            Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(tr("Idioma"), color = TextMain, modifier = Modifier.weight(1f))
+                com.renatovalentim.amperousb.i18n.LangChoice.values().forEach { c ->
+                    val label = when (c) {
+                        com.renatovalentim.amperousb.i18n.LangChoice.AUTO -> tr("Automático")
+                        com.renatovalentim.amperousb.i18n.LangChoice.EN -> "English"
+                        com.renatovalentim.amperousb.i18n.LangChoice.PT -> "Português"
+                    }
+                    Box(Modifier.padding(start = 6.dp).clip(RoundedCornerShape(4.dp)).background(if (s.langChoice == c) PanelHi else Panel)
+                        .clickable { vm.setLangChoice(c) }.padding(horizontal = 10.dp, vertical = 9.dp), contentAlignment = Alignment.Center) {
+                        Text(label, color = if (s.langChoice == c) Gold else TextMain, fontSize = 13.sp)
+                    }
+                }
             }
-            Text("Log de comunicação", color = Dim, fontSize = 12.sp)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                TextButton(onClick = vm::reconnect) { Text(tr("Procurar Ampero"), color = Gold) }
+                TextButton(onClick = vm::clearLog) { Text(tr("Limpar log"), color = Dim) }
+            }
+            Text(tr("Log de comunicação"), color = Dim, fontSize = 12.sp)
         }
         LazyColumn(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
             items(s.log) { line -> Text(line, color = Color(0xFFB8B8BE), fontSize = 11.sp, lineHeight = 13.sp, modifier = Modifier.padding(vertical = 2.dp)) }

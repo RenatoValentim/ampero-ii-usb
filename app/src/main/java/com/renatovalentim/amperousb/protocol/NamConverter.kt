@@ -1,5 +1,7 @@
 package com.renatovalentim.amperousb.protocol
 
+import com.renatovalentim.amperousb.i18n.tr
+import com.renatovalentim.amperousb.i18n.trf
 import org.json.JSONArray
 import org.json.JSONObject
 import java.nio.ByteBuffer
@@ -46,21 +48,21 @@ object NamConverter {
     fun looksLikeNam(file: ByteArray): Boolean = file.firstOrNull { it.toInt().toChar() !in " \t\r\n" }?.toInt() == '{'.code
 
     fun convert(json: String): Converted {
-        val root = try { JSONObject(json) } catch (e: Exception) { throw NamException("Arquivo .nam inválido") }
+        val root = try { JSONObject(json) } catch (e: Exception) { throw NamException(tr("Arquivo .nam inválido")) }
         val model = pickLite(root)
-        val config = model.optJSONObject("config") ?: throw NamException("Arquivo .nam sem configuração")
+        val config = model.optJSONObject("config") ?: throw NamException(tr("Arquivo .nam sem configuração"))
         checkArchitecture(config)
-        val weights = model.optJSONArray("weights") ?: throw NamException("Arquivo .nam sem pesos")
-        if (weights.length() != LITE_WEIGHTS) throw NamException("Modelo não suportado: a Ampero só aceita NAM leve (A2 do TONE3000)")
+        val weights = model.optJSONArray("weights") ?: throw NamException(tr("Arquivo .nam sem pesos"))
+        if (weights.length() != LITE_WEIGHTS) throw NamException(tr("Modelo não suportado: a Ampero só aceita NAM leve (A2 do TONE3000)"))
         val sampleRate = model.optDouble("sample_rate", root.optDouble("sample_rate", 48000.0))
-        if (sampleRate.isNaN() || sampleRate !in 8000.0..192000.0) throw NamException("Taxa de amostragem inválida")
+        if (sampleRate.isNaN() || sampleRate !in 8000.0..192000.0) throw NamException(tr("Taxa de amostragem inválida"))
         val loudness = model.optJSONObject("metadata")?.optDouble("loudness", Double.NaN)
             ?.takeUnless { it.isNaN() } ?: root.optJSONObject("metadata")?.optDouble("loudness", 0.0) ?: 0.0
         val blob = ByteBuffer.allocate(HEADER_BYTES + 4 * LITE_WEIGHTS).order(ByteOrder.LITTLE_ENDIAN)
         blob.put(HEADER)
         for (i in 0 until LITE_WEIGHTS) {
             val w = weights.optDouble(i, Double.NaN)
-            if (w.isNaN() || w.isInfinite()) throw NamException("Peso inválido no arquivo .nam")
+            if (w.isNaN() || w.isInfinite()) throw NamException(tr("Peso inválido no arquivo .nam"))
             blob.putFloat(w.toFloat())
         }
         blob.putInt(8, blob.capacity()).putInt(16, LITE_WEIGHTS).putDouble(36, sampleRate).putDouble(44, if (loudness.isFinite()) loudness else 0.0)
@@ -76,7 +78,7 @@ object NamConverter {
     /** A slimmable container holds several sizes; the pedal runs the smallest one. */
     private fun pickLite(root: JSONObject): JSONObject {
         if (root.optString("architecture") != "SlimmableContainer") return root
-        val subs: JSONArray = root.optJSONObject("config")?.optJSONArray("submodels") ?: throw NamException("Arquivo .nam sem submodelos")
+        val subs: JSONArray = root.optJSONObject("config")?.optJSONArray("submodels") ?: throw NamException(tr("Arquivo .nam sem submodelos"))
         var best: JSONObject? = null
         var bestValue = Double.MAX_VALUE
         for (i in 0 until subs.length()) {
@@ -84,7 +86,7 @@ object NamConverter {
             val v = s.optDouble("max_value", Double.MAX_VALUE)
             if (v < bestValue && s.optJSONObject("model") != null) { bestValue = v; best = s.optJSONObject("model") }
         }
-        return best ?: throw NamException("Arquivo .nam sem submodelos")
+        return best ?: throw NamException(tr("Arquivo .nam sem submodelos"))
     }
 
     private fun checkArchitecture(config: JSONObject) {
@@ -95,7 +97,7 @@ object NamConverter {
             l.optInt("channels") == 3 && l.optInt("bottleneck", 3) == 3 &&
             ints(l.optJSONArray("dilations")) == LITE_DILATIONS && ints(l.optJSONArray("kernel_sizes")) == LITE_KERNELS &&
             l.optJSONObject("head")?.optInt("kernel_size") == 16
-        if (!ok) throw NamException("Modelo não suportado: a Ampero só aceita NAM leve (A2 do TONE3000)")
+        if (!ok) throw NamException(tr("Modelo não suportado: a Ampero só aceita NAM leve (A2 do TONE3000)"))
     }
 
     private fun hex(s: String): ByteArray = ByteArray(s.length / 2) { ((Character.digit(s[2 * it], 16) shl 4) or Character.digit(s[2 * it + 1], 16)).toByte() }

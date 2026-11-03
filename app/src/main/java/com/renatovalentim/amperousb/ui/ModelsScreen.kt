@@ -1,5 +1,7 @@
 package com.renatovalentim.amperousb.ui
 
+import com.renatovalentim.amperousb.i18n.tr
+import com.renatovalentim.amperousb.i18n.trf
 import android.content.Context
 import android.net.Uri
 import android.provider.OpenableColumns
@@ -82,9 +84,9 @@ fun ModelsScreen(s: UiState, vm: AmperoViewModel, section: ModelSection) {
         if (uri == null || slot < 0) return@rememberLauncherForActivityResult
         scope.launch {
             val (bytes, name) = withContext(Dispatchers.IO) { readLimited(context, uri) to displayName(context, uri) }
-            if (bytes == null) { vm.toast("Não foi possível ler o arquivo (ou é grande demais)"); return@launch }
+            if (bytes == null) { vm.toast(tr("Não foi possível ler o arquivo (ou é grande demais)")); return@launch }
             val err = when (kindNow) { 1 -> vm.importTone(slot, name, bytes); 2 -> vm.importNam(slot, name, bytes); else -> vm.importIr(slot, name, bytes) }
-            vm.toast(err ?: when (kindNow) { 1 -> "Clone enviado para o slot ${slot + 1}"; 2 -> "NAM enviado para o slot ${slot + 1}"; else -> "IR enviado para o slot ${slot + 1}" })
+            vm.toast(err ?: when (kindNow) { 1 -> trf("Clone enviado para o slot %d", slot + 1); 2 -> trf("NAM enviado para o slot %d", slot + 1); else -> trf("IR enviado para o slot %d", slot + 1) })
         }
     }
 
@@ -99,7 +101,7 @@ fun ModelsScreen(s: UiState, vm: AmperoViewModel, section: ModelSection) {
             val ok = withContext(Dispatchers.IO) {
                 try { context.contentResolver.openOutputStream(uri)?.use { it.write(e.file) } != null } catch (x: java.io.IOException) { false }
             }
-            vm.toast(if (ok) "Arquivo salvo (${e.fileName})" else "Não foi possível salvar o arquivo")
+            vm.toast(if (ok) trf("Arquivo salvo (%s)", e.fileName) else tr("Não foi possível salvar o arquivo"))
         }
     }
     LaunchedEffect(s.export) {
@@ -110,46 +112,46 @@ fun ModelsScreen(s: UiState, vm: AmperoViewModel, section: ModelSection) {
     LazyColumn(Modifier.fillMaxWidth(), contentPadding = PaddingValues(16.dp)) {
         if (section == ModelSection.CLONE) {
         item {
-            Text("Importe arquivos de Sound Clone (.clo / .tone) exportados pelo editor.",
+            Text(tr("Importe arquivos de Sound Clone (.clo / .tone) exportados pelo editor."),
                 color = Dim, fontSize = 13.sp, modifier = Modifier.padding(bottom = 8.dp))
         }
-        if (s.toneNames.isEmpty()) item { Text(if (s.connected) "Carregando…" else "Conecte a Ampero.", color = Dim) }
-        itemsIndexed(s.toneNames) { i, n -> ModelRow(i, n, s.connected, importLabel = "Importar Sound Clone",
+        if (s.toneNames.isEmpty()) item { Text(if (s.connected) tr("Carregando…") else tr("Conecte a Ampero."), color = Dim) }
+        itemsIndexed(s.toneNames) { i, n -> ModelRow(i, n, s.connected, importLabel = tr("Importar Sound Clone"),
             onImport = { pickSlot = i; pickKind = 1; picker.launch(arrayOf("*/*")) }, onExport = { vm.exportTone(i) },
             onRename = { rename = 1 to i }, onDelete = { confirmDelete = 1 to i }) }
         }
 
         if (section == ModelSection.NAM) {
         item {
-            Text("Toque num slot para buscar um tom no TONE3000 ou importar um .nam (A2) do celular; o app converte para o modelo leve que a Ampero roda. Também aceita .bman exportado daqui.", color = Dim, fontSize = 13.sp,
+            Text(tr("Toque num slot para buscar um tom no TONE3000 ou importar um .nam (A2) do celular; o app converte para o modelo leve que a Ampero roda. Também aceita .bman exportado daqui."), color = Dim, fontSize = 13.sp,
                 modifier = Modifier.padding(bottom = 8.dp))
         }
         item {
             val key = vm.tone3000ClientId
             Row(Modifier.fillMaxWidth().clickable { editKey = true }.padding(vertical = 8.dp)) {
-                Text("Chave pública do TONE3000", color = TextMain, modifier = Modifier.weight(1f))
-                Text(if (key.isBlank()) "definir" else "…" + key.takeLast(6), color = Gold)
+                Text(tr("Chave pública do TONE3000"), color = TextMain, modifier = Modifier.weight(1f))
+                Text(if (key.isBlank()) tr("definir") else "…" + key.takeLast(6), color = Gold)
             }
         }
-        if (s.namNames.isEmpty()) item { Text(if (s.connected) "Carregando…" else "Conecte a Ampero.", color = Dim) }
-        itemsIndexed(s.namNames) { i, n -> ModelRow(i, n, s.connected, importLabel = "Importar NAM (.nam leve)",
+        if (s.namNames.isEmpty()) item { Text(if (s.connected) tr("Carregando…") else tr("Conecte a Ampero."), color = Dim) }
+        itemsIndexed(s.namNames) { i, n -> ModelRow(i, n, s.connected, importLabel = tr("Importar NAM (.nam leve)"),
             onImport = { pickSlot = i; pickKind = 2; picker.launch(arrayOf("*/*")) }, onExport = { vm.exportNam(i) },
             onCloud = {
                 val url = vm.tone3000Start(i)
                 if (url == null) editKey = true
-                else openTone3000(context, url) { vm.toast("Nenhum navegador instalado") }
+                else openTone3000(context, url) { vm.toast(tr("Nenhum navegador instalado")) }
             },
             onRename = { rename = 2 to i }, onDelete = { confirmDelete = 2 to i }) }
         }
 
         if (section == ModelSection.IR) {
         item {
-            Text("Importe arquivos WAV (mono, 44,1 kHz, 24 bits). Toque em um slot para enviar.", color = Dim, fontSize = 13.sp,
+            Text(tr("Importe arquivos WAV (mono, 44,1 kHz, 24 bits). Toque em um slot para enviar."), color = Dim, fontSize = 13.sp,
                 modifier = Modifier.padding(bottom = 8.dp))
         }
-        if (s.irNames.isEmpty()) item { Text(if (s.connected) "Carregando…" else "Conecte a Ampero.", color = Dim) }
+        if (s.irNames.isEmpty()) item { Text(if (s.connected) tr("Carregando…") else tr("Conecte a Ampero."), color = Dim) }
         itemsIndexed(s.irNames) { i, n ->
-            ModelRow(i, n, s.connected, importLabel = "Importar WAV",
+            ModelRow(i, n, s.connected, importLabel = tr("Importar WAV"),
                 onImport = { pickSlot = i; pickKind = 0; picker.launch(arrayOf("audio/wav", "audio/x-wav", "audio/wave", "application/octet-stream")) },
                 onRename = { rename = 0 to i }, onDelete = { confirmDelete = 0 to i })
         }
@@ -157,7 +159,7 @@ fun ModelsScreen(s: UiState, vm: AmperoViewModel, section: ModelSection) {
     }
 
     if (editKey) {
-        TextInputDialog("Chave pública do TONE3000 (tone3000.com/settings)", vm.tone3000ClientId, 200, onDismiss = { editKey = false }) { k ->
+        TextInputDialog(tr("Chave pública do TONE3000 (tone3000.com/settings)"), vm.tone3000ClientId, 200, onDismiss = { editKey = false }) { k ->
             editKey = false
             vm.tone3000ClientId = k
         }
@@ -165,7 +167,7 @@ fun ModelsScreen(s: UiState, vm: AmperoViewModel, section: ModelSection) {
     rename?.let { (kind, i) ->
         val current = when (kind) { 0 -> s.irNames; 1 -> s.toneNames; else -> s.namNames }.getOrNull(i).orEmpty()
         val label = when (kind) { 0 -> "IR"; 1 -> "clone"; else -> "NAM" }
-        TextInputDialog("Renomear $label ${i + 1}", current, 16, onDismiss = { rename = null }) { name ->
+        TextInputDialog(trf("Renomear %s %d", label, i + 1), current, 16, onDismiss = { rename = null }) { name ->
             rename = null
             if (name.isNotBlank()) when (kind) {
                 0 -> vm.renameUserIr(i, name.trim())
@@ -175,8 +177,8 @@ fun ModelsScreen(s: UiState, vm: AmperoViewModel, section: ModelSection) {
         }
     }
     confirmDelete?.let { (kind, i) ->
-        val what = when (kind) { 0 -> "o IR"; 1 -> "o clone"; else -> "o NAM" }
-        ConfirmDialog("Apagar", "Apagar $what ${i + 1} da pedaleira? Blocos que o usam ficarão mudos.", "Apagar",
+        val what = when (kind) { 0 -> "IR"; 1 -> "clone"; else -> "NAM" }
+        ConfirmDialog(tr("Apagar"), trf("Apagar %s %d da pedaleira? Blocos que o usam ficarão mudos.", what, i + 1), tr("Apagar"),
             { confirmDelete = null }) {
             confirmDelete = null
             when (kind) { 0 -> vm.deleteUserIr(i); 1 -> vm.deleteTone(i); else -> vm.deleteNam(i) }
@@ -196,10 +198,10 @@ private fun ModelRow(
         Text(name, color = if (placeholder) Dim else TextMain, modifier = Modifier.weight(1f))
         DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
             if (importLabel != null && onImport != null) MenuItem(importLabel) { menu = false; onImport() }
-            if (onCloud != null) MenuItem("Buscar no TONE3000") { menu = false; onCloud() }
-            if (onExport != null && !placeholder) MenuItem("Exportar") { menu = false; onExport() }
-            MenuItem("Renomear") { menu = false; onRename() }
-            MenuItem("Apagar") { menu = false; onDelete() }
+            if (onCloud != null) MenuItem(tr("Buscar no TONE3000")) { menu = false; onCloud() }
+            if (onExport != null && !placeholder) MenuItem(tr("Exportar")) { menu = false; onExport() }
+            MenuItem(tr("Renomear")) { menu = false; onRename() }
+            MenuItem(tr("Apagar")) { menu = false; onDelete() }
         }
     }
 }

@@ -1,5 +1,7 @@
 package com.renatovalentim.amperousb.protocol
 
+import com.renatovalentim.amperousb.i18n.tr
+import com.renatovalentim.amperousb.i18n.trf
 import com.renatovalentim.amperousb.data.UserModels
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
@@ -23,9 +25,9 @@ object NamModel {
     const val MAX_BYTES: Int = 12_000 // the real ones are ~8 KB; a message cannot carry more than 16383 bytes
 
     fun validate(file: ByteArray): ByteArray {
-        if (file.size < MIN_BYTES) throw ToneCatch.ToneException("Arquivo NAM pequeno demais")
-        if (file.size > MAX_BYTES) throw ToneCatch.ToneException("Arquivo NAM grande demais para a pedaleira (use um modelo leve)")
-        if (String(file, 0, 4, Charsets.ISO_8859_1) != MAGIC) throw ToneCatch.ToneException("Não é um modelo NAM da pedaleira (esperado .bman)")
+        if (file.size < MIN_BYTES) throw ToneCatch.ToneException(tr("Arquivo NAM pequeno demais"))
+        if (file.size > MAX_BYTES) throw ToneCatch.ToneException(tr("Arquivo NAM grande demais para a pedaleira (use um modelo leve)"))
+        if (String(file, 0, 4, Charsets.ISO_8859_1) != MAGIC) throw ToneCatch.ToneException(tr("Não é um modelo NAM da pedaleira (esperado .bman)"))
         return file
     }
 

@@ -44,6 +44,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         WindowCompat.setDecorFitsSystemWindows(window, false)
+        vm.refreshLang() // the phone language may have changed since the ViewModel was created
         if (savedInstanceState == null) handleLink(intent)
         setContent {
             MaterialTheme(colorScheme = darkColorScheme(
@@ -53,7 +54,9 @@ class MainActivity : ComponentActivity() {
                 surfaceContainer = Panel, surfaceContainerHigh = Panel, surfaceContainerHighest = PanelHi,
                 surfaceContainerLow = Panel, surfaceContainerLowest = Bg, surfaceVariant = PanelHi,
             )) {
-                AppScreen(vm)
+                // texts are read when composed: a language change rebuilds the screens
+                val lang = vm.state.collectAsState().value.lang
+                androidx.compose.runtime.key(lang) { AppScreen(vm) }
             }
         }
     }

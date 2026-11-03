@@ -1,5 +1,7 @@
 package com.renatovalentim.amperousb.cloud
 
+import com.renatovalentim.amperousb.i18n.tr
+import com.renatovalentim.amperousb.i18n.trf
 import org.json.JSONArray
 import org.json.JSONObject
 import java.net.URLEncoder
@@ -55,8 +57,8 @@ object Tone3000 {
     ).joinToString("&") { (k, v) -> "$k=${enc(v)}" }
 
     fun parseToken(body: String): String {
-        val j = try { JSONObject(body) } catch (e: Exception) { throw Tone3000Exception("Resposta inválida do TONE3000") }
-        return j.optString("access_token").ifBlank { throw Tone3000Exception(j.optString("error_description", j.optString("error", "Login no TONE3000 falhou"))) }
+        val j = try { JSONObject(body) } catch (e: Exception) { throw Tone3000Exception(tr("Resposta inválida do TONE3000")) }
+        return j.optString("access_token").ifBlank { throw Tone3000Exception(j.optString("error_description", j.optString("error", tr("Login no TONE3000 falhou")))) }
     }
 
     class Model(val id: String, val name: String, val size: String, val url: String, val architecture: Int?)
@@ -66,7 +68,7 @@ object Tone3000 {
         val arr: JSONArray = try {
             val t = body.trimStart()
             if (t.startsWith("[")) JSONArray(t) else JSONObject(t).let { o -> o.optJSONArray("data") ?: o.optJSONArray("models") ?: o.optJSONArray("items") ?: JSONArray() }
-        } catch (e: Exception) { throw Tone3000Exception("Resposta inválida do TONE3000") }
+        } catch (e: Exception) { throw Tone3000Exception(tr("Resposta inválida do TONE3000")) }
         return (0 until arr.length()).mapNotNull { i ->
             val m = arr.optJSONObject(i) ?: return@mapNotNull null
             val url = m.optString("model_url")
@@ -79,7 +81,7 @@ object Tone3000 {
     /** An A2 model holds the light submodel; among several, prefer the one marked lite, then the first. */
     fun pick(models: List<Model>): Model {
         val a2 = models.filter { it.architecture == 2 }
-        if (a2.isEmpty()) throw Tone3000Exception("Esse tom não tem modelo A2 (a Ampero só roda o NAM leve do A2)")
+        if (a2.isEmpty()) throw Tone3000Exception(tr("Esse tom não tem modelo A2 (a Ampero só roda o NAM leve do A2)"))
         return a2.firstOrNull { it.size.equals("lite", true) } ?: a2.first()
     }
 }
@@ -106,7 +108,7 @@ object UrlHttp : Http {
                 while (true) {
                     val n = input.read(buf); if (n < 0) break
                     out.write(buf, 0, n)
-                    if (out.size() > 32 * 1024 * 1024) throw Tone3000.Tone3000Exception("Arquivo grande demais")
+                    if (out.size() > 32 * 1024 * 1024) throw Tone3000.Tone3000Exception(tr("Arquivo grande demais"))
                 }
                 out.toByteArray()
             } ?: ByteArray(0)
@@ -119,12 +121,12 @@ object UrlHttp : Http {
 fun tone3000Download(http: Http, clientId: String, verifier: String, code: String, toneId: String): Pair<Tone3000.Model, ByteArray> {
     val (ts, tb) = http.request("POST", "${Tone3000.BASE}/oauth/token", mapOf("Content-Type" to "application/x-www-form-urlencoded"),
         Tone3000.tokenForm(clientId, code, verifier).toByteArray())
-    if (ts !in 200..299) throw Tone3000.Tone3000Exception("Login no TONE3000 falhou ($ts)")
+    if (ts !in 200..299) throw Tone3000.Tone3000Exception(trf("Login no TONE3000 falhou (%d)", ts))
     val auth = mapOf("Authorization" to "Bearer ${Tone3000.parseToken(String(tb))}")
     val (ms, mb) = http.request("GET", "${Tone3000.BASE}/models?tone_id=${java.net.URLEncoder.encode(toneId, "UTF-8")}&architecture=2&page_size=100", auth)
-    if (ms !in 200..299) throw Tone3000.Tone3000Exception("Não foi possível listar os modelos ($ms)")
+    if (ms !in 200..299) throw Tone3000.Tone3000Exception(trf("Não foi possível listar os modelos (%d)", ms))
     val model = Tone3000.pick(Tone3000.parseModels(String(mb)))
     val (fs, fb) = http.request("GET", model.url, auth)
-    if (fs !in 200..299) throw Tone3000.Tone3000Exception("Download do modelo falhou ($fs)")
+    if (fs !in 200..299) throw Tone3000.Tone3000Exception(trf("Download do modelo falhou (%d)", fs))
     return model to fb
 }

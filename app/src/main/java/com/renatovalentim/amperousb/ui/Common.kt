@@ -1,5 +1,7 @@
 package com.renatovalentim.amperousb.ui
 
+import com.renatovalentim.amperousb.i18n.tr
+import com.renatovalentim.amperousb.i18n.trf
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -176,7 +178,7 @@ fun ChoiceDialog(title: String, options: List<String>, selected: Int, onDismiss:
                 }
             }
         },
-        confirmButton = { TextButton(onClick = onDismiss) { Text("Cancelar", color = Gold) } },
+        confirmButton = { TextButton(onClick = onDismiss) { Text(tr("Cancelar"), color = Gold) } },
     )
 }
 
@@ -199,11 +201,11 @@ fun TextInputDialog(title: String, initial: String, maxLen: Int, hint: String? =
                     modifier = Modifier.fillMaxWidth().border(1.dp, GoldDim, RoundedCornerShape(6.dp)).padding(12.dp),
                 )
                 Spacer(Modifier.height(6.dp))
-                Text(hint ?: "Até $maxLen caracteres", color = Dim, fontSize = 12.sp)
+                Text(hint ?: trf("Até %d caracteres", maxLen), color = Dim, fontSize = 12.sp)
             }
         },
         confirmButton = { TextButton(onClick = { if (text.isNotBlank()) onOk(text.trim()) }) { Text("OK", color = Gold) } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancelar", color = Dim) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(tr("Cancelar"), color = Dim) } },
     )
 }
 
@@ -228,7 +230,7 @@ fun NumberInputDialog(title: String, value: Float, min: Float, max: Float, step:
                     modifier = Modifier.fillMaxWidth().border(1.dp, if (ok) GoldDim else Color(0xFFB04040), RoundedCornerShape(6.dp)).padding(12.dp),
                 )
                 Spacer(Modifier.height(6.dp))
-                Text("De ${fmtNum(min, decimals)} a ${fmtNum(max, decimals)}", color = Dim, fontSize = 12.sp)
+                Text(trf("De %s a %s", fmtNum(min, decimals), fmtNum(max, decimals)), color = Dim, fontSize = 12.sp)
             }
         },
         confirmButton = {
@@ -236,7 +238,7 @@ fun NumberInputDialog(title: String, value: Float, min: Float, max: Float, step:
                 onOk(snapToStep(parsed!!, min, max, step))
             }) { Text("OK", color = if (ok) Gold else Dim) }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancelar", color = Dim) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(tr("Cancelar"), color = Dim) } },
     )
 }
 
@@ -258,7 +260,7 @@ fun ConfirmDialog(title: String, text: String, ok: String = "OK", onDismiss: () 
         title = { Text(title, color = TextMain) },
         text = { Text(text, color = TextMain) },
         confirmButton = { TextButton(onClick = onOk) { Text(ok, color = Gold) } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancelar", color = Dim) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(tr("Cancelar"), color = Dim) } },
     )
 }
 
