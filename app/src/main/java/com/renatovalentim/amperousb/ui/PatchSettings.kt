@@ -162,7 +162,7 @@ private fun FootswitchTab(s: UiState, p: PresetDump, vm: AmperoViewModel) {
 /** FS Settings body as the Stage app draws it; only data and callbacks (easy to snapshot). */
 @Composable
 fun FootswitchContent(p: PresetDump, fs: Int, onFs: (Int) -> Unit, slotName: (Int) -> String?, onToggleSlot: (Int) -> Unit,
-                      onFunction: (Int) -> Unit, onMidi: (Int, MidiMsg) -> Unit = { _, _ -> }) {
+                      onFunction: (Int) -> Unit, onMidi: (Int, MidiMsg) -> Unit = { _, _ -> }) = Column(Modifier.swipeTabs(PresetDump.FOOTSWITCHES, fs, onFs)) {
     UnderlineTabs((0 until PresetDump.FOOTSWITCHES).map { "FS ${it + 1}" }, fs, onFs)
     Spacer(Modifier.height(18.dp))
     val f = p.footswitch(fs)
@@ -297,9 +297,11 @@ private fun QuickAccessTab(s: UiState, p: PresetDump, vm: AmperoViewModel) {
         val r = p.routing
         if (r.input(1) != 5 && r.input(1) != 6) add(15 to "Input Level B")
     }
+    Column(Modifier.swipeTabs(3, knob) { knob = it }) {
     UnderlineTabs((0 until 3).map { "Para ${it + 1}" }, knob) { knob = it }
     TargetAndParam(s, p, vm, p.quickTarget(knob), p.quickParam(knob), extras,
         onTarget = { vm.setQuickTarget(knob, it) }, onParam = { vm.setQuickParam(knob, it) })
+    }
 }
 
 @Composable
@@ -312,6 +314,7 @@ private fun PatchMidiTab(p: PresetDump, vm: AmperoViewModel, enabled: Boolean) {
 private fun ExpTab(exp: Int, s: UiState, p: PresetDump, vm: AmperoViewModel) {
     var target by rememberSaveable(exp) { mutableIntStateOf(0) }
     val extras = listOf(12 to "Patch Volume", 13 to "Patch Tempo")
+    Column(Modifier.swipeTabs(4, target) { target = it }) {
     UnderlineTabs((0 until 4).map { "Target${it + 1}" }, target) { target = it }
     val obj = p.expTarget(exp, target)
     TargetAndParam(s, p, vm, obj, p.expParam(exp, target), extras,
@@ -336,6 +339,7 @@ private fun ExpTab(exp: Int, s: UiState, p: PresetDump, vm: AmperoViewModel) {
     }
     if (r.autoOff) LabeledBar("OFF Time", "${r.offTimeMs.roundToInt()}ms", r.offTimeMs, 20f, 2000f, true) {
         vm.setExpRange(exp, target, r.copy(offTimeMs = it.roundToInt().toFloat()))
+    }
     }
 }
 

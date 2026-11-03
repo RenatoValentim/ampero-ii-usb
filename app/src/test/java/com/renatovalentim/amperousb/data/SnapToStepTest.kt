@@ -35,3 +35,15 @@ class InlineNumberTest {
         org.junit.Assert.assertEquals(2, com.renatovalentim.amperousb.ui.decimalsFor(0.01f))
     }
 }
+
+class SwipeTabsTest {
+    @org.junit.Test fun swipeChangesTabOnlyPastTheThresholdAndInsideTheRange() {
+        val t: (Int, Int, Float, Float) -> Int? = { i, c, d, th -> com.renatovalentim.amperousb.ui.swipeTarget(i, c, d, th) }
+        org.junit.Assert.assertEquals(1, t(0, 2, -100f, 72f))      // left: next
+        org.junit.Assert.assertEquals(0, t(1, 2, 100f, 72f))       // right: previous
+        org.junit.Assert.assertNull(t(0, 2, 100f, 72f))            // already first
+        org.junit.Assert.assertNull(t(1, 2, -100f, 72f))           // already last
+        org.junit.Assert.assertNull(t(0, 4, -50f, 72f))            // too short
+        org.junit.Assert.assertEquals(3, t(2, 4, -72f, 72f))
+    }
+}

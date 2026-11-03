@@ -326,7 +326,7 @@ fun PatchesScreen(s: UiState, vm: AmperoViewModel, onPicked: () -> Unit, showTit
 @Composable
 fun CloudScreen(s: UiState, vm: AmperoViewModel, onPicked: () -> Unit) {
     var tab by rememberSaveable { mutableIntStateOf(0) }
-    Column(Modifier.fillMaxSize()) {
+    Column(Modifier.fillMaxSize().swipeTabs(CLOUD_TABS.size, tab) { tab = it }) {
         Row(Modifier.fillMaxWidth().padding(top = 14.dp, bottom = 4.dp)) {
             CLOUD_TABS.forEachIndexed { i, t ->
                 Column(Modifier.weight(1f).clickable { tab = i }, horizontalAlignment = Alignment.CenterHorizontally) {

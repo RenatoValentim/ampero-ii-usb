@@ -307,3 +307,27 @@ fun SectionLabel(text: String) {
 fun MeasureWidth(content: @Composable (Float) -> Unit) {
     BoxWithConstraints(Modifier.fillMaxWidth()) { content(constraints.maxWidth.toFloat()) }
 }
+
+/** Distance a horizontal swipe must travel to change tab. */
+val SWIPE_THRESHOLD = 72.dp
+
+/** Next tab for a finished swipe of [dx] pixels (left = next, right = previous), or null to stay. */
+fun swipeTarget(index: Int, count: Int, dx: Float, threshold: Float): Int? = when {
+    dx <= -threshold && index < count - 1 -> index + 1
+    dx >= threshold && index > 0 -> index - 1
+    else -> null
+}
+
+/**
+ * Swiping left/right anywhere on the content changes tab, like the Stage app. Sliders, knobs and dragged
+ * blocks consume their own drags first, so they keep working.
+ */
+fun Modifier.swipeTabs(count: Int, index: Int, onChange: (Int) -> Unit): Modifier = this.pointerInput(count, index) {
+    var dx = 0f
+    androidx.compose.foundation.gestures.detectHorizontalDragGestures(
+        onDragStart = { dx = 0f },
+        onDragEnd = { swipeTarget(index, count, dx, SWIPE_THRESHOLD.toPx())?.let(onChange) },
+        onDragCancel = { dx = 0f },
+    ) { change, amount -> dx += amount; if (kotlin.math.abs(dx) > viewConfiguration.touchSlop) change.consume() }
+}
+

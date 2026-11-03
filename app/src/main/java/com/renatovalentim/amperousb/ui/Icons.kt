@@ -117,7 +117,17 @@ fun PlayIcon(playing: Boolean, color: Color, modifier: Modifier) = LineIcon(if (
 fun SaveIcon(color: Color, modifier: Modifier) = LineIcon(Lucide.Save, color, modifier)
 
 @Composable
-fun MetronomeIcon(color: Color, modifier: Modifier) = LineIcon(Lucide.Timer, color, modifier)
+fun MetronomeIcon(color: Color, modifier: Modifier) = Glyph(modifier) { st ->
+    val u = size.minDimension / 24f
+    // body: narrow top, wide bottom (a real metronome), pendulum leaning out to the right
+    drawPath(Path().apply {
+        moveTo(14.6f * u, 9f * u); lineTo(13.4f * u, 3.6f * u); quadraticBezierTo(13.2f * u, 2.8f * u, 12.4f * u, 2.8f * u)
+        lineTo(10.6f * u, 2.8f * u); quadraticBezierTo(9.8f * u, 2.8f * u, 9.6f * u, 3.6f * u)
+        lineTo(6f * u, 19.8f * u); quadraticBezierTo(5.8f * u, 21f * u, 7f * u, 21f * u)
+        lineTo(16.6f * u, 21f * u); quadraticBezierTo(17.8f * u, 21f * u, 17.6f * u, 19.8f * u); lineTo(16.6f * u, 15.6f * u)
+    }, color, style = st)
+    drawLine(color, Offset(11.6f * u, 17.4f * u), Offset(19.4f * u, 6.2f * u), st.width, StrokeCap.Round)
+}
 
 @Composable
 fun SpeakerIcon(color: Color, modifier: Modifier) = LineIcon(Lucide.Volume2, color, modifier)
@@ -126,7 +136,17 @@ fun SpeakerIcon(color: Color, modifier: Modifier) = LineIcon(Lucide.Volume2, col
 fun SceneIcon(color: Color, modifier: Modifier) = LineIcon(Lucide.Clapperboard, color, modifier)
 
 @Composable
-fun ListEditIcon(color: Color, modifier: Modifier) = LineIcon(Lucide.PenLine, color, modifier)
+fun ListEditIcon(color: Color, modifier: Modifier) = Glyph(modifier) { st ->
+    val u = size.minDimension / 24f
+    // three text lines getting shorter, and a pen across them (Stage "rename" icon shape)
+    drawLine(color, Offset(2.5f * u, 6.5f * u), Offset(15f * u, 6.5f * u), st.width, StrokeCap.Round)
+    drawLine(color, Offset(2.5f * u, 12f * u), Offset(12.5f * u, 12f * u), st.width, StrokeCap.Round)
+    drawLine(color, Offset(2.5f * u, 17.5f * u), Offset(10f * u, 17.5f * u), st.width, StrokeCap.Round)
+    drawPath(Path().apply {
+        moveTo(20.2f * u, 3f * u); lineTo(21.8f * u, 3.8f * u); lineTo(15.6f * u, 18.6f * u); lineTo(14.4f * u, 20.6f * u)
+        lineTo(14.2f * u, 18.2f * u); close()
+    }, color, style = st)
+}
 
 @Composable
 fun RoutingIcon(color: Color, modifier: Modifier) = LineIcon(Lucide.Workflow, color, modifier)
@@ -179,17 +199,27 @@ fun SphereIcon(color: Color, modifier: Modifier) = Glyph(modifier) { st ->
 
 // ---- patch settings icons (generic hardware: a stomp switch, a knob, an expression pedal)
 
-/** Stomp footswitch seen from the side: cap, stem, nut plate and base. */
+/** Stomp footswitch from the side, as in Renato's sketch: wide cap, two-post stem, nut, flared base. */
 @Composable
 fun FootswitchIcon(color: Color, modifier: Modifier) = Glyph(modifier) { st ->
     val u = size.minDimension / 24f
-    fun r(x0: Float, y0: Float, x1: Float, y1: Float, rad: Float) = drawRoundRect(color, Offset(x0 * u, y0 * u),
-        androidx.compose.ui.geometry.Size((x1 - x0) * u, (y1 - y0) * u), androidx.compose.ui.geometry.CornerRadius(rad * u), style = st)
-    r(7.5f, 2.5f, 16.5f, 8f, 1.4f)                       // cap
-    drawLine(color, Offset(9.5f * u, 5.25f * u), Offset(14.5f * u, 5.25f * u), st.width, StrokeCap.Round) // cap ring
-    r(10.5f, 8f, 13.5f, 12.5f, 0.4f)                     // stem
-    r(5f, 12.5f, 19f, 15f, 1.25f)                        // nut
-    r(3f, 16.5f, 21f, 21.5f, 1.4f)                       // base
+    fun p(x: Float, y: Float) = Offset(x * u, y * u)
+    // cap: slightly rounded, wider than tall
+    drawRoundRect(color, p(5.5f, 2.5f), androidx.compose.ui.geometry.Size(12.5f * u, 6.5f * u), androidx.compose.ui.geometry.CornerRadius(1f * u), style = st)
+    // stem: two posts
+    drawLine(color, p(9.5f, 9f), p(9.5f, 13.5f), st.width, StrokeCap.Round)
+    drawLine(color, p(14f, 9f), p(14f, 13.5f), st.width, StrokeCap.Round)
+    // nut: low rounded block on the base
+    drawPath(Path().apply {
+        moveTo(6.5f * u, 16f * u); lineTo(6.5f * u, 15f * u); quadraticBezierTo(6.5f * u, 13.5f * u, 8f * u, 13.5f * u)
+        lineTo(16.5f * u, 13.5f * u); quadraticBezierTo(18f * u, 13.5f * u, 18.6f * u, 15f * u); lineTo(19f * u, 16f * u)
+    }, color, style = st)
+    // base: flat bottom, rounded left end, flared right end
+    drawPath(Path().apply {
+        moveTo(3.5f * u, 16f * u); lineTo(21f * u, 16f * u); lineTo(22.5f * u, 19.5f * u)
+        lineTo(3.5f * u, 20f * u); quadraticBezierTo(2f * u, 20f * u, 2f * u, 18.5f * u); lineTo(2f * u, 17.5f * u)
+        quadraticBezierTo(2f * u, 16f * u, 3.5f * u, 16f * u); close()
+    }, color, style = st)
 }
 
 /** Knob seen from above with its pointer at the top. */
@@ -200,29 +230,36 @@ fun KnobIcon(color: Color, modifier: Modifier) = Glyph(modifier) { st ->
     drawPath(Path().apply { moveTo(12f * u, 5.5f * u); lineTo(10.2f * u, 8.8f * u); lineTo(13.8f * u, 8.8f * u); close() }, color)
 }
 
-/** Expression pedal from the side (heel pivot, raised toe) with its number at the toe. */
+/** Expression pedal from the side, as in Renato's sketch: rounded base, long plate from the heel pivot to a hooked toe, number under the toe. */
 @Composable
 fun ExpPedalIcon(n: Int, color: Color, modifier: Modifier) {
     androidx.compose.foundation.layout.BoxWithConstraints(modifier) {
         val side = minOf(maxWidth, maxHeight)
         Glyph(androidx.compose.ui.Modifier.matchParentSize()) { st ->
             val u = size.minDimension / 24f
-            drawRoundRect(color, Offset(2.5f * u, 15.5f * u), androidx.compose.ui.geometry.Size(19f * u, 4.5f * u),
-                androidx.compose.ui.geometry.CornerRadius(1.2f * u), style = st)
-            // pedal plate: heel at the left, toe raised to the right
-            val plate = Path().apply {
-                moveTo(4f * u, 13.6f * u); lineTo(16.5f * u, 6.2f * u)
-                quadraticBezierTo(17.8f * u, 5.6f * u, 18.2f * u, 6.9f * u); lineTo(18.4f * u, 7.6f * u)
-                quadraticBezierTo(18.6f * u, 8.6f * u, 17.6f * u, 9.1f * u); lineTo(7f * u, 15.2f * u)
-            }
-            drawPath(plate, color, style = st)
-            drawCircle(color, 2f * u, Offset(5.2f * u, 13.4f * u), style = st)
+            fun p(x: Float, y: Float) = Offset(x * u, y * u)
+            // base: flat bottom, rounded top corners
+            drawPath(Path().apply {
+                moveTo(2.5f * u, 20.5f * u); lineTo(2.5f * u, 17.5f * u); quadraticBezierTo(2.5f * u, 15.5f * u, 4.5f * u, 15.5f * u)
+                lineTo(19.5f * u, 15.5f * u); quadraticBezierTo(21.5f * u, 15.5f * u, 21.5f * u, 17.5f * u); lineTo(21.5f * u, 20.5f * u); close()
+            }, color, style = st)
+            // plate: long rounded bar rising to the right, the toe hooks down
+            drawPath(Path().apply {
+                moveTo(3.2f * u, 13.6f * u); quadraticBezierTo(2.6f * u, 11.8f * u, 4.2f * u, 11f * u)
+                lineTo(17.8f * u, 4.2f * u); quadraticBezierTo(19.6f * u, 3.4f * u, 20.4f * u, 4.8f * u)
+                lineTo(20.8f * u, 5.6f * u); quadraticBezierTo(21.2f * u, 6.6f * u, 20f * u, 7f * u)
+                lineTo(19.2f * u, 7.4f * u)
+            }, color, style = st)
+            // heel pivot and the plate's underside
+            drawCircle(color, 1.7f * u, p(4.6f, 13.8f), style = st)
+            drawLine(color, p(6.5f, 13.6f), p(9.5f, 13.2f), st.width, StrokeCap.Round)
+            drawLine(color, p(16.2f, 13f), p(20f, 13f), st.width, StrokeCap.Round)
         }
-        // the number sits under the raised toe, like the Stage icon
+        // the number sits under the toe, between the plate and the base
         androidx.compose.material3.Text(n.toString(), color = color, fontFamily = AppFont,
-            fontSize = with(androidx.compose.ui.platform.LocalDensity.current) { (side * 0.38f).toSp() },
-            lineHeight = with(androidx.compose.ui.platform.LocalDensity.current) { (side * 0.38f).toSp() },
+            fontSize = with(androidx.compose.ui.platform.LocalDensity.current) { (side * 0.36f).toSp() },
+            lineHeight = with(androidx.compose.ui.platform.LocalDensity.current) { (side * 0.36f).toSp() },
             modifier = androidx.compose.ui.Modifier.align(androidx.compose.ui.Alignment.TopStart)
-                .offset(x = side * (19.5f / 24f), y = side * (8.6f / 24f)))
+                .offset(x = side * (11.8f / 24f), y = side * (6.4f / 24f)))
     }
 }

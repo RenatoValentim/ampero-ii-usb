@@ -73,7 +73,7 @@ import kotlin.math.sin
 fun EditorScreen(s: UiState, vm: AmperoViewModel, openPatches: () -> Unit, openFxSelect: (Int) -> Unit, openSettings: (Int) -> Unit = {},
                  tab: Int = 0, onTab: (Int) -> Unit = {}) {
     var showSave by remember { mutableStateOf(false) }
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+    Column(Modifier.fillMaxSize().swipeTabs(2, tab, onTab).verticalScroll(rememberScrollState())) {
         if (!s.connected) NotConnectedBanner(vm)
         PatchBox(s, vm, openPatches) { showSave = true }
         Divider()
@@ -263,7 +263,7 @@ private fun ToolRow(s: UiState, vm: AmperoViewModel) {
                     Text("S${s.scene + 1}", color = TextMain, fontSize = 9.sp, fontWeight = FontWeight.Medium, modifier = Modifier.offset(y = 3.6.dp))
                 }
                 Spacer(Modifier.width(8.dp))
-                ChevronIcon(false, TextMain, Modifier.size(12.dp).offset(y = 1.dp))
+                LineIcon(com.composables.icons.lucide.Lucide.ChevronDown, TextMain, Modifier.size(16.dp).offset(y = 1.dp))
             }
             DropdownMenu(expanded = sceneMenu, onDismissRequest = { sceneMenu = false }, modifier = Modifier.background(Panel)) {
                 (p?.sceneNames() ?: List(PresetDump.SCENES) { "Scene ${it + 1}" }).forEachIndexed { i, n ->
@@ -403,8 +403,8 @@ private fun TemplateGlyph(kind: Int, modifier: Modifier) {
 
 // ------------------------------------------------------------------------------------- chain
 
-private val BLOCK_W: Dp = 34.dp // taller than wide, like the official app
-private val BLOCK_H: Dp = 40.dp
+private val BLOCK_W: Dp = 28.dp // taller than wide, compact like the official app
+private val BLOCK_H: Dp = 32.dp
 private val ROW1: Dp = 42.dp
 private val ROW2: Dp = 103.dp
 private val NODE: Dp = 24.dp
@@ -598,8 +598,8 @@ private fun ChainBlock(slot: SlotView, selected: Boolean) {
             drawRect(Color(0xFF0B0B0D), Offset(insetX, inset), Size(size.width - 2 * insetX, size.height - 2 * inset))
             drawPath(path, color, style = Stroke(sw, cap = StrokeCap.Round))
         }
-        ModuleIcon(slot.module, color, Modifier.size(20.dp).align(Alignment.Center).offset(y = 2.dp))
-        Text(short(slot.module), color = if (slot.on) TextMain else Dim, fontSize = 8.sp, fontWeight = FontWeight.Medium,
+        ModuleIcon(slot.module, color, Modifier.size(16.dp).align(Alignment.Center).offset(y = 1.dp))
+        Text(short(slot.module), color = if (slot.on) TextMain else Dim, fontSize = 7.sp, fontWeight = FontWeight.Medium,
             modifier = Modifier.align(Alignment.TopCenter).offset(y = (-6).dp), maxLines = 1)
         if (selected) GoldBrackets(Modifier.matchParentSize(), len = 7f)
     }
@@ -869,10 +869,9 @@ fun panText(v: Float): String = when { v < 0 -> "L${(-v).roundToInt()}"; v > 0 -
 
 @Composable
 private fun EmptyBlock(selected: Boolean) {
+    // minimal like the Stage app: an empty position is just the line; selected shows brackets and a "+"
     Box(Modifier.size(BLOCK_W, BLOCK_H), contentAlignment = Alignment.Center) {
-        Box(Modifier.size(26.dp).clip(RoundedCornerShape(5.dp)).background(Color(0xFF111113))
-            .border(1.5.dp, Color(0xFF2E2E33), RoundedCornerShape(5.dp)))
-        if (selected) GoldBrackets(Modifier.matchParentSize(), len = 7f)
+        if (selected) { GoldBrackets(Modifier.matchParentSize(), len = 6f); PlusIcon(Gold, Modifier.size(12.dp)) }
     }
 }
 
