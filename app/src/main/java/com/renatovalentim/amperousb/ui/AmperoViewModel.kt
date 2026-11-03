@@ -1050,7 +1050,9 @@ object NamAudition {
 
     /** NAM names on the pedal: printable ASCII, at most 16 characters. */
     const val NAME_MAX: Int = 16
-    fun cleanName(name: String): String = name.filter { it >= ' ' && it.code < 127 }.trim().take(NAME_MAX).trim()
+    /** Accents are dropped, not the letters ("Ação" → "Acao"); anything else outside ASCII goes away. */
+    fun cleanName(name: String): String = java.text.Normalizer.normalize(name, java.text.Normalizer.Form.NFD)
+        .filter { it >= ' ' && it.code < 127 }.trim().take(NAME_MAX).trim()
 
     /** What the test slot needs when the round ends. */
     fun finish(keptIndex: Int?, loadedIndex: Int?, hasBackup: Boolean): End = when {

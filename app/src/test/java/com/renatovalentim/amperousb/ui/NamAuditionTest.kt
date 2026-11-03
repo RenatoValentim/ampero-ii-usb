@@ -79,7 +79,7 @@ class NamAuditionTest {
     @Test fun typedNameFitsThePedal() {
         assertEquals("KD-EV53-RH-D-75", NamAudition.cleanName("KD-EV53-RH-D-75"))
         assertEquals("A very long name", NamAudition.cleanName("  A very long name for a capture  "))
-        assertEquals("Plexi", NamAudition.cleanName("Plexi\u0007ção"))
+        assertEquals("Plexi Acao", NamAudition.cleanName("Plexi\u0007 Ação"))
     }
 
     @Test fun typedNameReachesThePedalInsteadOfTheFilesName() {
