@@ -169,11 +169,14 @@ fun HexArrowIcon(color: Color, modifier: Modifier) = Glyph(modifier) { st ->
 
 // ---- bottom navigation icons
 
+/** Presets tab: a shelf of books (Renato's pick); it was a cloud while the tab was "Cloud". */
+val NAV_PRESETS_ICON: ImageVector get() = Lucide.LibraryBig
+
 @Composable
 fun NavIcon(kind: Int, color: Color, modifier: Modifier) {
     when (kind) {
         0 -> SphereIcon(color, modifier)
-        1 -> LineIcon(Lucide.CloudDownload, color, modifier)
+        1 -> LineIcon(NAV_PRESETS_ICON, color, modifier) // presets live on the pedal now, not in a cloud
         2 -> LineIcon(Lucide.Drum, color, modifier)
         3 -> LineIcon(Lucide.Settings, color, modifier)
         else -> LineIcon(Lucide.User, color, modifier)

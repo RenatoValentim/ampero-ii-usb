@@ -33,6 +33,12 @@ class UiRulesTest {
         assertEquals(UiSpec.ICON_STROKE, ICON_STROKE, 0f)
     }
 
+    @Test fun presetsTabIsALibraryNotACloud() {
+        assertEquals(com.composables.icons.lucide.Lucide.LibraryBig, NAV_PRESETS_ICON)
+        val icons = sources.first { it.name == "Icons.kt" }.readText()
+        assertTrue("no cloud on the bottom bar", "Lucide.CloudDownload" !in icons.substringAfter("fun NavIcon").substringBefore("\n}\n"))
+    }
+
     @Test fun emptyChainSlotsStayVisible() {
         // regression: empty slots once became invisible and the chain was hard to read
         assertEquals(24f, UiSpec.EMPTY_SLOT_SIZE.value)
