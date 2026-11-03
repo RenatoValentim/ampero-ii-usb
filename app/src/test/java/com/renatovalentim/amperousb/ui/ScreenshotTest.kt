@@ -98,12 +98,13 @@ class ScreenshotTest {
             Column(Modifier.padding(16.dp)) {
                 @Composable fun row(content: @Composable () -> Unit) { Row(Modifier.padding(vertical = 8.dp)) { content() } }
                 val m = Modifier.padding(end = 14.dp).size(UiSpec.ROW_ICON)
-                row { FootswitchIcon(TextMain, m); KnobIcon(TextMain, m); ExpPedalIcon(1, TextMain, m); ExpPedalIcon(2, TextMain, m); ExpPedalIcon(3, TextMain, m)
-                    SaveIcon(TextMain, m); PowerIcon(TextMain, m); SceneIcon(TextMain, m); ListEditIcon(TextMain, m); RoutingIcon(TextMain, m) }
-                row { MetronomeIcon(TextMain, m); SpeakerIcon(TextMain, m); PlusIcon(TextMain, m); CloseIcon(TextMain, m); CheckIcon(TextMain, m)
-                    SearchIcon(TextMain, m); PlayIcon(false, TextMain, m); PlayIcon(true, TextMain, m); ChevronIcon(false, TextMain, m); DoubleChevronIcon(Gold, m, left = true) }
-                row { listOf("DYN", "FREQ", "WAH", "DRV", "AMP", "PRE AMP", "CAB", "IR", "EQ", "MOD").forEach { ModuleIcon(it, moduleColor(it), m) } }
-                row { listOf("DLY", "RVB", "VOL", "FX LOOP", "CLONE", "NAM").forEach { ModuleIcon(it, moduleColor(it), m) }; HexArrowIcon(TextMain, m) }
+                row { FootswitchIcon(TextMain, m); KnobIcon(TextMain, m); ExpPedalIcon(1, TextMain, m); ExpPedalIcon(2, TextMain, m); ExpPedalIcon(3, TextMain, m) }
+                row { SaveIcon(TextMain, m); PowerIcon(TextMain, m); SceneIcon(TextMain, m); ListEditIcon(TextMain, m); RoutingIcon(TextMain, m); MetronomeIcon(TextMain, m); SpeakerIcon(TextMain, m) }
+                row { PlusIcon(TextMain, m); CloseIcon(TextMain, m); CheckIcon(TextMain, m); SearchIcon(TextMain, m); PlayIcon(false, TextMain, m); PlayIcon(true, TextMain, m); ChevronIcon(false, TextMain, m); DoubleChevronIcon(Gold, m, left = true) }
+                row { listOf("DYN", "FREQ", "WAH", "DRV", "AMP", "PRE AMP", "CAB", "IR").forEach { ModuleIcon(it, moduleColor(it), m) } }
+                row { listOf("EQ", "MOD", "DLY", "RVB", "VOL", "FX LOOP", "CLONE", "NAM").forEach { ModuleIcon(it, moduleColor(it), m) } }
+                row { HexArrowIcon(TextMain, m) }
+                row { FootswitchIcon(TextMain, Modifier.padding(end = 14.dp).size(96.dp)); ExpPedalIcon(1, TextMain, Modifier.size(96.dp)) }
                 row { (0..4).forEach { NavIcon(it, if (it == 0) Gold else TextMain, Modifier.padding(end = 14.dp).size(UiSpec.NAV_ICON)) } }
                 row { (0..6).forEach { GlobalIcon(it, TextMain, m) } }
             }

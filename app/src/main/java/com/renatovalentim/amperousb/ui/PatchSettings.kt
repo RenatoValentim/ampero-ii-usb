@@ -190,13 +190,13 @@ fun FootswitchContent(p: PresetDump, fs: Int, onFs: (Int) -> Unit, slotName: (In
     }
     Spacer(Modifier.height(24.dp))
     FsFunctions.PATCH_OPTIONS.chunked(UiSpec.FUNCTION_COLUMNS).forEach { row ->
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             row.forEach { code ->
                 val sel = f == code
                 Box(Modifier.weight(1f).height(UiSpec.FUNCTION_CELL_HEIGHT).clip(RoundedCornerShape(4.dp))
                     .border(1.5.dp, if (sel) Gold else UiSpec.CELL_BORDER, RoundedCornerShape(4.dp))
                     .clickable { onFunction(code) }, contentAlignment = Alignment.Center) {
-                    Text(if (code == FsFunctions.OFF) "Off" else FsFunctions.name(code), color = if (sel) Gold else Dim, fontSize = 14.sp,
+                    Text(if (code == FsFunctions.OFF) "Off" else FsFunctions.name(code), color = if (sel) Gold else Dim, fontSize = 13.sp,
                         maxLines = 1, softWrap = false, overflow = TextOverflow.Visible, textAlign = TextAlign.Center)
                 }
             }
