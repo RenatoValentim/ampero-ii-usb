@@ -77,6 +77,7 @@ object I18n {
         "Cole blocos na Cena 1" to "Paste blocks in Scene 1",
         "Mude o routing na Cena 1" to "Change the routing in Scene 1",
         "Seleção no TONE3000 cancelada" to "TONE3000 selection canceled",
+        "Escolha a captura (%d)" to "Choose the capture (%d)",
         "Resposta do TONE3000 não confere; tente de novo" to "TONE3000 response does not match; try again",
         "nenhum tom escolhido" to "no tone selected",
         "Baixando do TONE3000…" to "Downloading from TONE3000…",

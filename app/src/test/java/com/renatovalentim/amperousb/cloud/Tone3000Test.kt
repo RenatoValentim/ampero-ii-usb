@@ -98,6 +98,34 @@ class Tone3000Test {
         assertEquals(3, http.calls.size)
     }
 
+    private fun named(id: Int, name: String, size: String = "standard") = model(id, 2, size).put("name", name)
+
+    @Test fun everyCaptureOfTheToneIsOfferedNotOnlyTheFirst() {
+        // regression: a tone with several captures always sent the first one to the pedal
+        val arr = JSONArray().put(named(1, "KD-EV53-RH-D-75")).put(named(2, "KD-EV53-RH-D-75", "lite"))
+            .put(named(3, "KD-EV53-BL-B-MIX")).put(model(4, 1).put("name", "A1 only")).put(named(5, "KD-EV53-BL-B-MIX", "lite"))
+        val c = Tone3000.choices(Tone3000.parseModels(arr.toString()))
+        assertEquals(listOf("KD-EV53-RH-D-75", "KD-EV53-BL-B-MIX"), c.map { it.name }) // site order, A1 left out
+        assertEquals(listOf("2", "5"), c.map { it.id }) // lite file of each capture
+        assertThrows(Tone3000.Tone3000Exception::class.java) { Tone3000.choices(Tone3000.parseModels(JSONArray().put(model(1, 1)).toString())) }
+    }
+
+    @Test fun chosenCaptureIsTheOneDownloaded() {
+        val http = FakeHttp { m, url, _, _ ->
+            when {
+                m == "POST" -> 200 to """{"access_token":"T"}""".toByteArray()
+                url.contains("/models?") -> 200 to JSONArray().put(named(1, "A")).put(named(2, "B")).put(named(3, "C")).toString().toByteArray()
+                url.endsWith("/m2.nam") -> 200 to "B-file".toByteArray()
+                else -> 404 to ByteArray(0)
+            }
+        }
+        val session = tone3000Login(http, "pk", "v", "c", "7")
+        assertEquals(listOf("A", "B", "C"), session.models.map { it.name })
+        assertEquals("B-file", String(tone3000Fetch(http, session, session.models[1])))
+        assertEquals(2, http.calls.size) // nothing downloaded before the choice
+        assertEquals("Bearer T", session.auth["Authorization"])
+    }
+
     @Test fun downloadErrorsAreReported() {
         assertThrows(Tone3000.Tone3000Exception::class.java) { tone3000Download(FakeHttp { _, _, _, _ -> 401 to ByteArray(0) }, "pk", "v", "c", "1") }
         val noModels = FakeHttp { m, _, _, _ -> if (m == "POST") 200 to """{"access_token":"T"}""".toByteArray() else 500 to ByteArray(0) }

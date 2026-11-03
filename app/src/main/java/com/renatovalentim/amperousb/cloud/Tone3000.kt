@@ -84,7 +84,19 @@ object Tone3000 {
         if (a2.isEmpty()) throw Tone3000Exception(tr("Esse tom não tem modelo A2 (a Ampero só roda o NAM leve do A2)"))
         return a2.firstOrNull { it.size.equals("lite", true) } ?: a2.first()
     }
+
+    /**
+     * One entry per captured model of the tone (a tone can hold dozens: mic positions, gain settings…),
+     * each resolved with [pick], in the site's order; the user chooses which one goes to the pedal.
+     */
+    fun choices(models: List<Model>): List<Model> {
+        pick(models) // same "no A2" error
+        return models.filter { it.architecture == 2 }.groupBy { it.name.trim() }.values.map { pick(it) }
+    }
 }
+
+/** Logged-in session of one Select round: Bearer header plus the tone's A2 models to choose from. */
+class Tone3000Session(val auth: Map<String, String>, val models: List<Tone3000.Model>)
 
 /** Minimal HTTP seam so the whole download can be tested without network. */
 interface Http {
@@ -117,16 +129,27 @@ object UrlHttp : Http {
     }
 }
 
-/** Code → token → model list → .nam file of the picked A2 model. */
-fun tone3000Download(http: Http, clientId: String, verifier: String, code: String, toneId: String): Pair<Tone3000.Model, ByteArray> {
+/** Code → token → the tone's A2 models (one per capture). */
+fun tone3000Login(http: Http, clientId: String, verifier: String, code: String, toneId: String): Tone3000Session {
     val (ts, tb) = http.request("POST", "${Tone3000.BASE}/oauth/token", mapOf("Content-Type" to "application/x-www-form-urlencoded"),
         Tone3000.tokenForm(clientId, code, verifier).toByteArray())
     if (ts !in 200..299) throw Tone3000.Tone3000Exception(trf("Login no TONE3000 falhou (%d)", ts))
     val auth = mapOf("Authorization" to "Bearer ${Tone3000.parseToken(String(tb))}")
     val (ms, mb) = http.request("GET", "${Tone3000.BASE}/models?tone_id=${java.net.URLEncoder.encode(toneId, "UTF-8")}&architecture=2&page_size=100", auth)
     if (ms !in 200..299) throw Tone3000.Tone3000Exception(trf("Não foi possível listar os modelos (%d)", ms))
-    val model = Tone3000.pick(Tone3000.parseModels(String(mb)))
-    val (fs, fb) = http.request("GET", model.url, auth)
+    return Tone3000Session(auth, Tone3000.choices(Tone3000.parseModels(String(mb))))
+}
+
+/** The .nam file of one model chosen from the session. */
+fun tone3000Fetch(http: Http, session: Tone3000Session, model: Tone3000.Model): ByteArray {
+    val (fs, fb) = http.request("GET", model.url, session.auth)
     if (fs !in 200..299) throw Tone3000.Tone3000Exception(trf("Download do modelo falhou (%d)", fs))
-    return model to fb
+    return fb
+}
+
+/** Whole flow taking the first model (tests / single-model tones). */
+fun tone3000Download(http: Http, clientId: String, verifier: String, code: String, toneId: String): Pair<Tone3000.Model, ByteArray> {
+    val session = tone3000Login(http, clientId, verifier, code, toneId)
+    val model = session.models.first()
+    return model to tone3000Fetch(http, session, model)
 }

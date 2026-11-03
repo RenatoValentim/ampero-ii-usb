@@ -86,6 +86,8 @@ data class UiState(
     val namNames: List<String> = emptyList(),
     /** Last Sound Clone / NAM read back from the pedal, waiting to be saved as a file. */
     val export: com.renatovalentim.amperousb.protocol.ModelExport? = null,
+    /** Names of the captures of the tone picked on TONE3000, waiting for the user to choose one. */
+    val t3kChoices: List<String>? = null,
     val clipboard: SlotClip? = null,
     val toast: String? = null,
 ) {
@@ -542,18 +544,50 @@ class AmperoViewModel(app: Application) : AndroidViewModel(app), AmperoConnectio
         }
         val clientId = tone3000ClientId
         toast(tr("Baixando do TONE3000…"))
+        t3kWork {
+            val session = com.renatovalentim.amperousb.cloud.tone3000Login(http, clientId, verifier, cb.code, cb.toneId)
+            if (session.models.size == 1) t3kSend(http, session, session.models[0], slot)
+            else {
+                // several captures in the tone: let the user choose instead of always taking the first
+                if (!cleared) main.post { if (!cleared) { t3kPending = Triple(session, slot, http); _state.update { it.copy(t3kChoices = session.models.map { m -> m.name.ifBlank { "TONE3000" } }) } } }
+                null
+            }
+        }
+    }
+
+    private var t3kPending: Triple<com.renatovalentim.amperousb.cloud.Tone3000Session, Int, com.renatovalentim.amperousb.cloud.Http>? = null
+
+    /** Capture chosen in the list (index), or null when the list was dismissed. */
+    fun tone3000Choose(index: Int?) {
+        val p = t3kPending
+        t3kPending = null
+        _state.update { it.copy(t3kChoices = null) }
+        if (p == null) return
+        val (session, slot, http) = p
+        val model = index?.let { session.models.getOrNull(it) }
+        if (model == null) { toast(tr("Seleção no TONE3000 cancelada")); return }
+        toast(tr("Baixando do TONE3000…"))
+        t3kWork { t3kSend(http, session, model, slot) }
+    }
+
+    private fun t3kSend(http: com.renatovalentim.amperousb.cloud.Http, session: com.renatovalentim.amperousb.cloud.Tone3000Session,
+                        model: com.renatovalentim.amperousb.cloud.Tone3000.Model, slot: Int): String {
+        val file = com.renatovalentim.amperousb.cloud.tone3000Fetch(http, session, model)
+        val name = model.name.ifBlank { "TONE3000" }
+        val frames = namImportFrames(slot, "$name.nam", file)
+        if (!cleared) main.post { if (!cleared && send(frames)) main.postDelayed({ requestNamNames() }, 1500) }
+        return trf("NAM \"%s\" enviado para o slot %d", name, slot + 1)
+    }
+
+    /** Runs network work off the main thread; a non-null result (or error) is shown as a toast. */
+    private fun t3kWork(block: () -> String?) {
         Thread {
-            val msg = try {
-                val (model, file) = com.renatovalentim.amperousb.cloud.tone3000Download(http, clientId, verifier, cb.code, cb.toneId)
-                val name = model.name.ifBlank { "TONE3000" }
-                val frames = namImportFrames(slot, "$name.nam", file)
-                if (!cleared) main.post { if (!cleared && send(frames)) main.postDelayed({ requestNamNames() }, 1500) }
-                trf("NAM \"%s\" enviado para o slot %d", name, slot + 1)
-            } catch (e: com.renatovalentim.amperousb.cloud.Tone3000.Tone3000Exception) { e.message }
+            val msg = try { block() }
+            catch (e: com.renatovalentim.amperousb.cloud.Tone3000.Tone3000Exception) { e.message }
             catch (e: com.renatovalentim.amperousb.protocol.NamConverter.NamException) { e.message }
             catch (e: com.renatovalentim.amperousb.protocol.ToneCatch.ToneException) { e.message }
             catch (e: java.io.IOException) { tr("Sem conexão com o TONE3000") }
-            if (!cleared) main.post { if (!cleared) toast(msg) }
+            if (msg != null && !cleared) main.post { if (!cleared) toast(msg) }
         }.start()
     }
     fun importNam(slot: Int, fileName: String, file: ByteArray): String? {
