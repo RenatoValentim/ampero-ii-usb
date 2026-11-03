@@ -5,6 +5,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.foundation.layout.offset
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
@@ -199,24 +200,29 @@ fun KnobIcon(color: Color, modifier: Modifier) = Glyph(modifier) { st ->
     drawPath(Path().apply { moveTo(12f * u, 5.5f * u); lineTo(10.2f * u, 8.8f * u); lineTo(13.8f * u, 8.8f * u); close() }, color)
 }
 
-/** Expression pedal from the side (heel pivot, raised toe) with its number. */
+/** Expression pedal from the side (heel pivot, raised toe) with its number at the toe. */
 @Composable
 fun ExpPedalIcon(n: Int, color: Color, modifier: Modifier) {
-    val measurer = androidx.compose.ui.text.rememberTextMeasurer()
-    Glyph(modifier) { st ->
-        val u = size.minDimension / 24f
-        drawRoundRect(color, Offset(2.5f * u, 15.5f * u), androidx.compose.ui.geometry.Size(19f * u, 4.5f * u),
-            androidx.compose.ui.geometry.CornerRadius(1.2f * u), style = st)
-        // pedal plate: heel at the left, toe raised to the right
-        val plate = Path().apply {
-            moveTo(4f * u, 13.6f * u); lineTo(16.5f * u, 6.2f * u)
-            quadraticBezierTo(17.8f * u, 5.6f * u, 18.2f * u, 6.9f * u); lineTo(18.4f * u, 7.6f * u)
-            quadraticBezierTo(18.6f * u, 8.6f * u, 17.6f * u, 9.1f * u); lineTo(7f * u, 15.2f * u)
+    androidx.compose.foundation.layout.BoxWithConstraints(modifier) {
+        val side = minOf(maxWidth, maxHeight)
+        Glyph(androidx.compose.ui.Modifier.matchParentSize()) { st ->
+            val u = size.minDimension / 24f
+            drawRoundRect(color, Offset(2.5f * u, 15.5f * u), androidx.compose.ui.geometry.Size(19f * u, 4.5f * u),
+                androidx.compose.ui.geometry.CornerRadius(1.2f * u), style = st)
+            // pedal plate: heel at the left, toe raised to the right
+            val plate = Path().apply {
+                moveTo(4f * u, 13.6f * u); lineTo(16.5f * u, 6.2f * u)
+                quadraticBezierTo(17.8f * u, 5.6f * u, 18.2f * u, 6.9f * u); lineTo(18.4f * u, 7.6f * u)
+                quadraticBezierTo(18.6f * u, 8.6f * u, 17.6f * u, 9.1f * u); lineTo(7f * u, 15.2f * u)
+            }
+            drawPath(plate, color, style = st)
+            drawCircle(color, 2f * u, Offset(5.2f * u, 13.4f * u), style = st)
         }
-        drawPath(plate, color, style = st)
-        drawCircle(color, 2f * u, Offset(5.2f * u, 13.4f * u), style = st)
-        val t = measurer.measure(n.toString(), androidx.compose.ui.text.TextStyle(color = color, fontSize = (size.minDimension * 0.42f / density).sp,
-            fontFamily = AppFont))
-        drawText(t, topLeft = Offset(15.5f * u, 15.2f * u - t.size.height))
+        // the number sits under the raised toe, like the Stage icon
+        androidx.compose.material3.Text(n.toString(), color = color, fontFamily = AppFont,
+            fontSize = with(androidx.compose.ui.platform.LocalDensity.current) { (side * 0.38f).toSp() },
+            lineHeight = with(androidx.compose.ui.platform.LocalDensity.current) { (side * 0.38f).toSp() },
+            modifier = androidx.compose.ui.Modifier.align(androidx.compose.ui.Alignment.TopStart)
+                .offset(x = side * (19.5f / 24f), y = side * (8.6f / 24f)))
     }
 }
