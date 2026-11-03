@@ -7,6 +7,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
+import com.composables.icons.lucide.Lucide
+import com.composables.icons.lucide.LibraryBig
 import org.junit.Test
 import java.io.File
 
@@ -34,7 +36,7 @@ class UiRulesTest {
     }
 
     @Test fun presetsTabIsALibraryNotACloud() {
-        assertEquals(com.composables.icons.lucide.Lucide.LibraryBig, NAV_PRESETS_ICON)
+        assertEquals(Lucide.LibraryBig, NAV_PRESETS_ICON)
         val icons = sources.first { it.name == "Icons.kt" }.readText()
         assertTrue("no cloud on the bottom bar", "Lucide.CloudDownload" !in icons.substringAfter("fun NavIcon").substringBefore("\n}\n"))
     }
