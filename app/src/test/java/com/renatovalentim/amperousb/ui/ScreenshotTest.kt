@@ -122,7 +122,7 @@ class ScreenshotTest {
                 Text("Medium weight", color = TextMain, fontSize = 16.sp, fontWeight = FontWeight.Medium)
                 Text("SemiBold weight", color = TextMain, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
                 Spacer(Modifier.height(12.dp))
-                UnderlineTabs(listOf("Target1", "Target2", "Target3", "Target4"), 0) {}
+                UnderlineTabs(listOf("Target1", "Target2", "Target3", "Target4"), 0, {})
             }
         }
     }
