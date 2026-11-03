@@ -124,7 +124,11 @@ class AmperoViewModel(app: Application) : AndroidViewModel(app), AmperoConnectio
         connection.start()
     }
 
+    /** True after onCleared: background work (TONE3000 download) must not post back into a dead ViewModel. */
+    @Volatile private var cleared: Boolean = false
+
     override fun onCleared() {
+        cleared = true
         main.removeCallbacksAndMessages(null) // pending delayed sends must not outlive the ViewModel
         connection.stop()
     }
@@ -543,13 +547,13 @@ class AmperoViewModel(app: Application) : AndroidViewModel(app), AmperoConnectio
                 val (model, file) = com.renatovalentim.amperousb.cloud.tone3000Download(http, clientId, verifier, cb.code, cb.toneId)
                 val name = model.name.ifBlank { "TONE3000" }
                 val frames = namImportFrames(slot, "$name.nam", file)
-                main.post { if (send(frames)) main.postDelayed({ requestNamNames() }, 1500) }
+                if (!cleared) main.post { if (!cleared && send(frames)) main.postDelayed({ requestNamNames() }, 1500) }
                 trf("NAM \"%s\" enviado para o slot %d", name, slot + 1)
             } catch (e: com.renatovalentim.amperousb.cloud.Tone3000.Tone3000Exception) { e.message }
             catch (e: com.renatovalentim.amperousb.protocol.NamConverter.NamException) { e.message }
             catch (e: com.renatovalentim.amperousb.protocol.ToneCatch.ToneException) { e.message }
             catch (e: java.io.IOException) { tr("Sem conexão com o TONE3000") }
-            main.post { toast(msg) }
+            if (!cleared) main.post { if (!cleared) toast(msg) }
         }.start()
     }
     fun importNam(slot: Int, fileName: String, file: ByteArray): String? {

@@ -313,6 +313,7 @@ fun MeasureWidth(content: @Composable (Float) -> Unit) {
  * Stage app; tapping a tab animates to it. [index] stays the single source of truth (saved by the caller).
  * Sliders, knobs and dragged blocks consume their own drags first, so they keep working inside a page.
  */
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @androidx.compose.runtime.Composable
 fun SwipePager(count: Int, index: Int, onIndex: (Int) -> Unit, modifier: Modifier = Modifier,
                content: @androidx.compose.runtime.Composable (page: Int) -> Unit) {

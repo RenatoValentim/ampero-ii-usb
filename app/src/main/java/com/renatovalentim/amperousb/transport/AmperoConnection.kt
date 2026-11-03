@@ -34,10 +34,12 @@ class AmperoConnection(context: Context, private val listener: Listener) {
     private var sendPort: MidiInputPort? = null
     private var receivePort: MidiOutputPort? = null
     private val reassembler = Reassembler()
+    /** Set by [stop]: late MIDI callbacks must not touch the (cleared) listener nor keep ports open. */
+    @Volatile private var stopped: Boolean = false
 
     private val parser = MidiStreamParser(
-        onSysex = { sx -> reassembler.feed(sx)?.let { m -> main.post { listener.onMessage(m) } } },
-        onShort = { b -> main.post { listener.onShortMidi(b) } },
+        onSysex = { sx -> reassembler.feed(sx)?.let { m -> main.post { if (!stopped) listener.onMessage(m) } } },
+        onShort = { b -> main.post { if (!stopped) listener.onShortMidi(b) } },
     )
 
     private val receiver = object : MidiReceiver() {
@@ -64,6 +66,7 @@ class AmperoConnection(context: Context, private val listener: Listener) {
 
     @Suppress("DEPRECATION")
     fun start() {
+        stopped = false
         midiManager.registerDeviceCallback(deviceCallback, main)
         scan()
     }
@@ -79,9 +82,12 @@ class AmperoConnection(context: Context, private val listener: Listener) {
     }
 
     fun stop() {
+        stopped = true
         @Suppress("DEPRECATION")
         midiManager.unregisterDeviceCallback(deviceCallback)
         close()
+        // pending deliveries hold the listener (the ViewModel): drop them so it can be collected
+        main.removeCallbacksAndMessages(null)
     }
 
     fun send(frames: List<ByteArray>): Boolean {
@@ -112,6 +118,8 @@ class AmperoConnection(context: Context, private val listener: Listener) {
     private fun open(info: MidiDeviceInfo) {
         listener.onLog(trf("Abrindo %s…", describe(info)))
         midiManager.openDevice(info, { dev ->
+            // the device may open after stop(): close it at once, or the ports (and this object) stay alive
+            if (stopped) { try { dev?.close() } catch (_: Exception) {}; return@openDevice }
             if (dev == null) {
                 listener.onLog(tr("Falha ao abrir o dispositivo"))
                 listener.onStatus(false, null)

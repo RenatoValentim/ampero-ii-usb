@@ -91,7 +91,7 @@ fun AppScreen(vm: AmperoViewModel) {
     var editorTab by rememberSaveable { mutableIntStateOf(EditorNav.EDIT) }
     val ctx = LocalContext.current
     LaunchedEffect(s.toast) {
-        s.toast?.let { Toast.makeText(ctx, it, Toast.LENGTH_SHORT).show(); vm.toast(null) }
+        s.toast?.let { Toast.makeText(ctx.applicationContext, it, Toast.LENGTH_SHORT).show(); vm.toast(null) }
     }
     Box(Modifier.fillMaxSize().background(Bg)) {
         DottedBackground()
