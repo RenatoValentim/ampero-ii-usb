@@ -71,7 +71,8 @@ val AppFont: androidx.compose.ui.text.font.FontFamily = androidx.compose.ui.text
 
 /** Material typography with every style on [AppFont]. */
 val AppTypography: androidx.compose.material3.Typography = androidx.compose.material3.Typography().let { t ->
-    fun androidx.compose.ui.text.TextStyle.f() = copy(fontFamily = AppFont)
+    // no extra tracking: Material adds 0.15-0.5sp of letter spacing, the Stage app uses none
+    fun androidx.compose.ui.text.TextStyle.f() = copy(fontFamily = AppFont, letterSpacing = androidx.compose.ui.unit.TextUnit.Unspecified)
     t.copy(
         displayLarge = t.displayLarge.f(), displayMedium = t.displayMedium.f(), displaySmall = t.displaySmall.f(),
         headlineLarge = t.headlineLarge.f(), headlineMedium = t.headlineMedium.f(), headlineSmall = t.headlineSmall.f(),
@@ -80,4 +81,7 @@ val AppTypography: androidx.compose.material3.Typography = androidx.compose.mate
         labelLarge = t.labelLarge.f(), labelMedium = t.labelMedium.f(), labelSmall = t.labelSmall.f(),
     )
 }
+
+/** Text is set ~8% smaller than our sp values (on top of the phone's own font size), matching the Stage app. */
+const val APP_FONT_SCALE: Float = 0.92f
 

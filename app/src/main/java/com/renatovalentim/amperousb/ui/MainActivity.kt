@@ -56,7 +56,10 @@ class MainActivity : ComponentActivity() {
             )) {
                 // texts are read when composed: a language change rebuilds the screens
                 val lang = vm.state.collectAsState().value.lang
-                androidx.compose.runtime.key(lang) { AppScreen(vm) }
+                val d = androidx.compose.ui.platform.LocalDensity.current
+                androidx.compose.runtime.CompositionLocalProvider(
+                    androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(d.density, d.fontScale * APP_FONT_SCALE),
+                ) { androidx.compose.runtime.key(lang) { AppScreen(vm) } }
             }
         }
     }
