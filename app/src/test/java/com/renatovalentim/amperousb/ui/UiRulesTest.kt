@@ -33,6 +33,14 @@ class UiRulesTest {
         assertEquals(UiSpec.ICON_STROKE, ICON_STROKE, 0f)
     }
 
+    @Test fun emptyChainSlotsStayVisible() {
+        // regression: empty slots once became invisible and the chain was hard to read
+        assertEquals(24f, UiSpec.EMPTY_SLOT_SIZE.value)
+        val editor = sources.first { it.name == "EditorScreen.kt" }.readText()
+        val body = editor.substringAfter("private fun EmptyBlock").substringBefore("\n}\n")
+        assertTrue("EmptyBlock must always draw its outlined square", "EMPTY_SLOT_BORDER" in body && "EMPTY_SLOT_FILL" in body)
+    }
+
     @Test fun nav_icons_are_bigger_than_in_screen_icons() {
         assertTrue(UiSpec.NAV_ICON > UiSpec.ROW_ICON)
     }

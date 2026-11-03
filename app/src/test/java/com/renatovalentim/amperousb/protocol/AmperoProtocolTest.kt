@@ -153,4 +153,13 @@ class AmperoProtocolTest {
         assertEquals(0x05000006, msg.cmd)
         assertEquals(1, msg.u32(0))
     }
+
+    @Test fun unwrittenTextFieldsAreEmptyNotYWithDiaeresis() {
+        // regression: empty patches showed "ÿÿÿÿÿÿÿÿÿÿ" as style (0xFF-filled flash read as Latin-1)
+        val ff = ByteArray(10) { 0xFF.toByte() }
+        assertEquals("", Commands.cString(ff, 0, 10))
+        val half = "Rock".toByteArray() + ByteArray(6) { 0xFF.toByte() }
+        assertEquals("Rock", Commands.cString(half, 0, 10))
+        assertEquals("Metal", Commands.cString("Metal".toByteArray() + ByteArray(5), 0, 10))
+    }
 }

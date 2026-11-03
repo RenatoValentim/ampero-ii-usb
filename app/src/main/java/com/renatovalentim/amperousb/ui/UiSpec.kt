@@ -41,6 +41,11 @@ object UiSpec {
     // FS Settings
     val CELL_BORDER = Color(0xFF3A3A40)
     val SLOT_CELL_HEIGHT = 38.dp
+
+    // free positions in the chain stay visible (Renato's choice over the Stage's invisible ones)
+    val EMPTY_SLOT_SIZE = 24.dp
+    const val EMPTY_SLOT_FILL = 0xFF111113
+    const val EMPTY_SLOT_BORDER = 0xFF2E2E33
     val FUNCTION_CELL_HEIGHT = 50.dp
     const val FUNCTION_COLUMNS: Int = 5
 }

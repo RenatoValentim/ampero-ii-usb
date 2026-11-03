@@ -301,9 +301,10 @@ object Commands {
             if (name.isEmpty() || name.startsWith("User IR") || name.any { it.code < 32 || it.code > 126 }) "User IR ${i + 1}" else name
         }
 
+    /** Text field ending at a 0 byte; an unwritten field is 0xFF-filled flash, so 0xFF also ends it (no "ÿÿÿ"). */
     fun cString(data: ByteArray, offset: Int, max: Int): String {
         var end = offset
-        while (end < minOf(data.size, offset + max) && data[end].toInt() != 0) end++
+        while (end < minOf(data.size, offset + max) && data[end].toInt() != 0 && data[end].toInt() and 0xFF != 0xFF) end++
         return String(data, offset, end - offset, Charsets.ISO_8859_1)
     }
 }

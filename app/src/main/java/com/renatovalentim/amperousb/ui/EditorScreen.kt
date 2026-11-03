@@ -906,8 +906,10 @@ fun panText(v: Float): String = when { v < 0 -> "L${(-v).roundToInt()}"; v > 0 -
 
 @Composable
 private fun EmptyBlock(selected: Boolean) {
-    // minimal like the Stage app: an empty position is just the line; selected shows brackets and a "+"
+    // Renato prefers seeing every free position: a dark square with a thin outline; selected adds brackets and a "+"
     Box(Modifier.size(BLOCK_W, BLOCK_H), contentAlignment = Alignment.Center) {
+        Box(Modifier.size(UiSpec.EMPTY_SLOT_SIZE).clip(RoundedCornerShape(4.dp)).background(Color(UiSpec.EMPTY_SLOT_FILL))
+            .border(1.dp, Color(UiSpec.EMPTY_SLOT_BORDER), RoundedCornerShape(4.dp)))
         if (selected) { GoldBrackets(Modifier.matchParentSize(), len = 6f); PlusIcon(Gold, Modifier.size(12.dp)) }
     }
 }
