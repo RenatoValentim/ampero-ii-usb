@@ -326,7 +326,7 @@ fun PatchesScreen(s: UiState, vm: AmperoViewModel, onPicked: () -> Unit, showTit
 @Composable
 fun CloudScreen(s: UiState, vm: AmperoViewModel, onPicked: () -> Unit) {
     var tab by rememberSaveable { mutableIntStateOf(0) }
-    Column(Modifier.fillMaxSize().swipeTabs(CLOUD_TABS.size, tab) { tab = it }) {
+    Column(Modifier.fillMaxSize()) {
         Row(Modifier.fillMaxWidth().padding(top = 14.dp, bottom = 4.dp)) {
             CLOUD_TABS.forEachIndexed { i, t ->
                 Column(Modifier.weight(1f).clickable { tab = i }, horizontalAlignment = Alignment.CenterHorizontally) {
@@ -336,7 +336,7 @@ fun CloudScreen(s: UiState, vm: AmperoViewModel, onPicked: () -> Unit) {
                 }
             }
         }
-        when (tab) {
+        SwipePager(CLOUD_TABS.size, tab, { tab = it }, Modifier.fillMaxSize()) { page -> Box(Modifier.fillMaxSize()) { when (page) {
             0 -> PatchesScreen(s, vm, onPicked, showTitle = false)
             1 -> ModelsScreen(s, vm, ModelSection.CLONE)
             2 -> ModelsScreen(s, vm, ModelSection.NAM)
@@ -346,7 +346,7 @@ fun CloudScreen(s: UiState, vm: AmperoViewModel, onPicked: () -> Unit) {
                 Spacer(Modifier.height(8.dp))
                 Text(tr("O acervo online da Hotone (download de patches da comunidade) usa a conta e os servidores deles e não está disponível neste app. Aqui você gerencia tudo o que já está na sua Ampero."), color = Dim, fontSize = 14.sp)
             }
-        }
+        } } }
     }
 }
 

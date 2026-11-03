@@ -75,7 +75,7 @@ import kotlin.math.sin
 fun EditorScreen(s: UiState, vm: EditorHost, openPatches: () -> Unit, openFxSelect: (Int) -> Unit, openSettings: (Int) -> Unit = {},
                  tab: Int = 0, onTab: (Int) -> Unit = {}) {
     var showSave by remember { mutableStateOf(false) }
-    Column(Modifier.fillMaxSize().swipeTabs(2, tab, onTab).verticalScroll(rememberScrollState())) {
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
         if (!s.connected) NotConnectedBanner(vm)
         PatchBox(s, vm, openPatches) { showSave = true }
         Divider()
@@ -90,7 +90,7 @@ fun EditorScreen(s: UiState, vm: EditorHost, openPatches: () -> Unit, openFxSele
                 Text("Save", color = TextMain, fontSize = 16.sp)
             }
         }
-        if (tab == 0) EditTab(s, vm, openFxSelect) else PatchSettingsMenu(openSettings)
+        SwipePager(2, tab, onTab) { page -> Column { if (page == 0) EditTab(s, vm, openFxSelect) else PatchSettingsMenu(openSettings) } }
         Spacer(Modifier.height(20.dp))
     }
     if (showSave && s.preset != null) SaveDialog(s, vm) { showSave = false }

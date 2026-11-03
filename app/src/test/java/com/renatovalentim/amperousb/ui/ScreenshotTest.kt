@@ -68,7 +68,7 @@ class ScreenshotTest {
 
     @Test fun fsSettingsOff() = paparazzi.snapshot {
         App { Column { ScreenTitle("FS Settings", onBack = {}); Column(Modifier.padding(horizontal = 16.dp)) {
-            FootswitchContent(emptyPatch(), 0, onFs = {}, slotName = { null }, onToggleSlot = {}, onFunction = {})
+            FootswitchContent(emptyPatch(), 0, onFs = {}, slotName = { null }, onToggleSlot = { _, _ -> }, onFunction = { _, _ -> })
         } } }
     }
 
@@ -76,14 +76,14 @@ class ScreenshotTest {
         val p = emptyPatch()
         App { Column { ScreenTitle("FS Settings", onBack = {}); Column(Modifier.padding(horizontal = 16.dp)) {
             FootswitchContent(p, 1, onFs = {}, slotName = { if (it in listOf(0, 2, 4, 7)) listOf("DRV", "AMP", "DLY", "RVB")[listOf(0, 2, 4, 7).indexOf(it)] else null },
-                onToggleSlot = {}, onFunction = {})
+                onToggleSlot = { _, _ -> }, onFunction = { _, _ -> })
         } } }
     }
 
     @Test fun fsSettingsTapTempoSelected() = paparazzi.snapshot {
         val p = emptyPatch().also { it.setFootswitch(2, FsFunctions.TAP) }
         App { Column(Modifier.padding(horizontal = 16.dp)) {
-            FootswitchContent(p, 2, onFs = {}, slotName = { null }, onToggleSlot = {}, onFunction = {})
+            FootswitchContent(p, 2, onFs = {}, slotName = { null }, onToggleSlot = { _, _ -> }, onFunction = { _, _ -> })
         } }
     }
 

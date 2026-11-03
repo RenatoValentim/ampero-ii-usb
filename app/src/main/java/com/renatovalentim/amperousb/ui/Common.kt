@@ -308,26 +308,22 @@ fun MeasureWidth(content: @Composable (Float) -> Unit) {
     BoxWithConstraints(Modifier.fillMaxWidth()) { content(constraints.maxWidth.toFloat()) }
 }
 
-/** Distance a horizontal swipe must travel to change tab. */
-val SWIPE_THRESHOLD = 72.dp
-
-/** Next tab for a finished swipe of [dx] pixels (left = next, right = previous), or null to stay. */
-fun swipeTarget(index: Int, count: Int, dx: Float, threshold: Float): Int? = when {
-    dx <= -threshold && index < count - 1 -> index + 1
-    dx >= threshold && index > 0 -> index - 1
-    else -> null
-}
-
 /**
- * Swiping left/right anywhere on the content changes tab, like the Stage app. Sliders, knobs and dragged
- * blocks consume their own drags first, so they keep working.
+ * Tab pages that follow the finger: swiping left/right drags the next page in and settles on it, like the
+ * Stage app; tapping a tab animates to it. [index] stays the single source of truth (saved by the caller).
+ * Sliders, knobs and dragged blocks consume their own drags first, so they keep working inside a page.
  */
-fun Modifier.swipeTabs(count: Int, index: Int, onChange: (Int) -> Unit): Modifier = this.pointerInput(count, index) {
-    var dx = 0f
-    detectHorizontalDragGestures(
-        onDragStart = { dx = 0f },
-        onDragEnd = { swipeTarget(index, count, dx, SWIPE_THRESHOLD.toPx())?.let(onChange) },
-        onDragCancel = { dx = 0f },
-    ) { change: androidx.compose.ui.input.pointer.PointerInputChange, amount: Float -> dx += amount; if (kotlin.math.abs(dx) > viewConfiguration.touchSlop) change.consume() }
+@androidx.compose.runtime.Composable
+fun SwipePager(count: Int, index: Int, onIndex: (Int) -> Unit, modifier: Modifier = Modifier,
+               content: @androidx.compose.runtime.Composable (page: Int) -> Unit) {
+    val state = androidx.compose.foundation.pager.rememberPagerState(initialPage = index.coerceIn(0, count - 1)) { count }
+    val currentIndex by androidx.compose.runtime.rememberUpdatedState(index)
+    val currentOnIndex by androidx.compose.runtime.rememberUpdatedState(onIndex)
+    // tab tapped (or restored) -> slide there
+    androidx.compose.runtime.LaunchedEffect(index) { if (state.currentPage != index) state.animateScrollToPage(index) }
+    // finger released on another page -> report it
+    androidx.compose.runtime.LaunchedEffect(state) {
+        androidx.compose.runtime.snapshotFlow { state.settledPage }.collect { if (it != currentIndex) currentOnIndex(it) }
+    }
+    androidx.compose.foundation.pager.HorizontalPager(state, modifier, verticalAlignment = Alignment.Top) { page -> content(page) }
 }
-

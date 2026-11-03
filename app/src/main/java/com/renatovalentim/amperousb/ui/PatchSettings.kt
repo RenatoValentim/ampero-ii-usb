@@ -155,21 +155,28 @@ private val SlotCellShape = RoundedCornerShape(topStart = 4.dp, topEnd = 10.dp, 
 private fun FootswitchTab(s: UiState, p: PresetDump, vm: AmperoViewModel) {
     var fs by rememberSaveable { mutableIntStateOf(0) }
     FootswitchContent(p, fs, onFs = { fs = it }, slotName = { slotName(s, p, vm, it) },
-        onToggleSlot = { vm.toggleCtrlSlot(fs, it) }, onFunction = { vm.setFootswitch(fs, it) },
-        onMidi = { m, msg -> vm.setFsMidi(fs, m, msg) })
+        onToggleSlot = { f, pos -> vm.toggleCtrlSlot(f, pos) }, onFunction = { f, code -> vm.setFootswitch(f, code) },
+        onMidi = { f, m, msg -> vm.setFsMidi(f, m, msg) })
 }
 
 /** FS Settings body as the Stage app draws it; only data and callbacks (easy to snapshot). */
 @Composable
-fun FootswitchContent(p: PresetDump, fs: Int, onFs: (Int) -> Unit, slotName: (Int) -> String?, onToggleSlot: (Int) -> Unit,
-                      onFunction: (Int) -> Unit, onMidi: (Int, MidiMsg) -> Unit = { _, _ -> }) = Column(Modifier.swipeTabs(PresetDump.FOOTSWITCHES, fs, onFs)) {
-    UnderlineTabs((0 until PresetDump.FOOTSWITCHES).map { "FS ${it + 1}" }, fs, onFs)
+fun FootswitchContent(p: PresetDump, selected: Int, onFs: (Int) -> Unit, slotName: (Int) -> String?, onToggleSlot: (Int, Int) -> Unit,
+                      onFunction: (Int, Int) -> Unit, onMidi: (Int, Int, MidiMsg) -> Unit = { _, _, _ -> }) = Column {
+    UnderlineTabs((0 until PresetDump.FOOTSWITCHES).map { "FS ${it + 1}" }, selected, onFs)
     Spacer(Modifier.height(18.dp))
+    SwipePager(PresetDump.FOOTSWITCHES, selected, onFs) { fs -> Column { FootswitchPage(p, fs, slotName, onToggleSlot, onFunction, onMidi) } }
+}
+
+/** One footswitch: Effect Slot box, function grid and MIDI. */
+@Composable
+private fun FootswitchPage(p: PresetDump, fs: Int, slotName: (Int) -> String?, onToggleSlot: (Int, Int) -> Unit,
+                           onFunction: (Int, Int) -> Unit, onMidi: (Int, Int, MidiMsg) -> Unit) {
     val f = p.footswitch(fs)
     val slotMode = FsFunctions.ctrlIndex(f) == fs
     // "Effect Slot n": the footswitch turns the chosen blocks on/off; selected when the box is gold
     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(6.dp)).border(1.dp, if (slotMode) Gold else UiSpec.CELL_BORDER, RoundedCornerShape(6.dp))
-        .clickable { if (!slotMode) onFunction(FsFunctions.ctrl(fs)) }.padding(10.dp)) {
+        .clickable { if (!slotMode) onFunction(fs, FsFunctions.ctrl(fs)) }.padding(10.dp)) {
         Text("Effect Slot ${fs + 1}", color = if (slotMode) Gold else Dim, fontSize = 18.sp, modifier = Modifier.padding(start = 8.dp, bottom = 8.dp))
         for (row in 0 until 2) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -179,7 +186,7 @@ fun FootswitchContent(p: PresetDump, fs: Int, onFs: (Int) -> Unit, slotName: (In
                     val on = slotMode && p.ctrlSlots(fs)[pos]
                     Box(Modifier.weight(1f).height(UiSpec.SLOT_CELL_HEIGHT).clip(SlotCellShape).border(1.dp, if (on) Gold else UiSpec.CELL_BORDER, SlotCellShape)
                         .background(if (on) Color(0x22D9A85B) else Color.Transparent)
-                        .clickable(enabled = name != null) { onToggleSlot(pos) }, contentAlignment = Alignment.Center) {
+                        .clickable(enabled = name != null) { onToggleSlot(fs, pos) }, contentAlignment = Alignment.Center) {
                         if (name == null) PlusIcon(TextMain, Modifier.size(16.dp))
                         else Text(short(name), color = if (on) Gold else TextMain, fontSize = 11.sp, maxLines = 1)
                     }
@@ -195,7 +202,7 @@ fun FootswitchContent(p: PresetDump, fs: Int, onFs: (Int) -> Unit, slotName: (In
                 val sel = f == code
                 Box(Modifier.weight(1f).height(UiSpec.FUNCTION_CELL_HEIGHT).clip(RoundedCornerShape(4.dp))
                     .border(1.5.dp, if (sel) Gold else UiSpec.CELL_BORDER, RoundedCornerShape(4.dp))
-                    .clickable { onFunction(code) }, contentAlignment = Alignment.Center) {
+                    .clickable { onFunction(fs, code) }, contentAlignment = Alignment.Center) {
                     Text(if (code == FsFunctions.OFF) "Off" else FsFunctions.name(code), color = if (sel) Gold else Dim, fontSize = 13.sp,
                         maxLines = 1, softWrap = false, overflow = TextOverflow.Visible, textAlign = TextAlign.Center)
                 }
@@ -206,7 +213,7 @@ fun FootswitchContent(p: PresetDump, fs: Int, onFs: (Int) -> Unit, slotName: (In
     }
     if (FsFunctions.hasMidi(f)) {
         SectionLabel("MIDI")
-        for (m in 0 until 3) MidiRow(m + 1, p.midi(fs, m), true) { onMidi(m, it) }
+        for (m in 0 until 3) MidiRow(m + 1, p.midi(fs, m), true) { onMidi(fs, m, it) }
     }
 }
 
@@ -297,11 +304,11 @@ private fun QuickAccessTab(s: UiState, p: PresetDump, vm: AmperoViewModel) {
         val r = p.routing
         if (r.input(1) != 5 && r.input(1) != 6) add(15 to "Input Level B")
     }
-    Column(Modifier.swipeTabs(3, knob) { knob = it }) {
     UnderlineTabs((0 until 3).map { "Para ${it + 1}" }, knob) { knob = it }
-    TargetAndParam(s, p, vm, p.quickTarget(knob), p.quickParam(knob), extras,
-        onTarget = { vm.setQuickTarget(knob, it) }, onParam = { vm.setQuickParam(knob, it) })
-    }
+    SwipePager(3, knob, { knob = it }) { k -> Column {
+        TargetAndParam(s, p, vm, p.quickTarget(k), p.quickParam(k), extras,
+            onTarget = { vm.setQuickTarget(k, it) }, onParam = { vm.setQuickParam(k, it) })
+    } }
 }
 
 @Composable
@@ -314,8 +321,12 @@ private fun PatchMidiTab(p: PresetDump, vm: AmperoViewModel, enabled: Boolean) {
 private fun ExpTab(exp: Int, s: UiState, p: PresetDump, vm: AmperoViewModel) {
     var target by rememberSaveable(exp) { mutableIntStateOf(0) }
     val extras = listOf(12 to "Patch Volume", 13 to "Patch Tempo")
-    Column(Modifier.swipeTabs(4, target) { target = it }) {
     UnderlineTabs((0 until 4).map { "Target${it + 1}" }, target) { target = it }
+    SwipePager(4, target, { target = it }) { t -> Column { ExpTargetPage(exp, t, s, p, vm, extras) } }
+}
+
+@Composable
+private fun ExpTargetPage(exp: Int, target: Int, s: UiState, p: PresetDump, vm: AmperoViewModel, extras: List<Pair<Int, String>>) {
     val obj = p.expTarget(exp, target)
     TargetAndParam(s, p, vm, obj, p.expParam(exp, target), extras,
         onTarget = { vm.setExpTarget(exp, target, it) }, onParam = { vm.setExpParam(exp, target, it) })
@@ -339,7 +350,6 @@ private fun ExpTab(exp: Int, s: UiState, p: PresetDump, vm: AmperoViewModel) {
     }
     if (r.autoOff) LabeledBar("OFF Time", "${r.offTimeMs.roundToInt()}ms", r.offTimeMs, 20f, 2000f, true) {
         vm.setExpRange(exp, target, r.copy(offTimeMs = it.roundToInt().toFloat()))
-    }
     }
 }
 
