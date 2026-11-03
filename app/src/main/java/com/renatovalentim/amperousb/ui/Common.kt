@@ -38,6 +38,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -74,7 +76,7 @@ fun ScreenTitle(title: String, onBack: (() -> Unit)? = null, trailing: @Composab
     Box(Modifier.fillMaxWidth().height(56.dp)) {
         if (onBack != null) Box(Modifier.align(Alignment.CenterStart).padding(start = 12.dp).size(40.dp).clickable(onClick = onBack),
             contentAlignment = Alignment.Center) { DoubleChevronIcon(Gold, Modifier.size(22.dp), left = true) }
-        Text(title, color = TextMain, fontSize = 19.sp, fontWeight = FontWeight.Bold, modifier = Modifier.align(Alignment.Center))
+        Text(title, color = TextMain, fontSize = 19.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.align(Alignment.Center))
         Box(Modifier.align(Alignment.CenterEnd).padding(end = 12.dp)) { trailing() }
     }
     Box(Modifier.fillMaxWidth().height(1.dp).background(Line))
@@ -116,15 +118,43 @@ fun LabeledBar(label: String, valueText: String, value: Float, min: Float, max: 
     Column(Modifier.fillMaxWidth()) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text(label, color = TextMain, fontSize = 16.sp, modifier = Modifier.weight(1f))
-            // tap on the value to type it, like the knobs
-            Text(valueText, color = TextMain, fontSize = 16.sp,
+            // tap on the value to type it right there (like the Stage app); Done or leaving the field commits
+            if (typing) InlineNumberField(value, min, max, step, onDone = { v -> typing = false; if (v != null) onChange(v) })
+            else Text(valueText, color = TextMain, fontSize = 16.sp,
                 modifier = Modifier.clickable(enabled = enabled && typed) { typing = true }.padding(start = 12.dp, top = 4.dp, bottom = 4.dp))
         }
         Spacer(Modifier.height(6.dp))
         GoldBar(value, min, max, enabled, onChange = onChange)
     }
-    if (typing) NumberInputDialog(label, value, min, max, step, { typing = false }) { typing = false; onChange(it) }
 }
+
+/** Number typed in place: shows the plain number, keyboard opens at once, null when left empty or invalid. */
+@Composable
+fun InlineNumberField(value: Float, min: Float, max: Float, step: Float, onDone: (Float?) -> Unit) {
+    val decimals = decimalsFor(step)
+    var text by remember { mutableStateOf(androidx.compose.ui.text.input.TextFieldValue(fmtNum(value, decimals),
+        selection = androidx.compose.ui.text.TextRange(0, fmtNum(value, decimals).length))) }
+    val focus = remember { androidx.compose.ui.focus.FocusRequester() }
+    var focused by remember { mutableStateOf(false) }
+    var finished by remember { mutableStateOf(false) }
+    fun finish() { if (!finished) { finished = true; onDone(parseTyped(text.text, min, max, step)) } }
+    BasicTextField(
+        value = text, onValueChange = { text = it.copy(text = it.text.take(9)) }, singleLine = true,
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = androidx.compose.ui.text.input.ImeAction.Done),
+        keyboardActions = androidx.compose.foundation.text.KeyboardActions(onDone = { finish() }),
+        textStyle = TextStyle(color = TextMain, fontSize = 16.sp, textAlign = androidx.compose.ui.text.style.TextAlign.End),
+        cursorBrush = SolidColor(Gold),
+        modifier = Modifier.width(72.dp).padding(start = 12.dp, top = 4.dp, bottom = 4.dp).focusRequester(focus)
+            .onFocusChanged { if (it.isFocused) focused = true else if (focused) finish() },
+    )
+    androidx.compose.runtime.LaunchedEffect(Unit) { focus.requestFocus() }
+}
+
+fun decimalsFor(step: Float): Int = if (step >= 1f) 0 else if (step >= 0.1f) 1 else 2
+
+/** Typed text to a value inside the range on the step grid; null when it is not a number. Accepts "," as decimal mark. */
+fun parseTyped(text: String, min: Float, max: Float, step: Float): Float? =
+    text.trim().replace(',', '.').toFloatOrNull()?.takeIf { it.isFinite() }?.let { snapToStep(it, min, max, step) }
 
 /** Row with a label and a value that opens a picker. */
 @Composable
@@ -212,7 +242,7 @@ fun TextInputDialog(title: String, initial: String, maxLen: Int, hint: String? =
 /** Numeric entry for a parameter (tap on a knob value). */
 @Composable
 fun NumberInputDialog(title: String, value: Float, min: Float, max: Float, step: Float, onDismiss: () -> Unit, onOk: (Float) -> Unit) {
-    val decimals = if (step >= 1f) 0 else if (step >= 0.1f) 1 else 2
+    val decimals = decimalsFor(step)
     var text by remember { mutableStateOf(if (decimals == 0) value.roundToInt().toString() else "%.${decimals}f".format(value)) }
     val parsed = text.replace(',', '.').toFloatOrNull()
     val ok = parsed != null && parsed in min..max
@@ -270,7 +300,7 @@ fun Modifier.cutPanel(bg: Color = Color(0xFF141417), border: Color = Color(0xFF2
 
 @Composable
 fun SectionLabel(text: String) {
-    Text(text, color = TextMain, fontSize = 16.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 18.dp, bottom = 8.dp))
+    Text(text, color = TextMain, fontSize = 16.sp, fontWeight = FontWeight.Medium, modifier = Modifier.padding(top = 18.dp, bottom = 8.dp))
 }
 
 @Composable

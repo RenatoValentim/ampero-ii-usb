@@ -47,7 +47,7 @@ class MainActivity : ComponentActivity() {
         vm.refreshLang() // the phone language may have changed since the ViewModel was created
         if (savedInstanceState == null) handleLink(intent)
         setContent {
-            MaterialTheme(colorScheme = darkColorScheme(
+            MaterialTheme(typography = AppTypography, colorScheme = darkColorScheme(
                 primary = Gold, background = Bg, surface = Panel,
                 // no gold tint on dialogs and menus: they use the same panel colour as the rest of the app
                 surfaceTint = androidx.compose.ui.graphics.Color.Transparent,

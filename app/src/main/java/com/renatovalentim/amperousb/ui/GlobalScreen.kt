@@ -1,5 +1,6 @@
 package com.renatovalentim.amperousb.ui
 
+import com.composables.icons.lucide.*
 import com.renatovalentim.amperousb.i18n.tr
 import com.renatovalentim.amperousb.i18n.trf
 import androidx.activity.compose.BackHandler
@@ -96,25 +97,16 @@ fun GlobalScreen(s: UiState, vm: AmperoViewModel) {
 }
 
 @Composable
-private fun GlobalIcon(i: Int, c: Color, modifier: Modifier) = Glyph(modifier) { st ->
-    val w = size.width; val h = size.height
+private fun GlobalIcon(i: Int, c: Color, modifier: Modifier) = LineIcon(
     when (i) {
-        0 -> { drawCircle(c, 0.22f * w, Offset(0.6f * w, 0.5f * h), style = st); drawLine(c, Offset(0.08f * w, 0.5f * h), Offset(0.38f * w, 0.5f * h), st.width)
-            drawLine(c, Offset(0.82f * w, 0.5f * h), Offset(0.95f * w, 0.5f * h), st.width) }
-        1 -> { drawLine(c, Offset(0.1f * w, 0.7f * h), Offset(0.9f * w, 0.7f * h), st.width)
-            for (k in 0..3) drawLine(c, Offset((0.2f + k * 0.2f) * w, 0.7f * h), Offset((0.2f + k * 0.2f) * w, (0.3f + (k % 2) * 0.15f) * h), st.width) }
-        2 -> { drawRect(c, Offset(0.1f * w, 0.3f * h), androidx.compose.ui.geometry.Size(0.8f * w, 0.4f * h), style = st)
-            drawCircle(c, 0.08f * w, Offset(0.32f * w, 0.5f * h), style = st); drawCircle(c, 0.08f * w, Offset(0.62f * w, 0.5f * h), style = st) }
-        3 -> { drawCircle(c, 0.4f * w, Offset(0.5f * w, 0.5f * h), style = st)
-            for (k in 0..4) { val a = PI * (0.85 + k * 0.33); drawCircle(c, 0.04f * w, Offset((0.5f + 0.24f * cos(a).toFloat()) * w, (0.5f + 0.24f * sin(a).toFloat()) * h)) } }
-        4 -> { for (k in 0..3) { val x = (0.2f + k * 0.2f) * w; drawLine(c, Offset(x, 0.12f * h), Offset(x, 0.88f * h), st.width)
-            drawCircle(c, 0.06f * w, Offset(x, listOf(0.35f, 0.65f, 0.45f, 0.6f)[k] * h), style = st) } }
-        5 -> { drawRect(c, Offset(0.1f * w, 0.22f * h), androidx.compose.ui.geometry.Size(0.8f * w, 0.56f * h), style = st)
-            drawLine(c, Offset(0.2f * w, 0.5f * h), Offset(0.38f * w, 0.32f * h), st.width) }
-        else -> { drawCircle(c, 0.32f * w, Offset(0.5f * w, 0.5f * h), style = st)
-            drawArc(c, 200f, 260f, false, Offset(0.36f * w, 0.36f * h), androidx.compose.ui.geometry.Size(0.28f * w, 0.28f * h), style = st) }
-    }
-}
+        0 -> Lucide.Cable
+        1 -> Lucide.Usb
+        2 -> Lucide.SlidersHorizontal
+        3 -> Lucide.KeyboardMusic
+        4 -> Lucide.SlidersVertical
+        5 -> Lucide.Monitor
+        else -> Lucide.RotateCcw
+    }, c, modifier)
 
 private fun GlobalState.ioV(f: Int) = io.getOrElse(f - 1) { 0 }
 private fun GlobalState.usbV(f: Int) = usb.getOrElse(f - 1) { 0 }
@@ -355,7 +347,7 @@ private fun DisplayPage(s: UiState, vm: AmperoViewModel) {
         }
     }
     Row(Modifier.fillMaxWidth().padding(top = 20.dp, bottom = 8.dp)) {
-        Text("DEVICE THEME", color = TextMain, fontSize = 16.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+        Text("DEVICE THEME", color = TextMain, fontSize = 16.sp, modifier = Modifier.weight(1f))
         Text(F.THEME_NAMES.getOrElse(g.dispV(F.COLOR)) { "" }, color = Dim)
     }
     Row(Modifier.fillMaxWidth()) {
@@ -381,7 +373,7 @@ private fun DisplayChoice(name: String, preview: String, selected: Boolean, enab
     Column(modifier.clickable(enabled = enabled, onClick = onClick), horizontalAlignment = Alignment.CenterHorizontally) {
         Box(Modifier.fillMaxWidth().height(80.dp).clip(RoundedCornerShape(4.dp)).background(Color(0xFF111114))
             .border(1.5.dp, if (selected) Gold else Color(0xFF3A3A40), RoundedCornerShape(4.dp)), contentAlignment = Alignment.Center) {
-            Text(preview, color = TextMain, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+            Text(preview, color = TextMain, fontSize = 22.sp, fontWeight = FontWeight.SemiBold)
         }
         Spacer(Modifier.height(8.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {

@@ -18,3 +18,20 @@ class SnapToStepTest {
         assertEquals(7f, snapToStep(7f, 0f, 10f, 0f), 0f)
     }
 }
+
+class InlineNumberTest {
+    @org.junit.Test fun typedTextIsParsedClampedAndSnapped() {
+        val p = com.renatovalentim.amperousb.ui::parseTyped
+        org.junit.Assert.assertEquals(-12f, p("-12", -60f, 12f, 1f)!!, 0f)
+        org.junit.Assert.assertEquals(12f, p("40", -60f, 12f, 1f)!!, 0f) // clamped
+        org.junit.Assert.assertEquals(0.7f, p("0,71", 0.1f, 10f, 0.1f)!!, 1e-4f) // comma + step
+        org.junit.Assert.assertEquals(3f, p(" 2.6 ", 0f, 10f, 1f)!!, 0f)
+        org.junit.Assert.assertNull(p("", 0f, 10f, 1f))
+        org.junit.Assert.assertNull(p("abc", 0f, 10f, 1f))
+        org.junit.Assert.assertNull(p("NaN", 0f, 10f, 1f))
+        org.junit.Assert.assertNull(p("Infinity", 0f, 10f, 1f))
+        org.junit.Assert.assertEquals(0, com.renatovalentim.amperousb.ui.decimalsFor(1f))
+        org.junit.Assert.assertEquals(1, com.renatovalentim.amperousb.ui.decimalsFor(0.1f))
+        org.junit.Assert.assertEquals(2, com.renatovalentim.amperousb.ui.decimalsFor(0.01f))
+    }
+}

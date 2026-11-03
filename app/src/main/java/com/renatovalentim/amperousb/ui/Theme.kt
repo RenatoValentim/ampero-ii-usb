@@ -60,3 +60,24 @@ fun DottedBackground(modifier: Modifier = Modifier.fillMaxSize()) {
 
 /** "A30-5" style label. */
 fun patchLabel(index: Int, perBank: Int): String = "A%02d-%d".format(index / perBank + 1, index % perBank + 1)
+
+/** Roboto bundled with the app (same face as the Stage app), so a phone-wide font change does not make it heavier. */
+val AppFont: androidx.compose.ui.text.font.FontFamily = androidx.compose.ui.text.font.FontFamily(
+    androidx.compose.ui.text.font.Font(com.renatovalentim.amperousb.R.font.roboto_regular, androidx.compose.ui.text.font.FontWeight.Normal),
+    androidx.compose.ui.text.font.Font(com.renatovalentim.amperousb.R.font.roboto_medium, androidx.compose.ui.text.font.FontWeight.Medium),
+    androidx.compose.ui.text.font.Font(com.renatovalentim.amperousb.R.font.roboto_semibold, androidx.compose.ui.text.font.FontWeight.SemiBold),
+    androidx.compose.ui.text.font.Font(com.renatovalentim.amperousb.R.font.roboto_bold, androidx.compose.ui.text.font.FontWeight.Bold),
+)
+
+/** Material typography with every style on [AppFont]. */
+val AppTypography: androidx.compose.material3.Typography = androidx.compose.material3.Typography().let { t ->
+    fun androidx.compose.ui.text.TextStyle.f() = copy(fontFamily = AppFont)
+    t.copy(
+        displayLarge = t.displayLarge.f(), displayMedium = t.displayMedium.f(), displaySmall = t.displaySmall.f(),
+        headlineLarge = t.headlineLarge.f(), headlineMedium = t.headlineMedium.f(), headlineSmall = t.headlineSmall.f(),
+        titleLarge = t.titleLarge.f(), titleMedium = t.titleMedium.f(), titleSmall = t.titleSmall.f(),
+        bodyLarge = t.bodyLarge.f(), bodyMedium = t.bodyMedium.f(), bodySmall = t.bodySmall.f(),
+        labelLarge = t.labelLarge.f(), labelMedium = t.labelMedium.f(), labelSmall = t.labelSmall.f(),
+    )
+}
+

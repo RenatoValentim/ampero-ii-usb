@@ -119,7 +119,7 @@ private fun PatchBox(s: UiState, vm: AmperoViewModel, openPatches: () -> Unit, o
                 .clickable(onClick = openPatches).padding(horizontal = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(idx?.let { patchLabel(it, s.perBank) } ?: "---", color = TextMain, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+            Text(idx?.let { patchLabel(it, s.perBank) } ?: "---", color = TextMain, fontWeight = FontWeight.Medium, fontSize = 16.sp)
             Box(Modifier.padding(horizontal = 7.dp).width(1.dp).height(20.dp).background(Color(0xFF4A4A50)))
             Text(s.currentName ?: "—", color = TextMain, fontSize = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
             if (s.edited) Text("*", color = Gold, fontSize = 18.sp)
@@ -134,7 +134,7 @@ private fun PatchBox(s: UiState, vm: AmperoViewModel, openPatches: () -> Unit, o
         }
         Box {
             Box(Modifier.size(38.dp).clickable { menu = true }, contentAlignment = Alignment.Center) {
-                Text("•••", color = TextMain, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                Text("•••", color = TextMain, fontSize = 15.sp, fontWeight = FontWeight.Medium)
             }
             DropdownMenu(expanded = menu, onDismissRequest = { menu = false }, modifier = Modifier.background(Panel)) {
                 val enabled = idx != null && s.connected
@@ -211,7 +211,7 @@ private fun SaveDialog(s: UiState, vm: AmperoViewModel, onDismiss: () -> Unit) {
 @Composable
 private fun TopTab(label: String, selected: Boolean, onClick: () -> Unit) {
     Column(Modifier.clickable(onClick = onClick), horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(label, color = if (selected) TextMain else Dim, fontSize = 17.sp, fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal)
+        Text(label, color = if (selected) TextMain else Dim, fontSize = 17.sp, fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal)
         Spacer(Modifier.height(5.dp))
         Box(Modifier.width(34.dp).height(3.dp).clip(RoundedCornerShape(2.dp)).background(if (selected) Gold else Color.Transparent))
     }
@@ -260,7 +260,7 @@ private fun ToolRow(s: UiState, vm: AmperoViewModel) {
                 Box(contentAlignment = Alignment.Center) {
                     SceneIcon(TextMain, Modifier.size(26.dp))
                     // the clapper body spans 40%..88% of the icon height, so its centre sits 14% below the icon centre
-                    Text("S${s.scene + 1}", color = TextMain, fontSize = 9.sp, fontWeight = FontWeight.Bold, modifier = Modifier.offset(y = 3.6.dp))
+                    Text("S${s.scene + 1}", color = TextMain, fontSize = 9.sp, fontWeight = FontWeight.Medium, modifier = Modifier.offset(y = 3.6.dp))
                 }
                 Spacer(Modifier.width(8.dp))
                 ChevronIcon(false, TextMain, Modifier.size(12.dp).offset(y = 1.dp))
@@ -599,7 +599,7 @@ private fun ChainBlock(slot: SlotView, selected: Boolean) {
             drawPath(path, color, style = Stroke(sw, cap = StrokeCap.Round))
         }
         ModuleIcon(slot.module, color, Modifier.size(20.dp).align(Alignment.Center).offset(y = 2.dp))
-        Text(short(slot.module), color = if (slot.on) TextMain else Dim, fontSize = 8.sp, fontWeight = FontWeight.Bold,
+        Text(short(slot.module), color = if (slot.on) TextMain else Dim, fontSize = 8.sp, fontWeight = FontWeight.Medium,
             modifier = Modifier.align(Alignment.TopCenter).offset(y = (-6).dp), maxLines = 1)
         if (selected) GoldBrackets(Modifier.matchParentSize(), len = 7f)
     }

@@ -175,7 +175,7 @@ private fun MidiField(label: String, value: String, modifier: Modifier, enabled:
     Row(modifier.clickable(enabled = enabled, onClick = onClick).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(label, color = Dim, fontSize = 12.sp)
         Spacer(Modifier.width(6.dp))
-        Text(value, color = if (enabled) TextMain else Dim, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+        Text(value, color = if (enabled) TextMain else Dim, fontSize = 15.sp)
     }
 }
 

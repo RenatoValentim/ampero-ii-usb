@@ -91,7 +91,7 @@ fun FxSelectScreen(pos: Int, s: UiState, vm: AmperoViewModel, onClose: () -> Uni
             Row(Modifier.clickable { cancel() }.padding(6.dp), verticalAlignment = Alignment.CenterVertically) {
                 CloseIcon(TextMain, Modifier.size(20.dp)); Spacer(Modifier.width(8.dp)); Text("Cancel", color = TextMain, fontSize = 16.sp)
             }
-            Text("Module / FX Select", color = TextMain, fontSize = 18.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center, modifier = Modifier.weight(1f))
+            Text("Module / FX Select", color = TextMain, fontSize = 18.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center, modifier = Modifier.weight(1f))
             Row(Modifier.clickable(onClick = onClose).padding(6.dp), verticalAlignment = Alignment.CenterVertically) {
                 CheckIcon(TextMain, Modifier.size(20.dp)); Spacer(Modifier.width(6.dp)); Text("OK", color = TextMain, fontSize = 16.sp)
             }
@@ -219,7 +219,7 @@ fun PedalTile(a: Alg, modifier: Modifier, dim: Boolean = false) {
     Box(modifier.clip(RoundedCornerShape(5.dp)).background(Brush.verticalGradient(listOf(c.copy(alpha = c.alpha * 0.95f), c.copy(alpha = c.alpha * 0.55f)))),
         contentAlignment = Alignment.TopCenter) {
         Text(
-            a.name.split(' ').take(2).joinToString("\n"), color = Color(0xFF111111), fontSize = 8.sp, fontWeight = FontWeight.Bold,
+            a.name.split(' ').take(2).joinToString("\n"), color = Color(0xFF111111), fontSize = 8.sp, fontWeight = FontWeight.Medium,
             textAlign = TextAlign.Center, lineHeight = 9.sp, maxLines = 2, modifier = Modifier.padding(top = 5.dp, start = 3.dp, end = 3.dp),
         )
         Box(
@@ -330,7 +330,7 @@ fun CloudScreen(s: UiState, vm: AmperoViewModel, onPicked: () -> Unit) {
         Row(Modifier.fillMaxWidth().padding(top = 14.dp, bottom = 4.dp)) {
             CLOUD_TABS.forEachIndexed { i, t ->
                 Column(Modifier.weight(1f).clickable { tab = i }, horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(t, color = TextMain, fontSize = 16.sp, maxLines = 1, fontWeight = if (tab == i) FontWeight.Bold else FontWeight.Normal)
+                    Text(t, color = TextMain, fontSize = 16.sp, maxLines = 1, fontWeight = if (tab == i) FontWeight.SemiBold else FontWeight.Normal)
                     Spacer(Modifier.height(5.dp))
                     Box(Modifier.width(48.dp).height(3.dp).background(if (tab == i) Gold else Color.Transparent))
                 }
@@ -342,7 +342,7 @@ fun CloudScreen(s: UiState, vm: AmperoViewModel, onPicked: () -> Unit) {
             2 -> ModelsScreen(s, vm, ModelSection.NAM)
             3 -> ModelsScreen(s, vm, ModelSection.IR)
             else -> Column(Modifier.padding(24.dp)) {
-                Text(tr("Conta Hotone"), color = TextMain, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                Text(tr("Conta Hotone"), color = TextMain, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
                 Spacer(Modifier.height(8.dp))
                 Text(tr("O acervo online da Hotone (download de patches da comunidade) usa a conta e os servidores deles e não está disponível neste app. Aqui você gerencia tudo o que já está na sua Ampero."), color = Dim, fontSize = 14.sp)
             }
