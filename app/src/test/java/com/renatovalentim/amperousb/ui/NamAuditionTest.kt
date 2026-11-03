@@ -69,8 +69,8 @@ class NamAuditionTest {
     @Test fun slotPickerLabels() {
         val names: List<String> = List(30) { "NAM ${it + 1}" }.toMutableList().also { it[7] = "Meu Plexi" }
         val ui = T3kAuditionUi(listOf("A", "B"), slot = 2, current = 1, busy = false, saved = mapOf(9 to 0))
-        assertEquals("1 · vazio", NamAuditionText.slotLabel(0, names, ui))
-        assertEquals("3 · em teste", NamAuditionText.slotLabel(2, names, ui))
+        assertEquals("1 · " + com.renatovalentim.amperousb.i18n.tr("vazio"), NamAuditionText.slotLabel(0, names, ui))
+        assertEquals("3 · " + com.renatovalentim.amperousb.i18n.tr("em teste"), NamAuditionText.slotLabel(2, names, ui))
         assertEquals("8 · Meu Plexi", NamAuditionText.slotLabel(7, names, ui))
         assertEquals("10 · A", NamAuditionText.slotLabel(9, names, ui))
     }
