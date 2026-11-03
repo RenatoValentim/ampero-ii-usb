@@ -86,27 +86,11 @@ fun GlobalScreen(s: UiState, vm: AmperoViewModel) {
         }
         return
     }
-    Column(Modifier.fillMaxSize()) {
-        ScreenTitle("Global Settings")
-        Spacer(Modifier.height(16.dp))
-        PAGES.forEachIndexed { i, title ->
-            Row(
-                Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 7.dp).height(52.dp)
-                    .clip(CutCornerShape(bottomEnd = 14.dp)).border(1.dp, Color(0xFF2A2A2F), CutCornerShape(bottomEnd = 14.dp))
-                    .clickable { page = i }.padding(horizontal = 14.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                GlobalIcon(i, TextMain, Modifier.size(24.dp))
-                Spacer(Modifier.width(14.dp))
-                Text(title, color = TextMain, fontSize = 17.sp, modifier = Modifier.weight(1f))
-                ChevronIcon(false, TextMain, Modifier.size(16.dp))
-            }
-        }
-    }
+    GlobalMenu { page = it }
 }
 
 @Composable
-private fun GlobalIcon(i: Int, c: Color, modifier: Modifier) = LineIcon(
+internal fun GlobalIcon(i: Int, c: Color, modifier: Modifier) = LineIcon(
     when (i) {
         0 -> Lucide.Cable
         1 -> Lucide.Usb
@@ -227,11 +211,11 @@ private fun MidiPage(s: UiState, vm: AmperoViewModel) {
     ToggleRow("Clock Out (USB)", null, g.midiV(F.CLOCK_OUT_USB) == 1, on) { set(F.CLOCK_OUT_USB, if (it) 1 else 0) }
 }
 
-private val EQ_BANDS = listOf("Low Cut", "Low Shelf", "Band 1", "Band 2", "Band 3", "Band 4", "High Shelf", "High Cut")
-private val EQ_COLORS = listOf(0xFFE5484D, 0xFFE07A3A, 0xFFA6D93B, 0xFF3FD07A, 0xFF35D0C8, 0xFF4064E8, 0xFF9B4DE8, 0xFFE040C0).map { Color(it) }
+internal val EQ_BANDS = listOf("Low Cut", "Low Shelf", "Band 1", "Band 2", "Band 3", "Band 4", "High Shelf", "High Cut")
+internal val EQ_COLORS = listOf(0xFFE5484D, 0xFFE07A3A, 0xFFA6D93B, 0xFF3FD07A, 0xFF35D0C8, 0xFF4064E8, 0xFF9B4DE8, 0xFFE040C0).map { Color(it) }
 
 /** Index of switch/freq/q/gain of band b in the EQ parameter table (gain -1 for the cuts). */
-private fun eqIdx(b: Int): IntArray = com.renatovalentim.amperousb.data.EqMath.bandIndex(b)
+internal fun eqIdx(b: Int): IntArray = com.renatovalentim.amperousb.data.EqMath.bandIndex(b)
 /** Output the global EQ acts on, with the Stage app's short names. */
 internal val EQ_ACTION_ON: List<String> = listOf("Unbal.Output", "Bal.Output", "All Outputs")
 
@@ -338,7 +322,7 @@ private fun EqPage(s: UiState, vm: AmperoViewModel) {
  * The curve is computed by [EqMath] (RBJ biquads) at a few hundred points, then drawn as one path.
  */
 @Composable
-private fun EqGraph(eq: FloatArray, sel: Int, modifier: Modifier) {
+internal fun EqGraph(eq: FloatArray, sel: Int, modifier: Modifier) {
     val measurer = androidx.compose.ui.text.rememberTextMeasurer()
     val label = androidx.compose.ui.text.TextStyle(color = Color(0xFFB8B8BE), fontSize = 10.sp, fontFamily = AppFont)
     Canvas(modifier) {
@@ -479,3 +463,24 @@ private fun ResetPage(s: UiState, vm: AmperoViewModel) {
     }
 }
 
+/** Global Settings home: title and one outlined row per page (no state: easy to snapshot). */
+@Composable
+fun GlobalMenu(onPage: (Int) -> Unit) {
+    Column(Modifier.fillMaxSize()) {
+        ScreenTitle("Global Settings")
+        Spacer(Modifier.height(16.dp))
+        PAGES.forEachIndexed { i, title ->
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 7.dp).height(UiSpec.MENU_ROW_HEIGHT)
+                    .clip(CutCornerShape(bottomEnd = UiSpec.MENU_ROW_CUT)).border(1.dp, UiSpec.MENU_ROW_BORDER, CutCornerShape(bottomEnd = UiSpec.MENU_ROW_CUT))
+                    .clickable { onPage(i) }.padding(horizontal = 14.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                GlobalIcon(i, TextMain, Modifier.size(UiSpec.ROW_ICON))
+                Spacer(Modifier.width(14.dp))
+                Text(title, color = TextMain, fontSize = UiSpec.MENU_TEXT_SIZE, modifier = Modifier.weight(1f))
+                ChevronIcon(false, TextMain, Modifier.size(UiSpec.CHEVRON))
+            }
+        }
+    }
+}

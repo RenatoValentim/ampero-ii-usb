@@ -1,0 +1,81 @@
+package com.renatovalentim.amperousb.ui
+
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.TextUnit
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.io.File
+
+/**
+ * Locks the visual rules agreed against the Stage app. A failure here means a look-and-feel value moved:
+ * if it was on purpose, update UiSpec and this test together.
+ */
+class UiRulesTest {
+    @Test fun specValuesAreTheAgreedOnes() {
+        assertEquals(0.92f, UiSpec.FONT_SCALE, 0f)
+        assertEquals(1.1f, UiSpec.ICON_STROKE, 0f)
+        assertEquals(19.sp, UiSpec.SCREEN_TITLE_SIZE)
+        assertEquals(FontWeight.SemiBold, UiSpec.SCREEN_TITLE_WEIGHT)
+        assertEquals(17.sp, UiSpec.MENU_TEXT_SIZE)
+        assertEquals(28.dp, UiSpec.NAV_ICON)
+        assertEquals(13.sp, UiSpec.NAV_LABEL_SIZE)
+        assertEquals(24.dp, UiSpec.ROW_ICON)
+        assertEquals(56.dp, UiSpec.MENU_ROW_HEIGHT)
+        assertEquals(18.dp, UiSpec.MENU_ROW_CUT)
+        assertEquals(Color(0xFF3A3A40), UiSpec.CELL_BORDER)
+        assertEquals(5, UiSpec.FUNCTION_COLUMNS)
+        // the app really uses them
+        assertEquals(UiSpec.FONT_SCALE, APP_FONT_SCALE, 0f)
+        assertEquals(UiSpec.ICON_STROKE, ICON_STROKE, 0f)
+    }
+
+    @Test fun nav_icons_are_bigger_than_in_screen_icons() {
+        assertTrue(UiSpec.NAV_ICON > UiSpec.ROW_ICON)
+    }
+
+    @Test fun typographyHasNoExtraLetterSpacingAndUsesRoboto() {
+        val t = AppTypography
+        listOf(t.displayLarge, t.displayMedium, t.displaySmall, t.headlineLarge, t.headlineMedium, t.headlineSmall,
+            t.titleLarge, t.titleMedium, t.titleSmall, t.bodyLarge, t.bodyMedium, t.bodySmall,
+            t.labelLarge, t.labelMedium, t.labelSmall).forEachIndexed { i, s ->
+            assertEquals("style $i letter spacing", TextUnit.Unspecified, s.letterSpacing)
+            assertEquals("style $i font", AppFont, s.fontFamily)
+        }
+    }
+
+    private val sources: List<File> by lazy {
+        val root = listOf(File("src/main/java"), File("app/src/main/java")).first { it.isDirectory }
+        root.walkTopDown().filter { it.extension == "kt" && it.path.contains("/ui/") }.toList()
+    }
+
+    /** Lines that break a rule, as "File.kt:line: code". */
+    private fun offenders(rule: Regex, allowIn: Set<String> = emptySet()): List<String> = sources.filter { it.name !in allowIn }.flatMap { f ->
+        f.readLines().mapIndexedNotNull { i, l -> if (rule.containsMatchIn(l) && !l.trim().startsWith("//")) "${f.name}:${i + 1}: ${l.trim()}" else null }
+    }
+
+    @Test fun noBoldAnywhere() {
+        val bad = offenders(Regex("""FontWeight\.(Bold|ExtraBold|Black|W700|W800|W900)"""), allowIn = setOf("Theme.kt"))
+        assertTrue("Bold is not used in the Stage look:\n" + bad.joinToString("\n"), bad.isEmpty())
+    }
+
+    @Test fun noHandSetLetterSpacing() {
+        val bad = offenders(Regex("""letterSpacing\s*="""), allowIn = setOf("Theme.kt"))
+        assertTrue(bad.joinToString("\n"), bad.isEmpty())
+    }
+
+    @Test fun iconsDrawWithTheSharedStroke() {
+        // every hand-drawn icon goes through Glyph (ICON_STROKE); no icon may define its own stroke ratio
+        val bad = offenders(Regex("""size\.minDimension\s*\*\s*0\.\d+f\s*\)""" + "|" + """Stroke\(width = size\.minDimension"""), allowIn = setOf())
+            .filterNot { it.contains("ICON_STROKE") }
+        assertTrue(bad.joinToString("\n"), bad.isEmpty())
+    }
+
+    @Test fun menuRowsUseTheSharedShape() {
+        val bad = offenders(Regex("""CutCornerShape\(bottomEnd = \d+\.dp\)"""))
+        assertTrue("menu rows must use UiSpec.MENU_ROW_CUT:\n" + bad.joinToString("\n"), bad.isEmpty())
+    }
+}

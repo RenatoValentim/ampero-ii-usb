@@ -76,7 +76,7 @@ fun ScreenTitle(title: String, onBack: (() -> Unit)? = null, trailing: @Composab
     Box(Modifier.fillMaxWidth().height(56.dp)) {
         if (onBack != null) Box(Modifier.align(Alignment.CenterStart).padding(start = 12.dp).size(40.dp).clickable(onClick = onBack),
             contentAlignment = Alignment.Center) { DoubleChevronIcon(Gold, Modifier.size(22.dp), left = true) }
-        Text(title, color = TextMain, fontSize = 19.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.align(Alignment.Center))
+        Text(title, color = TextMain, fontSize = UiSpec.SCREEN_TITLE_SIZE, fontWeight = UiSpec.SCREEN_TITLE_WEIGHT, modifier = Modifier.align(Alignment.Center))
         Box(Modifier.align(Alignment.CenterEnd).padding(end = 12.dp)) { trailing() }
     }
     Box(Modifier.fillMaxWidth().height(1.dp).background(Line))
@@ -296,7 +296,7 @@ fun ConfirmDialog(title: String, text: String, ok: String = "OK", onDismiss: () 
 
 /** Panel with the cut corner used across the official app. */
 fun Modifier.cutPanel(bg: Color = Color(0xFF141417), border: Color = Color(0xFF26262B)): Modifier =
-    this.clip(CutCornerShape(bottomEnd = 8.dp)).background(bg).border(1.dp, border, CutCornerShape(bottomEnd = 8.dp))
+    this.clip(CutCornerShape(bottomEnd = UiSpec.SMALL_CUT)).background(bg).border(1.dp, border, CutCornerShape(bottomEnd = UiSpec.SMALL_CUT))
 
 @Composable
 fun SectionLabel(text: String) {

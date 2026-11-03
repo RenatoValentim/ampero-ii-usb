@@ -121,7 +121,7 @@ fun AppScreen(vm: AmperoViewModel) {
 }
 
 @Composable
-private fun BottomBar(selected: Int, onSelect: (Int) -> Unit) {
+internal fun BottomBar(selected: Int, onSelect: (Int) -> Unit) {
     Row(Modifier.fillMaxWidth().background(Bg).padding(top = 6.dp, bottom = 4.dp)) {
         TABS.forEachIndexed { i, label ->
             val c = if (i == selected) Gold else Color(0xFFB8B8BE)
@@ -129,9 +129,9 @@ private fun BottomBar(selected: Int, onSelect: (Int) -> Unit) {
                 Modifier.weight(1f).clickable { onSelect(i) }.padding(vertical = 3.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                NavIcon(i, c, Modifier.size(28.dp))
+                NavIcon(i, c, Modifier.size(UiSpec.NAV_ICON))
                 Spacer(Modifier.height(3.dp))
-                Text(label, color = c, fontSize = 13.sp, maxLines = 1)
+                Text(label, color = c, fontSize = UiSpec.NAV_LABEL_SIZE, maxLines = 1)
             }
         }
     }

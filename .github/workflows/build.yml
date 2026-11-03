@@ -16,10 +16,24 @@ jobs:
           distribution: temurin
           java-version: 17
       - uses: gradle/actions/setup-gradle@v3
-      - name: Unit tests (protocol vs real captures)
+      - name: Unit + screenshot tests
+        env:
+          MSG: ${{ github.event.head_commit.message }}
         run: |
           set -o pipefail
-          ./gradlew --no-daemon testDebugUnitTest 2>&1 | tee build.log
+          # approved images live in app/src/test/snapshots; "[record]" in the commit message (or no images yet)
+          # re-approves them, otherwise any visual difference fails the build
+          if [ -z "$(ls -A app/src/test/snapshots/images 2>/dev/null)" ] || echo "$MSG" | grep -q '\[record\]'; then
+            ./gradlew --no-daemon recordPaparazziDebug 2>&1 | tee build.log
+            git config user.name ci && git config user.email ci@local
+            git add app/src/test/snapshots
+            if ! git diff --cached --quiet; then
+              git commit -qm "Approve UI snapshots [skip ci]"
+              git push "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" HEAD:${{ github.ref_name }}
+            fi
+          else
+            ./gradlew --no-daemon verifyPaparazziDebug 2>&1 | tee build.log
+          fi
       - name: Build APK
         run: |
           set -o pipefail
@@ -40,6 +54,7 @@ jobs:
         run: |
           mkdir -p /tmp/ci && cp build.log /tmp/ci/build.log || true
           find app/build/test-results -name '*.xml' -exec cp {} /tmp/ci/ \; 2>/dev/null || true
+          mkdir -p /tmp/ci/paparazzi && cp -r app/build/paparazzi/failures/. /tmp/ci/paparazzi/ 2>/dev/null || true
           cd /tmp/ci && git init -q && git checkout -q -b ci-log
           git -c user.name=ci -c user.email=ci@local add -A && git -c user.name=ci -c user.email=ci@local commit -qm "log ${{ github.run_number }}"
           git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" ci-log

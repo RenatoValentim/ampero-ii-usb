@@ -27,7 +27,7 @@ import kotlin.math.sin
  */
 
 /** Stroke width (in the 24-unit icon grid) used for every Lucide icon. */
-const val ICON_STROKE: Float = 1.1f
+val ICON_STROKE: Float get() = UiSpec.ICON_STROKE
 
 @Composable
 fun Glyph(modifier: Modifier, draw: DrawScope.(Stroke) -> Unit) {

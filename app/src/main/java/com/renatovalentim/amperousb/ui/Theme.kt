@@ -83,5 +83,5 @@ val AppTypography: androidx.compose.material3.Typography = androidx.compose.mate
 }
 
 /** Text is set ~8% smaller than our sp values (on top of the phone's own font size), matching the Stage app. */
-const val APP_FONT_SCALE: Float = 0.92f
+val APP_FONT_SCALE: Float get() = UiSpec.FONT_SCALE
 

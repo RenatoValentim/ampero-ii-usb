@@ -209,7 +209,7 @@ private fun SaveDialog(s: UiState, vm: AmperoViewModel, onDismiss: () -> Unit) {
 }
 
 @Composable
-private fun TopTab(label: String, selected: Boolean, onClick: () -> Unit) {
+internal fun TopTab(label: String, selected: Boolean, onClick: () -> Unit) {
     Column(Modifier.clickable(onClick = onClick), horizontalAlignment = Alignment.CenterHorizontally) {
         Text(label, color = if (selected) TextMain else Dim, fontSize = 17.sp, fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal)
         Spacer(Modifier.height(5.dp))

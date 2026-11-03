@@ -1,6 +1,7 @@
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
+    id("app.cash.paparazzi") // screenshot tests: UI rendered on the JVM and compared to approved images
 }
 
 android {

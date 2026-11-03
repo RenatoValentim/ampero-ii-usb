@@ -51,24 +51,28 @@ private val SETTINGS_TITLES: List<String> = listOf("FS Settings", "Quick Access 
 
 /** "Settings" tab: one row per page, like the Stage app; each row opens its page full screen. */
 @Composable
-fun PatchSettingsTab(s: UiState, vm: AmperoViewModel, openPage: (Int) -> Unit) {
+fun PatchSettingsTab(s: UiState, vm: AmperoViewModel, openPage: (Int) -> Unit) = PatchSettingsMenu(openPage)
+
+/** The list of settings pages (no state needed: easy to snapshot). */
+@Composable
+fun PatchSettingsMenu(openPage: (Int) -> Unit) {
     Column(Modifier.fillMaxWidth().padding(top = 8.dp)) {
         SETTINGS_PAGES.forEachIndexed { i, title ->
             Row(
-                Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 5.dp).height(56.dp)
-                    .clip(CutCornerShape(bottomEnd = 18.dp)).border(1.dp, Color(0xFF2A2A2F), CutCornerShape(bottomEnd = 18.dp))
+                Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 5.dp).height(UiSpec.MENU_ROW_HEIGHT)
+                    .clip(CutCornerShape(bottomEnd = UiSpec.MENU_ROW_CUT)).border(1.dp, UiSpec.MENU_ROW_BORDER, CutCornerShape(bottomEnd = UiSpec.MENU_ROW_CUT))
                     .clickable { openPage(i) }.padding(horizontal = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 when (i) {
-                    0 -> FootswitchIcon(TextMain, Modifier.size(24.dp))
-                    1 -> KnobIcon(TextMain, Modifier.size(24.dp))
-                    5 -> LineIcon(com.composables.icons.lucide.Lucide.KeyboardMusic, TextMain, Modifier.size(24.dp))
-                    else -> ExpPedalIcon(i - 1, TextMain, Modifier.size(24.dp))
+                    0 -> FootswitchIcon(TextMain, Modifier.size(UiSpec.ROW_ICON))
+                    1 -> KnobIcon(TextMain, Modifier.size(UiSpec.ROW_ICON))
+                    5 -> LineIcon(com.composables.icons.lucide.Lucide.KeyboardMusic, TextMain, Modifier.size(UiSpec.ROW_ICON))
+                    else -> ExpPedalIcon(i - 1, TextMain, Modifier.size(UiSpec.ROW_ICON))
                 }
                 Spacer(Modifier.width(16.dp))
-                Text(title, color = TextMain, fontSize = 17.sp, modifier = Modifier.weight(1f))
-                ChevronIcon(false, TextMain, Modifier.size(16.dp))
+                Text(title, color = TextMain, fontSize = UiSpec.MENU_TEXT_SIZE, modifier = Modifier.weight(1f))
+                ChevronIcon(false, TextMain, Modifier.size(UiSpec.CHEVRON))
             }
         }
     }
@@ -146,28 +150,36 @@ internal fun UnderlineTabs(labels: List<String>, selected: Int, onSelect: (Int) 
 
 /** Effect-slot cell: square on the left, a large curve at the bottom right (as on the Stage app). */
 private val SlotCellShape = RoundedCornerShape(topStart = 4.dp, topEnd = 10.dp, bottomEnd = 18.dp, bottomStart = 4.dp)
-private val CellBorder = Color(0xFF3A3A40)
 
 @Composable
 private fun FootswitchTab(s: UiState, p: PresetDump, vm: AmperoViewModel) {
     var fs by rememberSaveable { mutableIntStateOf(0) }
-    UnderlineTabs((0 until PresetDump.FOOTSWITCHES).map { "FS ${it + 1}" }, fs) { fs = it }
+    FootswitchContent(p, fs, onFs = { fs = it }, slotName = { slotName(s, p, vm, it) },
+        onToggleSlot = { vm.toggleCtrlSlot(fs, it) }, onFunction = { vm.setFootswitch(fs, it) },
+        onMidi = { m, msg -> vm.setFsMidi(fs, m, msg) })
+}
+
+/** FS Settings body as the Stage app draws it; only data and callbacks (easy to snapshot). */
+@Composable
+fun FootswitchContent(p: PresetDump, fs: Int, onFs: (Int) -> Unit, slotName: (Int) -> String?, onToggleSlot: (Int) -> Unit,
+                      onFunction: (Int) -> Unit, onMidi: (Int, MidiMsg) -> Unit = { _, _ -> }) {
+    UnderlineTabs((0 until PresetDump.FOOTSWITCHES).map { "FS ${it + 1}" }, fs, onFs)
     Spacer(Modifier.height(18.dp))
     val f = p.footswitch(fs)
     val slotMode = FsFunctions.ctrlIndex(f) == fs
     // "Effect Slot n": the footswitch turns the chosen blocks on/off; selected when the box is gold
-    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(6.dp)).border(1.dp, if (slotMode) Gold else CellBorder, RoundedCornerShape(6.dp))
-        .clickable { if (!slotMode) vm.setFootswitch(fs, FsFunctions.ctrl(fs)) }.padding(10.dp)) {
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(6.dp)).border(1.dp, if (slotMode) Gold else UiSpec.CELL_BORDER, RoundedCornerShape(6.dp))
+        .clickable { if (!slotMode) onFunction(FsFunctions.ctrl(fs)) }.padding(10.dp)) {
         Text("Effect Slot ${fs + 1}", color = if (slotMode) Gold else Dim, fontSize = 18.sp, modifier = Modifier.padding(start = 8.dp, bottom = 8.dp))
         for (row in 0 until 2) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 for (col in 0 until 6) {
                     val pos = row * 6 + col
-                    val name = slotName(s, p, vm, pos)
+                    val name = slotName(pos)
                     val on = slotMode && p.ctrlSlots(fs)[pos]
-                    Box(Modifier.weight(1f).height(38.dp).clip(SlotCellShape).border(1.dp, if (on) Gold else CellBorder, SlotCellShape)
+                    Box(Modifier.weight(1f).height(UiSpec.SLOT_CELL_HEIGHT).clip(SlotCellShape).border(1.dp, if (on) Gold else UiSpec.CELL_BORDER, SlotCellShape)
                         .background(if (on) Color(0x22D9A85B) else Color.Transparent)
-                        .clickable(enabled = name != null) { vm.toggleCtrlSlot(fs, pos) }, contentAlignment = Alignment.Center) {
+                        .clickable(enabled = name != null) { onToggleSlot(pos) }, contentAlignment = Alignment.Center) {
                         if (name == null) PlusIcon(TextMain, Modifier.size(16.dp))
                         else Text(short(name), color = if (on) Gold else TextMain, fontSize = 11.sp, maxLines = 1)
                     }
@@ -177,23 +189,24 @@ private fun FootswitchTab(s: UiState, p: PresetDump, vm: AmperoViewModel) {
         }
     }
     Spacer(Modifier.height(24.dp))
-    FsFunctions.PATCH_OPTIONS.chunked(5).forEach { row ->
+    FsFunctions.PATCH_OPTIONS.chunked(UiSpec.FUNCTION_COLUMNS).forEach { row ->
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             row.forEach { code ->
                 val sel = f == code
-                Box(Modifier.weight(1f).height(50.dp).clip(RoundedCornerShape(4.dp)).border(1.5.dp, if (sel) Gold else CellBorder, RoundedCornerShape(4.dp))
-                    .clickable { vm.setFootswitch(fs, code) }, contentAlignment = Alignment.Center) {
+                Box(Modifier.weight(1f).height(UiSpec.FUNCTION_CELL_HEIGHT).clip(RoundedCornerShape(4.dp))
+                    .border(1.5.dp, if (sel) Gold else UiSpec.CELL_BORDER, RoundedCornerShape(4.dp))
+                    .clickable { onFunction(code) }, contentAlignment = Alignment.Center) {
                     Text(if (code == FsFunctions.OFF) "Off" else FsFunctions.name(code), color = if (sel) Gold else Dim, fontSize = 14.sp,
                         maxLines = 1, softWrap = false, overflow = TextOverflow.Visible, textAlign = TextAlign.Center)
                 }
             }
-            repeat(5 - row.size) { Spacer(Modifier.weight(1f)) }
+            repeat(UiSpec.FUNCTION_COLUMNS - row.size) { Spacer(Modifier.weight(1f)) }
         }
         Spacer(Modifier.height(10.dp))
     }
     if (FsFunctions.hasMidi(f)) {
         SectionLabel("MIDI")
-        for (m in 0 until 3) MidiRow(m + 1, p.midi(fs, m), true) { vm.setFsMidi(fs, m, it) }
+        for (m in 0 until 3) MidiRow(m + 1, p.midi(fs, m), true) { onMidi(m, it) }
     }
 }
 
@@ -252,11 +265,11 @@ private fun TargetAndParam(
                 Row(Modifier.padding(start = 40.dp), verticalAlignment = Alignment.CenterVertically) {
                     val c = if (sel) Gold else TextMain
                     when {
-                        code < 0 -> CloseIcon(Dim, Modifier.size(24.dp))
-                        code == 12 -> SpeakerIcon(c, Modifier.size(24.dp))
-                        code == 13 -> MetronomeIcon(c, Modifier.size(24.dp))
-                        code >= 14 -> KnobIcon(c, Modifier.size(24.dp))
-                        else -> ModuleIcon(com.renatovalentim.amperousb.protocol.Modules.name(p.module(p.slotAt(code))), c, Modifier.size(24.dp))
+                        code < 0 -> CloseIcon(Dim, Modifier.size(UiSpec.ROW_ICON))
+                        code == 12 -> SpeakerIcon(c, Modifier.size(UiSpec.ROW_ICON))
+                        code == 13 -> MetronomeIcon(c, Modifier.size(UiSpec.ROW_ICON))
+                        code >= 14 -> KnobIcon(c, Modifier.size(UiSpec.ROW_ICON))
+                        else -> ModuleIcon(com.renatovalentim.amperousb.protocol.Modules.name(p.module(p.slotAt(code))), c, Modifier.size(UiSpec.ROW_ICON))
                     }
                     Spacer(Modifier.width(16.dp))
                     Text(if (code < 0) "Off" else name, color = c, fontSize = 18.sp)
