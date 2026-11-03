@@ -21,7 +21,7 @@ class SnapToStepTest {
 
 class InlineNumberTest {
     @org.junit.Test fun typedTextIsParsedClampedAndSnapped() {
-        val p = com.renatovalentim.amperousb.ui::parseTyped
+        val p: (String, Float, Float, Float) -> Float? = { t, a, b, s -> com.renatovalentim.amperousb.ui.parseTyped(t, a, b, s) }
         org.junit.Assert.assertEquals(-12f, p("-12", -60f, 12f, 1f)!!, 0f)
         org.junit.Assert.assertEquals(12f, p("40", -60f, 12f, 1f)!!, 0f) // clamped
         org.junit.Assert.assertEquals(0.7f, p("0,71", 0.1f, 10f, 0.1f)!!, 1e-4f) // comma + step
