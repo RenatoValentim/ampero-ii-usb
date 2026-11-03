@@ -678,17 +678,25 @@ fun fmtValue(w: Widget, v: Float): String = w.text(v)
 /** Rotary knob: drag up/down to turn, tap to type a value. */
 @Composable
 fun Knob(w: Widget, value: Float, color: Color, enabled: Boolean, key: String, onChange: (Float) -> Unit) {
+    var typing by remember { mutableStateOf(false) }
+    RangeKnob(w.name, value, w.min, w.max, w.step, { fmtValue(w, it) }, color, enabled, key, onTap = { typing = true }, onChange = onChange)
+    if (typing) NumberInputDialog(w.name, value, w.min, w.max, w.step, { typing = false }) { typing = false; onChange(it) }
+}
+
+/** Rotary knob on any range: drag up/down to turn; tapping the knob or its value calls [onTap]. */
+@Composable
+fun RangeKnob(name: String, value: Float, min: Float, max: Float, step: Float, text: (Float) -> String, color: Color, enabled: Boolean,
+              key: String, nameColor: Color = color, onTap: () -> Unit, onChange: (Float) -> Unit) {
     var dragging by remember(key) { mutableStateOf(false) }
     var local by remember(key) { mutableFloatStateOf(value) }
-    var typing by remember { mutableStateOf(false) }
     if (!dragging) local = value
-    val range = (w.max - w.min).takeIf { it > 0f } ?: 1f
+    val range = (max - min).takeIf { it > 0f } ?: 1f
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(w.name, color = color, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(name, color = nameColor, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
         Spacer(Modifier.height(6.dp))
         Box(
             Modifier.size(68.dp)
-                .pointerInput(key, enabled) { if (enabled) detectTapGestures(onTap = { typing = true }) }
+                .pointerInput(key, enabled) { if (enabled) detectTapGestures(onTap = { onTap() }) }
                 .pointerInput(key, enabled) {
                     if (!enabled) return@pointerInput
                     var acc = 0f
@@ -697,8 +705,8 @@ fun Knob(w: Widget, value: Float, color: Color, enabled: Boolean, key: String, o
                         onDragEnd = { dragging = false },
                         onDragCancel = { dragging = false },
                     ) { _, dy ->
-                        acc = (acc - dy * range / (220.dp.toPx())).coerceIn(w.min, w.max)
-                        val snapped = (Math.round((acc - w.min) / w.step) * w.step + w.min).coerceIn(w.min, w.max)
+                        acc = (acc - dy * range / (220.dp.toPx())).coerceIn(min, max)
+                        val snapped = if (step > 0f) (Math.round((acc - min) / step) * step + min).coerceIn(min, max) else acc
                         if (snapped != local) { local = snapped; onChange(snapped) }
                     }
                 },
@@ -708,7 +716,7 @@ fun Knob(w: Widget, value: Float, color: Color, enabled: Boolean, key: String, o
                 val r = size.minDimension / 2 - ring / 2
                 val tl = Offset(center.x - r, center.y - r)
                 val sz = Size(2 * r, 2 * r)
-                val frac = ((local - w.min) / range).coerceIn(0f, 1f)
+                val frac = ((local - min) / range).coerceIn(0f, 1f)
                 drawCircle(Color(0xFF17171A), r + ring / 2)
                 drawArc(color, 125f, 290f * frac, false, tl, sz, style = Stroke(ring, cap = StrokeCap.Round))
                 val inner = r - ring
@@ -724,9 +732,8 @@ fun Knob(w: Widget, value: Float, color: Color, enabled: Boolean, key: String, o
             }
         }
         Spacer(Modifier.height(6.dp))
-        Text(fmtValue(w, local), color = color, fontSize = 15.sp, modifier = Modifier.clickable(enabled = enabled) { typing = true })
+        Text(text(local), color = nameColor, fontSize = 15.sp, modifier = Modifier.clickable(enabled = enabled) { onTap() })
     }
-    if (typing) NumberInputDialog(w.name, local, w.min, w.max, w.step, { typing = false }) { typing = false; local = it; onChange(it) }
 }
 
 @Composable

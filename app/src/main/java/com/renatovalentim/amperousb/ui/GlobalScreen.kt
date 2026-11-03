@@ -5,6 +5,10 @@ import com.renatovalentim.amperousb.i18n.tr
 import com.renatovalentim.amperousb.i18n.trf
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.DropdownMenu
 import androidx.compose.ui.text.drawText
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -61,7 +65,11 @@ fun GlobalScreen(s: UiState, vm: AmperoViewModel) {
     if (page >= 0) {
         BackHandler { page = -1 }
         Column(Modifier.fillMaxSize()) {
-            ScreenTitle(PAGES[page], onBack = { page = -1 })
+            ScreenTitle(PAGES[page], onBack = { page = -1 }) {
+                if (page == 4) Box(Modifier.size(40.dp).clickable { vm.eqSwitch(!s.global.eqOn) }, contentAlignment = Alignment.Center) {
+                    PowerIcon(if (s.global.eqOn) Gold else Dim, Modifier.size(28.dp))
+                }
+            }
             Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp)) {
                 if (!s.connected) Text(tr("Sem pedaleira: as mudanças ficam só no app."), color = Dim, fontSize = 13.sp, modifier = Modifier.padding(vertical = 12.dp))
                 when (page) {
@@ -224,48 +232,103 @@ private val EQ_COLORS = listOf(0xFFE5484D, 0xFFE07A3A, 0xFFA6D93B, 0xFF3FD07A, 0
 
 /** Index of switch/freq/q/gain of band b in the EQ parameter table (gain -1 for the cuts). */
 private fun eqIdx(b: Int): IntArray = com.renatovalentim.amperousb.data.EqMath.bandIndex(b)
+/** Output the global EQ acts on, with the Stage app's short names. */
+internal val EQ_ACTION_ON: List<String> = listOf("Unbal.Output", "Bal.Output", "All Outputs")
+
+/** Hz shown on the FREQ knob. */
+internal fun eqFreqText(f: Float): String = if (f >= 1000f) "%.1fkHz".format(java.util.Locale.ROOT, f / 1000f) else "${f.roundToInt()}Hz"
+
+/** Global EQ in the Stage app's layout: Action On + Reset, graph, band list with On/Off and knobs, volume. */
 @Composable
 private fun EqPage(s: UiState, vm: AmperoViewModel) {
     LaunchedEffect(s.connected) { if (s.connected) vm.requestGlobal(Commands.G_EQ) }
     val g = s.global
-    val on = true
-    var band by rememberSaveable { mutableIntStateOf(2) }
+    var band by rememberSaveable { mutableIntStateOf(0) }
     var reset by remember { mutableStateOf(false) }
-    PickerRow("FOR", F.EQ_OUTPUTS, g.eqOutput.coerceIn(0, 2), on) { vm.eqOutput(it) }
-    Divider()
-    ToggleRow("Global EQ", null, g.eqOn, on) { vm.eqSwitch(it) }
-    val vol = g.eq[30]
-    LabeledBar("Volume", vol.roundToInt().toString(), vol, 0f, 100f, on) { vm.eqValue(30, it.roundToInt().toFloat()) }
-    Spacer(Modifier.height(14.dp))
+    var actionMenu by remember { mutableStateOf(false) }
+    var typing by remember { mutableStateOf<Int?>(null) } // 1 freq, 2 q, 3 gain
+    Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text("Action On", color = TextMain, fontSize = 16.sp)
+        Spacer(Modifier.width(12.dp))
+        Box {
+            Row(Modifier.clip(RoundedCornerShape(4.dp)).background(PanelHi).clickable { actionMenu = true }.padding(horizontal = 12.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically) {
+                Text(EQ_ACTION_ON.getOrElse(g.eqOutput) { EQ_ACTION_ON[0] }, color = TextMain, fontSize = 16.sp)
+                Spacer(Modifier.width(10.dp))
+                LineIcon(com.composables.icons.lucide.Lucide.ChevronDown, TextMain, Modifier.size(18.dp))
+            }
+            DropdownMenu(expanded = actionMenu, onDismissRequest = { actionMenu = false }, modifier = Modifier.background(PanelHi)) {
+                EQ_ACTION_ON.forEachIndexed { i, n ->
+                    androidx.compose.material3.DropdownMenuItem(text = { Text(n, color = if (i == g.eqOutput) Gold else TextMain, fontSize = 16.sp) },
+                        onClick = { actionMenu = false; vm.eqOutput(i) })
+                }
+            }
+        }
+        Spacer(Modifier.weight(1f))
+        Text("Reset", color = TextMain, fontSize = 16.sp)
+        Spacer(Modifier.width(10.dp))
+        Box(Modifier.size(40.dp).border(1.dp, Color(0xFF55555C), RoundedCornerShape(4.dp)).clickable { reset = true }, contentAlignment = Alignment.Center) {
+            LineIcon(com.composables.icons.lucide.Lucide.RefreshCw, TextMain, Modifier.size(22.dp))
+        }
+    }
     EqGraph(g.eq, band, Modifier.fillMaxWidth().height(280.dp))
-    Spacer(Modifier.height(10.dp))
-    Row(Modifier.fillMaxWidth()) {
-        EQ_BANDS.forEachIndexed { b, n ->
-            val enabled = g.eq[eqIdx(b)[0]] == 1f
-            Box(Modifier.weight(1f).height(38.dp).clickable { band = b }, contentAlignment = Alignment.Center) {
-                Text(n.replace(" ", "\n"), color = if (enabled) EQ_COLORS[b] else Dim, fontSize = 10.sp, lineHeight = 11.sp,
-                    textAlign = androidx.compose.ui.text.style.TextAlign.Center)
-                if (b == band) GoldBrackets(Modifier.matchParentSize(), len = 5f)
+    Spacer(Modifier.height(12.dp))
+    val ix = eqIdx(band)
+    Row(Modifier.fillMaxWidth().height(330.dp)) {
+        Column(Modifier.width(112.dp).fillMaxHeight().verticalScroll(rememberScrollState())) {
+            EQ_BANDS.forEachIndexed { b, n ->
+                Box(Modifier.fillMaxWidth().height(46.dp).clickable { band = b }, contentAlignment = Alignment.Center) {
+                    Text(n.replace("Band ", "Band"), color = if (g.eq.getOrElse(eqIdx(b)[0]) { 0f } == 1f) TextMain else Dim, fontSize = 15.sp,
+                        fontWeight = if (b == band) FontWeight.Medium else FontWeight.Normal)
+                    if (b == band) GoldBrackets(Modifier.matchParentSize().padding(horizontal = 6.dp, vertical = 2.dp), len = 6f)
+                }
+            }
+        }
+        Box(Modifier.width(1.dp).fillMaxHeight().background(Line))
+        Column(Modifier.weight(1f).fillMaxHeight(), horizontalAlignment = Alignment.CenterHorizontally) {
+            Spacer(Modifier.height(10.dp))
+            val on = g.eq[ix[0]] == 1f
+            Box(Modifier.width(62.dp).height(34.dp).clip(RoundedCornerShape(17.dp)).background(if (on) Gold else Color(0xFF2E2E33))
+                .clickable { vm.eqValue(ix[0], if (on) 0f else 1f) },
+                contentAlignment = if (on) Alignment.CenterEnd else Alignment.CenterStart) {
+                Box(Modifier.padding(3.dp).size(28.dp).clip(CircleShape).background(Color.White))
+            }
+            Spacer(Modifier.height(6.dp))
+            Text("On/Off", color = TextMain, fontSize = 15.sp)
+            Spacer(Modifier.height(18.dp))
+            val knob = Color(0xFFE5484D)
+            val f = g.eq[ix[1]].let { if (it.isFinite()) it.coerceIn(20f, 20000f) else 1000f }
+            val fx = com.renatovalentim.amperousb.data.EqMath.posOf(f.toDouble()).toFloat()
+            val q = g.eq[ix[2]].let { if (it.isFinite()) it.coerceIn(0.1f, 10f) else 0.71f }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+                RangeKnob("FREQ", fx, 0f, 1f, 0f, { eqFreqText(com.renatovalentim.amperousb.data.EqMath.freqAt(it.toDouble()).toFloat()) },
+                    knob, true, "eqf$band", nameColor = TextMain, onTap = { typing = 1 }) {
+                    vm.eqValue(ix[1], com.renatovalentim.amperousb.data.EqMath.freqAt(it.toDouble()).roundToInt().toFloat())
+                }
+                RangeKnob("Q", q, 0.1f, 10f, 0.01f, { "%.2f".format(java.util.Locale.ROOT, it) }, knob, true, "eqq$band",
+                    nameColor = TextMain, onTap = { typing = 2 }) { vm.eqValue(ix[2], (it * 100).roundToInt() / 100f) }
+            }
+            if (ix[3] >= 0) {
+                Spacer(Modifier.height(12.dp))
+                val gn = g.eq[ix[3]].let { if (it.isFinite()) it.coerceIn(-20f, 20f) else 0f }
+                RangeKnob("GAIN", gn, -20f, 20f, 1f, { "${it.roundToInt()}dB" }, knob, true, "eqg$band", nameColor = TextMain,
+                    onTap = { typing = 3 }) { vm.eqValue(ix[3], it.roundToInt().toFloat()) }
             }
         }
     }
-    val ix = eqIdx(band)
-    ToggleRow(EQ_BANDS[band], null, g.eq[ix[0]] == 1f, on) { vm.eqValue(ix[0], if (it) 1f else 0f) }
-    val f = g.eq[ix[1]].coerceIn(20f, 20000f)
-    val fx = (log10(f) - log10(20f)) / (log10(20000f) - log10(20f))
-    LabeledBar("Freq", if (f >= 1000) "%.1fkHz".format(f / 1000) else "${f.roundToInt()}Hz", fx, 0f, 1f, on, typed = false) {
-        vm.eqValue(ix[1], (20.0 * 1000.0.pow(it.toDouble())).roundToInt().toFloat())
+    Row(Modifier.fillMaxWidth().padding(vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+        SpeakerIcon(TextMain, Modifier.size(30.dp))
+        Spacer(Modifier.width(12.dp))
+        val vol = g.eq[30].let { if (it.isFinite()) it else 0f }
+        Box(Modifier.weight(1f)) { GoldBar(vol, 0f, 100f, true) { vm.eqValue(30, it.roundToInt().toFloat()) } }
+        Spacer(Modifier.width(16.dp))
+        Text(vol.roundToInt().toString(), color = TextMain, fontSize = 16.sp, modifier = Modifier.width(36.dp), textAlign = androidx.compose.ui.text.style.TextAlign.End)
     }
-    Spacer(Modifier.height(16.dp))
-    val q = g.eq[ix[2]]
-    LabeledBar("Q", "%.2f".format(q), q, 0.1f, 10f, on, step = 0.01f) { vm.eqValue(ix[2], (it * 100).roundToInt() / 100f) }
-    if (ix[3] >= 0) {
-        Spacer(Modifier.height(16.dp))
-        val gn = g.eq[ix[3]]
-        LabeledBar("Gain", "${gn.roundToInt()}dB", gn, -20f, 20f, on) { vm.eqValue(ix[3], it.roundToInt().toFloat()) }
+    when (typing) {
+        1 -> NumberInputDialog("FREQ (Hz)", g.eq[ix[1]].let { if (it.isFinite()) it else 1000f }, 20f, 20000f, 1f, { typing = null }) { typing = null; vm.eqValue(ix[1], it) }
+        2 -> NumberInputDialog("Q", g.eq[ix[2]].let { if (it.isFinite()) it else 0.71f }, 0.1f, 10f, 0.01f, { typing = null }) { typing = null; vm.eqValue(ix[2], it) }
+        3 -> NumberInputDialog("GAIN (dB)", g.eq[ix[3]].let { if (it.isFinite()) it else 0f }, -20f, 20f, 1f, { typing = null }) { typing = null; vm.eqValue(ix[3], it) }
     }
-    Spacer(Modifier.height(20.dp))
-    Text(tr("Restaurar EQ padrão"), color = Gold, modifier = Modifier.clickable(enabled = on) { reset = true }.padding(vertical = 8.dp))
     if (reset) ConfirmDialog("Global EQ", tr("Voltar o EQ global para o padrão?"), tr("Restaurar"), { reset = false }) { reset = false; vm.eqReset() }
 }
 

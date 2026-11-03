@@ -49,3 +49,13 @@ class EqMathTest {
         assertTrue(g.zipWithNext().all { (a, b) -> b > a })
     }
 }
+
+class EqPageTextTest {
+    @Test fun labelsLikeTheStageApp() {
+        assertEquals(listOf("Unbal.Output", "Bal.Output", "All Outputs"), com.renatovalentim.amperousb.ui.EQ_ACTION_ON)
+        assertEquals("20Hz", com.renatovalentim.amperousb.ui.eqFreqText(20f))
+        assertEquals("999Hz", com.renatovalentim.amperousb.ui.eqFreqText(999f))
+        assertEquals("1.0kHz", com.renatovalentim.amperousb.ui.eqFreqText(1000f))
+        assertEquals("12.5kHz", com.renatovalentim.amperousb.ui.eqFreqText(12500f))
+    }
+}
