@@ -15,6 +15,8 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.VectorGroup
 import androidx.compose.ui.graphics.vector.VectorPath
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.text.drawText
 import com.composables.icons.lucide.*
 import kotlin.math.cos
 import kotlin.math.sin
@@ -171,5 +173,49 @@ fun SphereIcon(color: Color, modifier: Modifier) = Glyph(modifier) { st ->
             }
         }
         else -> {}
+    }
+}
+
+// ---- patch settings icons (generic hardware: a stomp switch, a knob, an expression pedal)
+
+/** Stomp footswitch seen from the side: cap, stem, nut plate and base. */
+@Composable
+fun FootswitchIcon(color: Color, modifier: Modifier) = Glyph(modifier) { st ->
+    val u = size.minDimension / 24f
+    fun r(x0: Float, y0: Float, x1: Float, y1: Float, rad: Float) = drawRoundRect(color, Offset(x0 * u, y0 * u),
+        androidx.compose.ui.geometry.Size((x1 - x0) * u, (y1 - y0) * u), androidx.compose.ui.geometry.CornerRadius(rad * u), style = st)
+    r(7.5f, 3f, 16.5f, 8.5f, 1.5f)
+    r(10.5f, 8.5f, 13.5f, 13f, 0.5f)
+    drawLine(color, Offset(5f * u, 14.5f * u), Offset(19f * u, 14.5f * u), st.width, StrokeCap.Round)
+    r(3f, 16.5f, 21f, 21f, 1.5f)
+}
+
+/** Knob seen from above with its pointer at the top. */
+@Composable
+fun KnobIcon(color: Color, modifier: Modifier) = Glyph(modifier) { st ->
+    val u = size.minDimension / 24f
+    drawCircle(color, 9.5f * u, Offset(12f * u, 12f * u), style = st)
+    drawPath(Path().apply { moveTo(12f * u, 5.5f * u); lineTo(10.2f * u, 8.8f * u); lineTo(13.8f * u, 8.8f * u); close() }, color)
+}
+
+/** Expression pedal from the side (heel pivot, raised toe) with its number. */
+@Composable
+fun ExpPedalIcon(n: Int, color: Color, modifier: Modifier) {
+    val measurer = androidx.compose.ui.text.rememberTextMeasurer()
+    Glyph(modifier) { st ->
+        val u = size.minDimension / 24f
+        drawRoundRect(color, Offset(2.5f * u, 15.5f * u), androidx.compose.ui.geometry.Size(19f * u, 4.5f * u),
+            androidx.compose.ui.geometry.CornerRadius(1.2f * u), style = st)
+        // pedal plate: heel at the left, toe raised to the right
+        val plate = Path().apply {
+            moveTo(4f * u, 13.6f * u); lineTo(16.5f * u, 6.2f * u)
+            quadraticBezierTo(17.8f * u, 5.6f * u, 18.2f * u, 6.9f * u); lineTo(18.4f * u, 7.6f * u)
+            quadraticBezierTo(18.6f * u, 8.6f * u, 17.6f * u, 9.1f * u); lineTo(7f * u, 15.2f * u)
+        }
+        drawPath(plate, color, style = st)
+        drawCircle(color, 2f * u, Offset(5.2f * u, 13.4f * u), style = st)
+        val t = measurer.measure(n.toString(), androidx.compose.ui.text.TextStyle(color = color, fontSize = (size.minDimension * 0.42f / density).sp,
+            fontFamily = AppFont))
+        drawText(t, topLeft = Offset(15.5f * u, 15.2f * u - t.size.height))
     }
 }

@@ -60,12 +60,12 @@ fun PatchSettingsTab(s: UiState, vm: AmperoViewModel, openPage: (Int) -> Unit) {
                     .clickable { openPage(i) }.padding(horizontal = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                LineIcon(when (i) {
-                    0 -> com.composables.icons.lucide.Lucide.Stamp
-                    1 -> com.composables.icons.lucide.Lucide.CircleGauge
-                    5 -> com.composables.icons.lucide.Lucide.KeyboardMusic
-                    else -> com.composables.icons.lucide.Lucide.Footprints
-                }, TextMain, Modifier.size(24.dp))
+                when (i) {
+                    0 -> FootswitchIcon(TextMain, Modifier.size(26.dp))
+                    1 -> KnobIcon(TextMain, Modifier.size(26.dp))
+                    5 -> LineIcon(com.composables.icons.lucide.Lucide.KeyboardMusic, TextMain, Modifier.size(26.dp))
+                    else -> ExpPedalIcon(i - 1, TextMain, Modifier.size(26.dp))
+                }
                 Spacer(Modifier.width(16.dp))
                 Text(title, color = TextMain, fontSize = 17.sp, modifier = Modifier.weight(1f))
                 ChevronIcon(false, TextMain, Modifier.size(16.dp))
@@ -130,48 +130,70 @@ private fun fsLabel(s: UiState, p: PresetDump, vm: AmperoViewModel, fs: Int): St
     return if (f == FsFunctions.OFF) "OFF" else FsFunctions.name(f)
 }
 
+/** Tabs with a gold underline under the selected one (FS 1.., Para 1.., Target1..), like the Stage app. */
+@Composable
+internal fun UnderlineTabs(labels: List<String>, selected: Int, onSelect: (Int) -> Unit) {
+    Row(Modifier.fillMaxWidth().padding(top = 12.dp)) {
+        labels.forEachIndexed { i, l ->
+            Column(Modifier.weight(1f).clickable { onSelect(i) }, horizontalAlignment = Alignment.CenterHorizontally) {
+                Text(l, color = if (i == selected) TextMain else Dim, fontSize = 18.sp, maxLines = 1,
+                    modifier = Modifier.padding(vertical = 10.dp))
+                Box(Modifier.fillMaxWidth().height(2.dp).background(if (i == selected) Gold else Color.Transparent))
+            }
+        }
+    }
+}
+
+/** Effect-slot cell: square on the left, a large curve at the bottom right (as on the Stage app). */
+private val SlotCellShape = RoundedCornerShape(topStart = 4.dp, topEnd = 10.dp, bottomEnd = 18.dp, bottomStart = 4.dp)
+private val CellBorder = Color(0xFF3A3A40)
+
 @Composable
 private fun FootswitchTab(s: UiState, p: PresetDump, vm: AmperoViewModel) {
     var fs by rememberSaveable { mutableIntStateOf(0) }
-    val enabled = true
-    IndexChips((0 until 4).map { "${it + 1}  ${fsLabel(s, p, vm, it)}" }, fs) { fs = it }
+    UnderlineTabs((0 until PresetDump.FOOTSWITCHES).map { "FS ${it + 1}" }, fs) { fs = it }
+    Spacer(Modifier.height(18.dp))
     val f = p.footswitch(fs)
-    val ctrl = FsFunctions.ctrlIndex(f)
-    SectionLabel("Effect Slot ${fs + 1}")
-    for (row in 0 until 2) {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            for (col in 0 until 6) {
-                val pos = row * 6 + col
-                val name = slotName(s, p, vm, pos)
-                val on = ctrl == fs && p.ctrlSlots(fs)[pos]
-                Box(Modifier.weight(1f).height(40.dp).clip(RoundedCornerShape(3.dp)).background(if (on) Color(0xFF3A2F1A) else Panel)
-                    .border(1.dp, if (on) Gold else Color.Transparent, RoundedCornerShape(3.dp))
-                    .clickable(enabled = enabled && name != null) { vm.toggleCtrlSlot(fs, pos) }, contentAlignment = Alignment.Center) {
-                    if (name == null) PlusIcon(Dim, Modifier.size(14.dp))
-                    else Text(short(name), color = if (on) Gold else TextMain, fontSize = 11.sp, maxLines = 1)
+    val slotMode = FsFunctions.ctrlIndex(f) == fs
+    // "Effect Slot n": the footswitch turns the chosen blocks on/off; selected when the box is gold
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(6.dp)).border(1.dp, if (slotMode) Gold else CellBorder, RoundedCornerShape(6.dp))
+        .clickable { if (!slotMode) vm.setFootswitch(fs, FsFunctions.ctrl(fs)) }.padding(10.dp)) {
+        Text("Effect Slot ${fs + 1}", color = if (slotMode) Gold else Dim, fontSize = 18.sp, modifier = Modifier.padding(start = 8.dp, bottom = 8.dp))
+        for (row in 0 until 2) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                for (col in 0 until 6) {
+                    val pos = row * 6 + col
+                    val name = slotName(s, p, vm, pos)
+                    val on = slotMode && p.ctrlSlots(fs)[pos]
+                    Box(Modifier.weight(1f).height(38.dp).clip(SlotCellShape).border(1.dp, if (on) Gold else CellBorder, SlotCellShape)
+                        .background(if (on) Color(0x22D9A85B) else Color.Transparent)
+                        .clickable(enabled = name != null) { vm.toggleCtrlSlot(fs, pos) }, contentAlignment = Alignment.Center) {
+                        if (name == null) PlusIcon(TextMain, Modifier.size(16.dp))
+                        else Text(short(name), color = if (on) Gold else TextMain, fontSize = 11.sp, maxLines = 1)
+                    }
                 }
             }
+            if (row == 0) Spacer(Modifier.height(8.dp))
         }
-        Spacer(Modifier.height(6.dp))
     }
-    SectionLabel(tr("Função"))
-    FsFunctions.PATCH_OPTIONS.chunked(3).forEach { row ->
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+    Spacer(Modifier.height(24.dp))
+    FsFunctions.PATCH_OPTIONS.chunked(5).forEach { row ->
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             row.forEach { code ->
                 val sel = f == code
-                Box(Modifier.weight(1f).height(40.dp).clip(RoundedCornerShape(3.dp)).background(Panel)
-                    .clickable(enabled = enabled) { vm.setFootswitch(fs, code) }, contentAlignment = Alignment.Center) {
-                    Text(if (code == FsFunctions.OFF) "OFF" else FsFunctions.name(code), color = if (sel) Gold else TextMain, fontSize = 13.sp)
-                    if (sel) GoldBrackets(Modifier.matchParentSize(), len = 6f)
+                Box(Modifier.weight(1f).height(50.dp).clip(RoundedCornerShape(4.dp)).border(1.5.dp, if (sel) Gold else CellBorder, RoundedCornerShape(4.dp))
+                    .clickable { vm.setFootswitch(fs, code) }, contentAlignment = Alignment.Center) {
+                    Text(if (code == FsFunctions.OFF) "Off" else FsFunctions.name(code), color = if (sel) Gold else Dim, fontSize = 14.sp,
+                        maxLines = 1, softWrap = false, overflow = TextOverflow.Visible, textAlign = TextAlign.Center)
                 }
             }
-            repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
+            repeat(5 - row.size) { Spacer(Modifier.weight(1f)) }
         }
-        Spacer(Modifier.height(6.dp))
+        Spacer(Modifier.height(10.dp))
     }
     if (FsFunctions.hasMidi(f)) {
         SectionLabel("MIDI")
-        for (m in 0 until 3) MidiRow(m + 1, p.midi(fs, m), enabled) { vm.setFsMidi(fs, m, it) }
+        for (m in 0 until 3) MidiRow(m + 1, p.midi(fs, m), true) { vm.setFsMidi(fs, m, it) }
     }
 }
 
@@ -222,9 +244,27 @@ private fun TargetAndParam(
     onTarget: (Int) -> Unit, onParam: (Int) -> Unit,
 ) {
     val opts = targetOptions(p, extras)
-    val sel = opts.indexOfFirst { it.first == target }.coerceAtLeast(0)
-    PickerRow("Slot/Func", opts.map { it.second }, sel, true) { onTarget(opts[it].first) }
-    Divider()
+    // Stage-style list in an outlined box: icon + name, selected one gold with corner brackets
+    Column(Modifier.fillMaxWidth().padding(top = 16.dp).border(1.dp, Color(0xFF3A3A40), RoundedCornerShape(4.dp)).padding(vertical = 10.dp, horizontal = 12.dp)) {
+        opts.forEach { (code, name) ->
+            val sel = code == target
+            Box(Modifier.fillMaxWidth().height(60.dp).clickable { onTarget(code) }, contentAlignment = Alignment.CenterStart) {
+                Row(Modifier.padding(start = 40.dp), verticalAlignment = Alignment.CenterVertically) {
+                    val c = if (sel) Gold else TextMain
+                    when {
+                        code < 0 -> CloseIcon(Dim, Modifier.size(24.dp))
+                        code == 12 -> SpeakerIcon(c, Modifier.size(26.dp))
+                        code == 13 -> MetronomeIcon(c, Modifier.size(26.dp))
+                        code >= 14 -> KnobIcon(c, Modifier.size(26.dp))
+                        else -> ModuleIcon(com.renatovalentim.amperousb.protocol.Modules.name(p.module(p.slotAt(code))), c, Modifier.size(26.dp))
+                    }
+                    Spacer(Modifier.width(16.dp))
+                    Text(if (code < 0) "Off" else name, color = c, fontSize = 18.sp)
+                }
+                if (sel) GoldBrackets(Modifier.matchParentSize(), len = 8f)
+            }
+        }
+    }
     if (target in 0 until PresetDump.SLOTS) {
         val slot = p.slotAt(target)
         val alg = vm.catalog[p.slotCode(slot)]
@@ -244,8 +284,7 @@ private fun QuickAccessTab(s: UiState, p: PresetDump, vm: AmperoViewModel) {
         val r = p.routing
         if (r.input(1) != 5 && r.input(1) != 6) add(15 to "Input Level B")
     }
-    val label = { i: Int -> targetOptions(p, extras).firstOrNull { it.first == p.quickTarget(i) }?.second ?: "OFF" }
-    IndexChips((0 until 3).map { trf("Para %d", it + 1) + "\n" + label(it) }, knob) { knob = it }
+    UnderlineTabs((0 until 3).map { "Para ${it + 1}" }, knob) { knob = it }
     TargetAndParam(s, p, vm, p.quickTarget(knob), p.quickParam(knob), extras,
         onTarget = { vm.setQuickTarget(knob, it) }, onParam = { vm.setQuickParam(knob, it) })
 }
@@ -260,8 +299,7 @@ private fun PatchMidiTab(p: PresetDump, vm: AmperoViewModel, enabled: Boolean) {
 private fun ExpTab(exp: Int, s: UiState, p: PresetDump, vm: AmperoViewModel) {
     var target by rememberSaveable(exp) { mutableIntStateOf(0) }
     val extras = listOf(12 to "Patch Volume", 13 to "Patch Tempo")
-    val label = { i: Int -> targetOptions(p, extras).firstOrNull { it.first == p.expTarget(exp, i) }?.second ?: "OFF" }
-    IndexChips((0 until 4).map { "Target ${it + 1}\n${label(it)}" }, target) { target = it }
+    UnderlineTabs((0 until 4).map { "Target${it + 1}" }, target) { target = it }
     val obj = p.expTarget(exp, target)
     TargetAndParam(s, p, vm, obj, p.expParam(exp, target), extras,
         onTarget = { vm.setExpTarget(exp, target, it) }, onParam = { vm.setExpParam(exp, target, it) })
