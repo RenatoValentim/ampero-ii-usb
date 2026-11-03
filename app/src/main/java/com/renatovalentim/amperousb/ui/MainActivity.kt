@@ -94,7 +94,7 @@ fun AppScreen(vm: AmperoViewModel) {
         s.toast?.let { Toast.makeText(ctx.applicationContext, it, Toast.LENGTH_SHORT).show(); vm.toast(null) }
     }
     // a TONE3000 tone with several captures: the site's Select always hands back the whole tone, so the choice is made here
-    s.t3k?.let { AuditionDialog(it, onTry = vm::auditionTry, onKeep = vm::auditionKeep, onCancel = vm::auditionCancel) }
+    s.t3k?.let { AuditionDialog(it, s.namNames, onTry = vm::auditionTry, onSave = vm::auditionSaveTo, onFinish = vm::auditionFinish) }
     Box(Modifier.fillMaxSize().background(Bg)) {
         DottedBackground()
         Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {

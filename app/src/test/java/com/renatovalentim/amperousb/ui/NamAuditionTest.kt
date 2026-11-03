@@ -45,4 +45,33 @@ class NamAuditionTest {
         p.setSlot(p.slotAt(1), Modules.NAMES.indexOf("DRV"), -1)
         assertEquals(1, NamAudition.target(p, nam)!!.pos)
     }
+
+    @Test fun endOfRoundLeavesTheTestSlotRight() {
+        // nothing saved in the test slot: it goes back to what it had (or empty)
+        assertEquals(NamAudition.End.RESTORE_BACKUP, NamAudition.finish(null, 3, hasBackup = true))
+        assertEquals(NamAudition.End.CLEAR, NamAudition.finish(null, 3, hasBackup = false))
+        // saved there and still loaded: leave it; saved there but another one tried afterwards: load the saved one again
+        assertEquals(NamAudition.End.LEAVE, NamAudition.finish(2, 2, hasBackup = true))
+        assertEquals(NamAudition.End.RELOAD_KEPT, NamAudition.finish(2, 5, hasBackup = false))
+    }
+
+    @Test fun overwritingAKeptNamAsksFirst() {
+        val names: List<String> = List(30) { "NAM ${it + 1}" }.toMutableList().also { it[7] = "Meu Plexi"; it[0] = "KD-EV53 (testing)" }
+        assertFalse(NamAudition.needsConfirm(names, 4, emptyMap(), 0, null))       // empty slot
+        assertTrue(NamAudition.needsConfirm(names, 7, emptyMap(), 0, null))        // someone's NAM
+        assertFalse(NamAudition.needsConfirm(names, 7, mapOf(7 to 1), 0, null))    // saved by this round already
+        assertFalse(NamAudition.needsConfirm(names, 0, emptyMap(), 0, null))       // test slot that was empty
+        assertTrue(NamAudition.needsConfirm(names, 0, emptyMap(), 0, "Antigo"))    // test slot held a NAM before
+        assertEquals("Antigo", NamAudition.replacedName(names, 0, 0, "Antigo"))
+        assertEquals("Meu Plexi", NamAudition.replacedName(names, 7, 0, "Antigo"))
+    }
+
+    @Test fun slotPickerLabels() {
+        val names: List<String> = List(30) { "NAM ${it + 1}" }.toMutableList().also { it[7] = "Meu Plexi" }
+        val ui = T3kAuditionUi(listOf("A", "B"), slot = 2, current = 1, busy = false, saved = mapOf(9 to 0))
+        assertEquals("1 · vazio", NamAuditionText.slotLabel(0, names, ui))
+        assertEquals("3 · em teste", NamAuditionText.slotLabel(2, names, ui))
+        assertEquals("8 · Meu Plexi", NamAuditionText.slotLabel(7, names, ui))
+        assertEquals("10 · A", NamAuditionText.slotLabel(9, names, ui))
+    }
 }
