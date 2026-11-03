@@ -1,6 +1,5 @@
 package com.renatovalentim.amperousb.ui
 
-import com.renatovalentim.amperousb.i18n.trf
 import android.os.Bundle
 import android.widget.Toast
 import androidx.activity.ComponentActivity
@@ -95,9 +94,7 @@ fun AppScreen(vm: AmperoViewModel) {
         s.toast?.let { Toast.makeText(ctx.applicationContext, it, Toast.LENGTH_SHORT).show(); vm.toast(null) }
     }
     // a TONE3000 tone with several captures: the site's Select always hands back the whole tone, so the choice is made here
-    s.t3kChoices?.let { names ->
-        ChoiceDialog(trf("Escolha a captura (%d)", names.size), names, -1, onDismiss = { vm.tone3000Choose(null) }) { vm.tone3000Choose(it) }
-    }
+    s.t3k?.let { AuditionDialog(it, onTry = vm::auditionTry, onKeep = vm::auditionKeep, onCancel = vm::auditionCancel) }
     Box(Modifier.fillMaxSize().background(Bg)) {
         DottedBackground()
         Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {

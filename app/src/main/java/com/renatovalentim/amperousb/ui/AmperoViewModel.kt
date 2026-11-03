@@ -86,8 +86,8 @@ data class UiState(
     val namNames: List<String> = emptyList(),
     /** Last Sound Clone / NAM read back from the pedal, waiting to be saved as a file. */
     val export: com.renatovalentim.amperousb.protocol.ModelExport? = null,
-    /** Names of the captures of the tone picked on TONE3000, waiting for the user to choose one. */
-    val t3kChoices: List<String>? = null,
+    /** Captures of the tone picked on TONE3000 being tried on the pedal before one is kept. */
+    val t3k: T3kAuditionUi? = null,
     val clipboard: SlotClip? = null,
     val toast: String? = null,
 ) {
@@ -546,48 +546,131 @@ class AmperoViewModel(app: Application) : AndroidViewModel(app), AmperoConnectio
         toast(tr("Baixando do TONE3000…"))
         t3kWork {
             val session = com.renatovalentim.amperousb.cloud.tone3000Login(http, clientId, verifier, cb.code, cb.toneId)
-            if (session.models.size == 1) t3kSend(http, session, session.models[0], slot)
-            else {
-                // several captures in the tone: let the user choose instead of always taking the first
-                if (!cleared) main.post { if (!cleared) { t3kPending = Triple(session, slot, http); _state.update { it.copy(t3kChoices = session.models.map { m -> m.name.ifBlank { "TONE3000" } }) } } }
-                null
-            }
+            if (!cleared) main.post { if (!cleared) auditionStart(session, slot, http) }
+            null
         }
     }
 
-    private var t3kPending: Triple<com.renatovalentim.amperousb.cloud.Tone3000Session, Int, com.renatovalentim.amperousb.cloud.Http>? = null
+    // ------------------------------------------------------------------ TONE3000 audition
+    // Every capture of the tone can be tried on the pedal before keeping one: the chosen NAM slot is
+    // backed up, each tap loads that capture into it and points the current patch at it (unsaved), so the
+    // user plays through it; "Usar esta" keeps it, "Cancelar" puts the slot (and the patch) back.
 
-    /** Capture chosen in the list (index), or null when the list was dismissed. */
-    fun tone3000Choose(index: Int?) {
-        val p = t3kPending
-        t3kPending = null
-        _state.update { it.copy(t3kChoices = null) }
-        if (p == null) return
-        val (session, slot, http) = p
-        val model = index?.let { session.models.getOrNull(it) }
-        if (model == null) { toast(tr("Seleção no TONE3000 cancelada")); return }
-        toast(tr("Baixando do TONE3000…"))
-        t3kWork { t3kSend(http, session, model, slot) }
+    private class Audition(
+        val session: com.renatovalentim.amperousb.cloud.Tone3000Session, val slot: Int,
+        val http: com.renatovalentim.amperousb.cloud.Http, val wasEmpty: Boolean,
+    ) {
+        var backup: com.renatovalentim.amperousb.protocol.ModelExport? = null
+        var placedPos: Int? = null
+        val files = HashMap<Int, ByteArray>() // downloaded captures, so going back to one is instant
+        var generation = 0
+    }
+    private var audition: Audition? = null
+
+    private fun auditionStart(session: com.renatovalentim.amperousb.cloud.Tone3000Session, slot: Int, http: com.renatovalentim.amperousb.cloud.Http) {
+        val wasEmpty = NamAudition.slotIsEmpty(_state.value.namNames, slot)
+        val a = Audition(session, slot, http, wasEmpty)
+        audition = a
+        val names = session.models.map { it.name.ifBlank { "TONE3000" } }
+        _state.update { it.copy(t3k = T3kAuditionUi(names, slot, current = null, busy = !wasEmpty)) }
+        if (!wasEmpty) {
+            // the slot already holds a NAM: read it back first, so "Cancelar" can restore it
+            if (!send(Commands.requestNamExport(slot))) { auditionAbort(tr("Pedaleira desconectada")); return }
+            main.postDelayed({ if (audition === a && a.backup == null) auditionAbort(tr("Não foi possível ler o NAM atual do slot; nada foi alterado")) }, 6000)
+        }
     }
 
-    private fun t3kSend(http: com.renatovalentim.amperousb.cloud.Http, session: com.renatovalentim.amperousb.cloud.Tone3000Session,
-                        model: com.renatovalentim.amperousb.cloud.Tone3000.Model, slot: Int): String {
-        val file = com.renatovalentim.amperousb.cloud.tone3000Fetch(http, session, model)
-        val name = model.name.ifBlank { "TONE3000" }
-        val frames = namImportFrames(slot, "$name.nam", file)
-        if (!cleared) main.post { if (!cleared && send(frames)) main.postDelayed({ requestNamNames() }, 1500) }
-        return trf("NAM \"%s\" enviado para o slot %d", name, slot + 1)
+    /** NAM read back while auditioning: it is the backup, not a file to save. Returns true when consumed. */
+    private fun auditionBackup(e: com.renatovalentim.amperousb.protocol.ModelExport): Boolean {
+        val a = audition ?: return false
+        if (a.wasEmpty || a.backup != null || e.slot != a.slot) return false
+        a.backup = e
+        _state.update { s -> s.copy(t3k = s.t3k?.copy(busy = false)) }
+        return true
+    }
+
+    private fun auditionAbort(msg: String) {
+        audition = null
+        _state.update { it.copy(t3k = null) }
+        toast(msg)
+    }
+
+    /** Tap on a capture: download (once), load into the slot and make the current patch play it. */
+    fun auditionTry(index: Int) {
+        val a = audition ?: return
+        val ui = _state.value.t3k ?: return
+        if (ui.busy || index !in a.session.models.indices) return
+        val gen = ++a.generation
+        _state.update { s -> s.copy(t3k = s.t3k?.copy(current = index, busy = true)) }
+        val model = a.session.models[index]
+        t3kWork(onFail = { if (audition === a && gen == a.generation) _state.update { s -> s.copy(t3k = s.t3k?.copy(busy = false)) } }) {
+            val file = a.files[index] ?: com.renatovalentim.amperousb.cloud.tone3000Fetch(a.http, a.session, model).also { a.files[index] = it }
+            val frames = namImportFrames(a.slot, "${model.name.ifBlank { "TONE3000" }}.nam", file)
+            if (!cleared) main.post {
+                if (cleared || audition !== a || gen != a.generation) return@post
+                if (!send(frames)) { auditionAbort(tr("Pedaleira desconectada")); return@post }
+                // the pedal needs the import to finish before the block reloads the model
+                main.postDelayed({
+                    if (audition !== a || gen != a.generation) return@postDelayed
+                    val msg = auditionPoint(a)
+                    _state.update { s -> s.copy(t3k = s.t3k?.copy(busy = false)) }
+                    requestNamNames()
+                    msg?.let { toast(it) }
+                }, 1500)
+            }
+            null
+        }
+    }
+
+    /** Points a NAM block of the current patch at the slot (placing one if needed); returns a message on failure. */
+    private fun auditionPoint(a: Audition): String? {
+        val s = _state.value
+        val p = s.preset ?: return tr("Abra um patch para ouvir a captura")
+        val code = UserModels.NAM_BASE + a.slot
+        val alg = catalog[code] ?: return null
+        val module = Modules.byteFor(alg.module, code)
+        val target = NamAudition.target(p, module) ?: return tr("Sem posição livre no patch para um bloco NAM")
+        val slot = p.slotAt(target.pos)
+        if (!edit(Commands.setAlgorithm(slot, module, code, true))) return tr("Pedaleira desconectada")
+        if (target.place && a.placedPos == null) a.placedPos = target.pos
+        p.setSlot(slot, module, code)
+        if (target.place) { alg.widgets.forEach { w -> p.setParamAllScenes(slot, w.id, w.default) }; p.setOn(0, slot, true) }
+        _state.update { it.copy(selectedPos = target.pos, edited = true, presetVersion = it.presetVersion + 1) }
+        return null
+    }
+
+    /** "Usar esta": the slot keeps the capture being played. */
+    fun auditionKeep() {
+        val a = audition ?: return
+        val i = _state.value.t3k?.current ?: return
+        audition = null
+        _state.update { it.copy(t3k = null) }
+        toast(trf("NAM \"%s\" salvo no slot %d", a.session.models[i].name.ifBlank { "TONE3000" }, a.slot + 1))
+    }
+
+    /** "Cancelar": the slot goes back to what it had (or empty) and a block placed for listening is removed. */
+    fun auditionCancel() {
+        val a = audition ?: return
+        audition = null
+        _state.update { it.copy(t3k = null) }
+        if (a.generation == 0) { toast(tr("Seleção no TONE3000 cancelada")); return } // nothing was loaded yet
+        val b = a.backup
+        val ok = if (b != null) send(Commands.importNam(a.slot, b.name, b.file)) else send(Commands.deleteNam(a.slot))
+        a.placedPos?.let { clearPos(it) }
+        main.postDelayed({ requestNamNames() }, 1500)
+        toast(if (ok) tr("Slot NAM restaurado") else tr("Pedaleira desconectada"))
     }
 
     /** Runs network work off the main thread; a non-null result (or error) is shown as a toast. */
-    private fun t3kWork(block: () -> String?) {
+    private fun t3kWork(onFail: () -> Unit = {}, block: () -> String?) {
         Thread {
-            val msg = try { block() }
+            var failed = true
+            val msg = try { block().also { failed = false } }
             catch (e: com.renatovalentim.amperousb.cloud.Tone3000.Tone3000Exception) { e.message }
             catch (e: com.renatovalentim.amperousb.protocol.NamConverter.NamException) { e.message }
             catch (e: com.renatovalentim.amperousb.protocol.ToneCatch.ToneException) { e.message }
             catch (e: java.io.IOException) { tr("Sem conexão com o TONE3000") }
-            if (msg != null && !cleared) main.post { if (!cleared) toast(msg) }
+            if (!cleared) main.post { if (!cleared) { if (failed) onFail(); if (msg != null) toast(msg) } }
         }.start()
     }
     fun importNam(slot: Int, fileName: String, file: ByteArray): String? {
@@ -829,7 +912,7 @@ class AmperoViewModel(app: Application) : AndroidViewModel(app), AmperoConnectio
             }
             Commands.TONE_NAMES -> _state.update { s -> s.copy(toneNames = Commands.parseToneNames(d)) }
             Commands.TONE_TOTAL -> com.renatovalentim.amperousb.protocol.ModelExchange.parse(d, false)?.let { e -> _state.update { it.copy(export = e) } }
-            Commands.NAM_TOTAL -> com.renatovalentim.amperousb.protocol.ModelExchange.parse(d, true)?.let { e -> _state.update { it.copy(export = e) } }
+            Commands.NAM_TOTAL -> com.renatovalentim.amperousb.protocol.ModelExchange.parse(d, true)?.let { e -> if (!auditionBackup(e)) _state.update { it.copy(export = e) } }
             Commands.NAM_NAMES -> _state.update { s -> s.copy(namNames = Commands.parseNamNames(d)) }
             Commands.DRUM -> if (d.size >= 6) _state.update {
                 it.copy(drum = DrumState(playing = u8(5) == 1, bpm = msg.u16(2), volume = u8(1), sync = u8(0) == 1, style = u8(4)))
@@ -912,6 +995,23 @@ class AmperoViewModel(app: Application) : AndroidViewModel(app), AmperoConnectio
 fun positionLabel(pos: Int): String = if (pos < 6) "A${pos + 1}" else "B${pos - 5}"
 
 /** A .nam (JSON) is converted to the pedal's native blob first; a .bman exported from the pedal goes as is. */
+/** Audition list: capture names, the NAM slot used, the capture loaded now and whether work is running. */
+data class T3kAuditionUi(val names: List<String>, val slot: Int, val current: Int?, val busy: Boolean)
+
+/** Pure decisions of the TONE3000 audition (tested without a pedal). */
+object NamAudition {
+    class Target(val pos: Int, val place: Boolean)
+
+    /** An unused NAM slot reads back as the default "NAM n" name (see Commands.parseNamNames). */
+    fun slotIsEmpty(namNames: List<String>, slot: Int): Boolean = namNames.getOrNull(slot)?.let { it == "NAM ${slot + 1}" } ?: true
+
+    /** First NAM block of the patch (any slot), else the first free position (a block is placed there), else null. */
+    fun target(p: PresetDump, namModule: Int): Target? {
+        (0 until PresetDump.SLOTS).firstOrNull { pos -> p.slotAt(pos).let { !p.isEmpty(it) && p.module(it) == namModule } }?.let { return Target(it, false) }
+        return (0 until PresetDump.SLOTS).firstOrNull { pos -> p.isEmpty(p.slotAt(pos)) }?.let { Target(it, true) }
+    }
+}
+
 internal fun namImportFrames(slot: Int, fileName: String, file: ByteArray): List<ByteArray> {
     val clean = com.renatovalentim.amperousb.protocol.ToneCatch.cleanName(fileName)
     if (!com.renatovalentim.amperousb.protocol.NamConverter.looksLikeNam(file)) return Commands.importNam(slot, clean, file)
