@@ -70,7 +70,7 @@ import kotlin.math.roundToInt
 import kotlin.math.sin
 
 @Composable
-fun EditorScreen(s: UiState, vm: AmperoViewModel, openPatches: () -> Unit, openFxSelect: (Int) -> Unit) {
+fun EditorScreen(s: UiState, vm: AmperoViewModel, openPatches: () -> Unit, openFxSelect: (Int) -> Unit, openSettings: (Int) -> Unit = {}) {
     var tab by rememberSaveable { mutableIntStateOf(0) }
     var showSave by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
@@ -88,7 +88,7 @@ fun EditorScreen(s: UiState, vm: AmperoViewModel, openPatches: () -> Unit, openF
                 Text("Save", color = TextMain, fontSize = 16.sp)
             }
         }
-        if (tab == 0) EditTab(s, vm, openFxSelect) else PatchSettingsTab(s, vm)
+        if (tab == 0) EditTab(s, vm, openFxSelect) else PatchSettingsTab(s, vm, openSettings)
         Spacer(Modifier.height(20.dp))
     }
     if (showSave && s.preset != null) SaveDialog(s, vm) { showSave = false }

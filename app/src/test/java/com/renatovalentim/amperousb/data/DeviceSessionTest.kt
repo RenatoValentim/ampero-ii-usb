@@ -42,3 +42,9 @@ class CloudTabsTest {
         assertEquals(listOf("Patch", "Clone", "NAM", "IR", "My"), com.renatovalentim.amperousb.ui.CLOUD_TABS)
     }
 }
+
+class SettingsPagesTest {
+    @Test fun settingsListFollowsTheStageApp() {
+        assertEquals(listOf("FS Settings", "Quick Access Para", "EXP 1", "EXP 2", "EXP 3", "Patch MIDI"), com.renatovalentim.amperousb.ui.SETTINGS_PAGES)
+    }
+}

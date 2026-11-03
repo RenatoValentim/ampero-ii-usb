@@ -82,6 +82,7 @@ fun AppScreen(vm: AmperoViewModel) {
     var tab by rememberSaveable { mutableIntStateOf(0) }
     var fxPos by rememberSaveable { mutableStateOf<Int?>(null) }
     var patches by rememberSaveable { mutableStateOf(false) }
+    var settingsPage by rememberSaveable { mutableStateOf<Int?>(null) }
     val ctx = LocalContext.current
     LaunchedEffect(s.toast) {
         s.toast?.let { Toast.makeText(ctx, it, Toast.LENGTH_SHORT).show(); vm.toast(null) }
@@ -93,12 +94,13 @@ fun AppScreen(vm: AmperoViewModel) {
                 val pos = fxPos
                 when {
                     pos != null -> FxSelectScreen(pos, s, vm) { fxPos = null }
+                    settingsPage != null -> PatchSettingsPage(settingsPage!!, s, vm) { settingsPage = null }
                     patches -> {
                         BackHandler { patches = false }
                         PatchesScreen(s, vm, onPicked = { patches = false })
                     }
                     else -> when (tab) {
-                        0 -> EditorScreen(s, vm, openPatches = { patches = true }, openFxSelect = { fxPos = it })
+                        0 -> EditorScreen(s, vm, openPatches = { patches = true }, openFxSelect = { fxPos = it }, openSettings = { settingsPage = it })
                         1 -> CloudScreen(s, vm, onPicked = { tab = 0 })
                         2 -> DrumScreen(s, vm)
                         3 -> GlobalScreen(s, vm)
@@ -106,7 +108,7 @@ fun AppScreen(vm: AmperoViewModel) {
                     }
                 }
             }
-            if (fxPos == null && !patches) BottomBar(tab) { tab = it }
+            if (fxPos == null && !patches && settingsPage == null) BottomBar(tab) { tab = it }
         }
     }
 }

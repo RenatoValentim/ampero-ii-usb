@@ -1,5 +1,9 @@
 package com.renatovalentim.amperousb.ui
 
+import com.composables.icons.lucide.*
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.shape.CutCornerShape
 import com.renatovalentim.amperousb.i18n.tr
 import com.renatovalentim.amperousb.i18n.trf
 import androidx.compose.foundation.background
@@ -41,29 +45,52 @@ import com.renatovalentim.amperousb.protocol.MidiMsg
 import com.renatovalentim.amperousb.protocol.PresetDump
 import kotlin.math.roundToInt
 
-private val SETTINGS_TABS = listOf("Footswitch", "Quick Access", "Patch MIDI", "EXP1", "EXP2", "EXP3")
+/** Pages of the patch "Settings" tab, in the Stage app's order (Patch MIDI is an extra of this app). */
+internal val SETTINGS_PAGES: List<String> = listOf("FS Settings", "Quick Access Para", "EXP 1", "EXP 2", "EXP 3", "Patch MIDI")
+private val SETTINGS_TITLES: List<String> = listOf("FS Settings", "Quick Access Para", "EXP1 Settings", "EXP2 Settings", "EXP3 Settings", "Patch MIDI")
 
+/** "Settings" tab: one row per page, like the Stage app; each row opens its page full screen. */
 @Composable
-fun PatchSettingsTab(s: UiState, vm: AmperoViewModel) {
-    val p = s.preset
-    if (p == null) {
-        Text(tr("Carregando patch…"), color = Dim, modifier = Modifier.padding(24.dp)); return
-    }
-    var tab by rememberSaveable { mutableIntStateOf(0) }
-    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 6.dp)) {
-        SETTINGS_TABS.forEachIndexed { i, t ->
-            Box(Modifier.padding(4.dp).clip(RoundedCornerShape(3.dp)).background(if (i == tab) PanelHi else Panel)
-                .clickable { tab = i }.padding(horizontal = 12.dp, vertical = 8.dp)) {
-                Text(t, color = if (i == tab) Gold else TextMain, fontSize = 14.sp)
+fun PatchSettingsTab(s: UiState, vm: AmperoViewModel, openPage: (Int) -> Unit) {
+    Column(Modifier.fillMaxWidth().padding(top = 8.dp)) {
+        SETTINGS_PAGES.forEachIndexed { i, title ->
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 5.dp).height(56.dp)
+                    .clip(CutCornerShape(bottomEnd = 18.dp)).border(1.dp, Color(0xFF2A2A2F), CutCornerShape(bottomEnd = 18.dp))
+                    .clickable { openPage(i) }.padding(horizontal = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                LineIcon(when (i) {
+                    0 -> com.composables.icons.lucide.Lucide.Stamp
+                    1 -> com.composables.icons.lucide.Lucide.CircleGauge
+                    5 -> com.composables.icons.lucide.Lucide.KeyboardMusic
+                    else -> com.composables.icons.lucide.Lucide.Footprints
+                }, TextMain, Modifier.size(24.dp))
+                Spacer(Modifier.width(16.dp))
+                Text(title, color = TextMain, fontSize = 17.sp, modifier = Modifier.weight(1f))
+                ChevronIcon(false, TextMain, Modifier.size(16.dp))
             }
         }
     }
-    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
-        when (tab) {
-            0 -> FootswitchTab(s, p, vm)
-            1 -> QuickAccessTab(s, p, vm)
-            2 -> PatchMidiTab(p, vm, true)
-            else -> ExpTab(tab - 3, s, p, vm)
+}
+
+/** One settings page, full screen with a back arrow (the bottom bar is hidden, as in the Stage app). */
+@Composable
+fun PatchSettingsPage(page: Int, s: UiState, vm: AmperoViewModel, onBack: () -> Unit) {
+    androidx.activity.compose.BackHandler(onBack = onBack)
+    Column(Modifier.fillMaxSize()) {
+        ScreenTitle(SETTINGS_TITLES.getOrElse(page) { "" }, onBack = onBack)
+        Divider()
+        val p = s.preset
+        if (p == null) { Text(tr("Carregando patch…"), color = Dim, modifier = Modifier.padding(24.dp)); return }
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)) {
+            when (page) {
+                0 -> FootswitchTab(s, p, vm)
+                1 -> QuickAccessTab(s, p, vm)
+                5 -> PatchMidiTab(p, vm, true)
+                else -> ExpTab(page - 2, s, p, vm)
+            }
+            Spacer(Modifier.height(24.dp))
         }
     }
 }
