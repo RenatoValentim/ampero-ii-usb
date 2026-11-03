@@ -125,9 +125,9 @@ private fun BottomBar(selected: Int, onSelect: (Int) -> Unit) {
                 Modifier.weight(1f).clickable { onSelect(i) }.padding(vertical = 3.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                NavIcon(i, c, Modifier.size(22.dp))
+                NavIcon(i, c, Modifier.size(28.dp))
                 Spacer(Modifier.height(3.dp))
-                Text(label, color = c, fontSize = 10.sp, maxLines = 1)
+                Text(label, color = c, fontSize = 13.sp, maxLines = 1)
             }
         }
     }

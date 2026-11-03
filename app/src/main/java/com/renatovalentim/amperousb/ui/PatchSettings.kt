@@ -61,10 +61,10 @@ fun PatchSettingsTab(s: UiState, vm: AmperoViewModel, openPage: (Int) -> Unit) {
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 when (i) {
-                    0 -> FootswitchIcon(TextMain, Modifier.size(26.dp))
-                    1 -> KnobIcon(TextMain, Modifier.size(26.dp))
-                    5 -> LineIcon(com.composables.icons.lucide.Lucide.KeyboardMusic, TextMain, Modifier.size(26.dp))
-                    else -> ExpPedalIcon(i - 1, TextMain, Modifier.size(26.dp))
+                    0 -> FootswitchIcon(TextMain, Modifier.size(24.dp))
+                    1 -> KnobIcon(TextMain, Modifier.size(24.dp))
+                    5 -> LineIcon(com.composables.icons.lucide.Lucide.KeyboardMusic, TextMain, Modifier.size(24.dp))
+                    else -> ExpPedalIcon(i - 1, TextMain, Modifier.size(24.dp))
                 }
                 Spacer(Modifier.width(16.dp))
                 Text(title, color = TextMain, fontSize = 17.sp, modifier = Modifier.weight(1f))
@@ -253,10 +253,10 @@ private fun TargetAndParam(
                     val c = if (sel) Gold else TextMain
                     when {
                         code < 0 -> CloseIcon(Dim, Modifier.size(24.dp))
-                        code == 12 -> SpeakerIcon(c, Modifier.size(26.dp))
-                        code == 13 -> MetronomeIcon(c, Modifier.size(26.dp))
-                        code >= 14 -> KnobIcon(c, Modifier.size(26.dp))
-                        else -> ModuleIcon(com.renatovalentim.amperousb.protocol.Modules.name(p.module(p.slotAt(code))), c, Modifier.size(26.dp))
+                        code == 12 -> SpeakerIcon(c, Modifier.size(24.dp))
+                        code == 13 -> MetronomeIcon(c, Modifier.size(24.dp))
+                        code >= 14 -> KnobIcon(c, Modifier.size(24.dp))
+                        else -> ModuleIcon(com.renatovalentim.amperousb.protocol.Modules.name(p.module(p.slotAt(code))), c, Modifier.size(24.dp))
                     }
                     Spacer(Modifier.width(16.dp))
                     Text(if (code < 0) "Off" else name, color = c, fontSize = 18.sp)

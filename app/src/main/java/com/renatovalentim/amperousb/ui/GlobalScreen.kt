@@ -96,7 +96,7 @@ fun GlobalScreen(s: UiState, vm: AmperoViewModel) {
                     .clickable { page = i }.padding(horizontal = 14.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                GlobalIcon(i, TextMain, Modifier.size(26.dp))
+                GlobalIcon(i, TextMain, Modifier.size(24.dp))
                 Spacer(Modifier.width(14.dp))
                 Text(title, color = TextMain, fontSize = 17.sp, modifier = Modifier.weight(1f))
                 ChevronIcon(false, TextMain, Modifier.size(16.dp))

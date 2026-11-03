@@ -27,7 +27,7 @@ import kotlin.math.sin
  */
 
 /** Stroke width (in the 24-unit icon grid) used for every Lucide icon. */
-const val ICON_STROKE: Float = 1.5f
+const val ICON_STROKE: Float = 1.1f
 
 @Composable
 fun Glyph(modifier: Modifier, draw: DrawScope.(Stroke) -> Unit) {
@@ -184,10 +184,11 @@ fun FootswitchIcon(color: Color, modifier: Modifier) = Glyph(modifier) { st ->
     val u = size.minDimension / 24f
     fun r(x0: Float, y0: Float, x1: Float, y1: Float, rad: Float) = drawRoundRect(color, Offset(x0 * u, y0 * u),
         androidx.compose.ui.geometry.Size((x1 - x0) * u, (y1 - y0) * u), androidx.compose.ui.geometry.CornerRadius(rad * u), style = st)
-    r(7.5f, 3f, 16.5f, 8.5f, 1.5f)
-    r(10.5f, 8.5f, 13.5f, 13f, 0.5f)
-    drawLine(color, Offset(5f * u, 14.5f * u), Offset(19f * u, 14.5f * u), st.width, StrokeCap.Round)
-    r(3f, 16.5f, 21f, 21f, 1.5f)
+    r(7.5f, 2.5f, 16.5f, 8f, 1.4f)                       // cap
+    drawLine(color, Offset(9.5f * u, 5.25f * u), Offset(14.5f * u, 5.25f * u), st.width, StrokeCap.Round) // cap ring
+    r(10.5f, 8f, 13.5f, 12.5f, 0.4f)                     // stem
+    r(5f, 12.5f, 19f, 15f, 1.25f)                        // nut
+    r(3f, 16.5f, 21f, 21.5f, 1.4f)                       // base
 }
 
 /** Knob seen from above with its pointer at the top. */
