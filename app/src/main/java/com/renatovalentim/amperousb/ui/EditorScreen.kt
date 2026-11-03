@@ -226,12 +226,14 @@ internal fun EditorTabs(labels: List<String>, position: () -> Float, onSelect: (
             Text(l, color = if (i == near) TextMain else Dim, fontSize = 17.sp, fontWeight = if (i == near) UiSpec.TAB_SELECTED_WEIGHT else FontWeight.Normal,
                 modifier = Modifier.clickable { onSelect(i) }.padding(bottom = 8.dp))
         }
-        Box(Modifier.width(34.dp).height(3.dp).clip(RoundedCornerShape(2.dp)).background(Gold))
+        Box(Modifier.clip(RoundedCornerShape(2.dp)).background(Gold))
     }) { measurables, constraints ->
         val gap = 30.dp.roundToPx()
         val loose = constraints.copy(minWidth = 0, minHeight = 0)
         val texts = measurables.dropLast(1).map { it.measure(loose) }
-        val line = measurables.last().measure(loose)
+        val stretch = stretchFactor(position(), 1.2f)
+        val lineW = (34.dp.toPx() * stretch).roundToInt()
+        val line = measurables.last().measure(androidx.compose.ui.unit.Constraints.fixed(lineW, 3.dp.roundToPx()))
         val xs = texts.runningFold(0) { x, p -> x + p.width + gap }.dropLast(1)
         val w = (xs.lastOrNull() ?: 0) + (texts.lastOrNull()?.width ?: 0)
         val h = (texts.maxOfOrNull { it.height } ?: 0) + line.height

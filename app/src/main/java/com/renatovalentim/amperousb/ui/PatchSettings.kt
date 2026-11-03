@@ -155,7 +155,8 @@ internal fun UnderlineTabs(labels: List<String>, selected: Int, onSelect: (Int) 
                     }
                 }
             }
-            val w = indicator ?: tabW
+            // the underline stretches while it travels and is back to its size on the next tab
+            val w = (indicator ?: tabW) * stretchFactor(pos, if (indicator == null) 0.35f else 0.9f)
             Box(Modifier.offset(x = tabW * pos + (tabW - w) / 2).width(w).height(2.dp).background(Gold))
         }
     }

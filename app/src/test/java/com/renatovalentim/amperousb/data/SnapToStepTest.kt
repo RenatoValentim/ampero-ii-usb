@@ -48,3 +48,13 @@ class TabIndicatorTest {
         org.junit.Assert.assertEquals(0f, com.renatovalentim.amperousb.ui.lerpTab(emptyList(), 1f), 0f)
     }
 }
+
+class TabStretchTest {
+    @org.junit.Test fun underlineStretchesMidwayAndRestsOnTabs() {
+        org.junit.Assert.assertEquals(1f, com.renatovalentim.amperousb.ui.stretchFactor(0f, 1f), 1e-6f)
+        org.junit.Assert.assertEquals(1f, com.renatovalentim.amperousb.ui.stretchFactor(2f, 1f), 1e-6f)
+        org.junit.Assert.assertEquals(2f, com.renatovalentim.amperousb.ui.stretchFactor(0.5f, 1f), 1e-6f)
+        org.junit.Assert.assertEquals(1.5f, com.renatovalentim.amperousb.ui.stretchFactor(1.5f, 0.5f), 1e-6f)
+        org.junit.Assert.assertTrue(com.renatovalentim.amperousb.ui.stretchFactor(0.25f, 1f) in 1.6f..1.8f)
+    }
+}

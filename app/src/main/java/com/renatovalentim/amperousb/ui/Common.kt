@@ -347,3 +347,13 @@ fun lerpTab(starts: List<Float>, position: Float): Float {
     val f = (position - i).coerceIn(0f, 1f)
     return starts[i] + (starts[j] - starts[i]) * f
 }
+
+/**
+ * How much the tab underline stretches during a swipe, like the Stage app: normal size on a tab, longest
+ * half way between two tabs. 1.0 at rest, up to 1 + [amount] in the middle.
+ */
+fun stretchFactor(position: Float, amount: Float): Float {
+    val f = position - kotlin.math.floor(position)
+    return 1f + amount * kotlin.math.sin(Math.PI * f).toFloat()
+}
+
