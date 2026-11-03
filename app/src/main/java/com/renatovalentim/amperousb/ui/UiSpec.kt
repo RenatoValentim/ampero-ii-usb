@@ -32,7 +32,7 @@ object UiSpec {
     val CHEVRON = 16.dp
 
     // menu rows (Settings list, Global list): outlined, cut corner bottom-right
-    val MENU_ROW_HEIGHT = 56.dp
+    val MENU_ROW_HEIGHT = 46.dp
     val MENU_ROW_CUT = 18.dp
     val MENU_ROW_BORDER = Color(0xFF2A2A2F)
     /** Small cut corner of the tool buttons (scene, BPM/volume box, routing). */

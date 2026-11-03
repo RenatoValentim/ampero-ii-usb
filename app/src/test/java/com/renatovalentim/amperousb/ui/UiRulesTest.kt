@@ -24,7 +24,7 @@ class UiRulesTest {
         assertEquals(28.dp, UiSpec.NAV_ICON)
         assertEquals(13.sp, UiSpec.NAV_LABEL_SIZE)
         assertEquals(24.dp, UiSpec.ROW_ICON)
-        assertEquals(56.dp, UiSpec.MENU_ROW_HEIGHT)
+        assertEquals(46.dp, UiSpec.MENU_ROW_HEIGHT)
         assertEquals(18.dp, UiSpec.MENU_ROW_CUT)
         assertEquals(Color(0xFF3A3A40), UiSpec.CELL_BORDER)
         assertEquals(5, UiSpec.FUNCTION_COLUMNS)

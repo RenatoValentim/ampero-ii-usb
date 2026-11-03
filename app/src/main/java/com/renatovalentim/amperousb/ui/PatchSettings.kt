@@ -1,5 +1,6 @@
 package com.renatovalentim.amperousb.ui
 
+import androidx.compose.foundation.layout.offset
 import com.composables.icons.lucide.*
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.fillMaxSize
@@ -59,7 +60,7 @@ fun PatchSettingsMenu(openPage: (Int) -> Unit) {
     Column(Modifier.fillMaxWidth().padding(top = 8.dp)) {
         SETTINGS_PAGES.forEachIndexed { i, title ->
             Row(
-                Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 5.dp).height(UiSpec.MENU_ROW_HEIGHT)
+                Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 4.dp).height(UiSpec.MENU_ROW_HEIGHT)
                     .clip(CutCornerShape(bottomEnd = UiSpec.MENU_ROW_CUT)).border(1.dp, UiSpec.MENU_ROW_BORDER, CutCornerShape(bottomEnd = UiSpec.MENU_ROW_CUT))
                     .clickable { openPage(i) }.padding(horizontal = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -87,14 +88,13 @@ fun PatchSettingsPage(page: Int, s: UiState, vm: AmperoViewModel, onBack: () -> 
         Divider()
         val p = s.preset
         if (p == null) { Text(tr("Carregando patch…"), color = Dim, modifier = Modifier.padding(24.dp)); return }
-        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)) {
+        Column(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
             when (page) {
                 0 -> FootswitchTab(s, p, vm)
                 1 -> QuickAccessTab(s, p, vm)
-                5 -> PatchMidiTab(p, vm, true)
+                5 -> Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) { PatchMidiTab(p, vm, true) }
                 else -> ExpTab(page - 2, s, p, vm)
             }
-            Spacer(Modifier.height(24.dp))
         }
     }
 }
@@ -134,16 +134,29 @@ private fun fsLabel(s: UiState, p: PresetDump, vm: AmperoViewModel, fs: Int): St
     return if (f == FsFunctions.OFF) "OFF" else FsFunctions.name(f)
 }
 
-/** Tabs with a gold underline under the selected one (FS 1.., Para 1.., Target1..), like the Stage app. */
+/**
+ * Equal-width tabs with a gold underline that slides with the pager ([position] = fractional page),
+ * like the Stage app. [indicator] null = full tab width.
+ */
 @Composable
-internal fun UnderlineTabs(labels: List<String>, selected: Int, onSelect: (Int) -> Unit) {
-    Row(Modifier.fillMaxWidth().padding(top = 12.dp)) {
-        labels.forEachIndexed { i, l ->
-            Column(Modifier.weight(1f).clickable { onSelect(i) }, horizontalAlignment = Alignment.CenterHorizontally) {
-                Text(l, color = if (i == selected) TextMain else Dim, fontSize = 18.sp, maxLines = 1,
-                    modifier = Modifier.padding(vertical = 10.dp))
-                Box(Modifier.fillMaxWidth().height(2.dp).background(if (i == selected) Gold else Color.Transparent))
+internal fun UnderlineTabs(labels: List<String>, selected: Int, onSelect: (Int) -> Unit, position: () -> Float = { selected.toFloat() },
+                           indicator: androidx.compose.ui.unit.Dp? = null, textSize: androidx.compose.ui.unit.TextUnit = 18.sp,
+                           selectedWeight: FontWeight = FontWeight.Normal) {
+    androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth().padding(top = 12.dp)) {
+        val tabW = maxWidth / labels.size
+        val pos = position()
+        val near = kotlin.math.round(pos).toInt()
+        Column {
+            Row(Modifier.fillMaxWidth()) {
+                labels.forEachIndexed { i, l ->
+                    Box(Modifier.weight(1f).clickable { onSelect(i) }, contentAlignment = Alignment.Center) {
+                        Text(l, color = if (i == near) TextMain else Dim, fontSize = textSize, maxLines = 1,
+                            fontWeight = if (i == near) selectedWeight else FontWeight.Normal, modifier = Modifier.padding(vertical = 10.dp))
+                    }
+                }
             }
+            val w = indicator ?: tabW
+            Box(Modifier.offset(x = tabW * pos + (tabW - w) / 2).width(w).height(2.dp).background(Gold))
         }
     }
 }
@@ -162,10 +175,14 @@ private fun FootswitchTab(s: UiState, p: PresetDump, vm: AmperoViewModel) {
 /** FS Settings body as the Stage app draws it; only data and callbacks (easy to snapshot). */
 @Composable
 fun FootswitchContent(p: PresetDump, selected: Int, onFs: (Int) -> Unit, slotName: (Int) -> String?, onToggleSlot: (Int, Int) -> Unit,
-                      onFunction: (Int, Int) -> Unit, onMidi: (Int, Int, MidiMsg) -> Unit = { _, _, _ -> }) = Column {
-    UnderlineTabs((0 until PresetDump.FOOTSWITCHES).map { "FS ${it + 1}" }, selected, onFs)
-    Spacer(Modifier.height(18.dp))
-    SwipePager(PresetDump.FOOTSWITCHES, selected, onFs) { fs -> Column { FootswitchPage(p, fs, slotName, onToggleSlot, onFunction, onMidi) } }
+                      onFunction: (Int, Int) -> Unit, onMidi: (Int, Int, MidiMsg) -> Unit = { _, _, _ -> }) = Column(Modifier.fillMaxSize()) {
+    val pager = rememberTabPager(PresetDump.FOOTSWITCHES, selected, onFs)
+    UnderlineTabs((0 until PresetDump.FOOTSWITCHES).map { "FS ${it + 1}" }, selected, onFs, position = { pager.position() })
+    TabPages(pager, Modifier.weight(1f)) { fs ->
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(top = 18.dp, bottom = 24.dp)) {
+            FootswitchPage(p, fs, slotName, onToggleSlot, onFunction, onMidi)
+        }
+    }
 }
 
 /** One footswitch: Effect Slot box, function grid and MIDI. */
@@ -304,11 +321,16 @@ private fun QuickAccessTab(s: UiState, p: PresetDump, vm: AmperoViewModel) {
         val r = p.routing
         if (r.input(1) != 5 && r.input(1) != 6) add(15 to "Input Level B")
     }
-    UnderlineTabs((0 until 3).map { "Para ${it + 1}" }, knob) { knob = it }
-    SwipePager(3, knob, { knob = it }) { k -> Column {
-        TargetAndParam(s, p, vm, p.quickTarget(k), p.quickParam(k), extras,
-            onTarget = { vm.setQuickTarget(k, it) }, onParam = { vm.setQuickParam(k, it) })
-    } }
+    val pager = rememberTabPager(3, knob) { knob = it }
+    Column(Modifier.fillMaxSize()) {
+        UnderlineTabs((0 until 3).map { "Para ${it + 1}" }, knob, { knob = it }, position = { pager.position() })
+        TabPages(pager, Modifier.weight(1f)) { k ->
+            Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) {
+                TargetAndParam(s, p, vm, p.quickTarget(k), p.quickParam(k), extras,
+                    onTarget = { vm.setQuickTarget(k, it) }, onParam = { vm.setQuickParam(k, it) })
+            }
+        }
+    }
 }
 
 @Composable
@@ -321,8 +343,13 @@ private fun PatchMidiTab(p: PresetDump, vm: AmperoViewModel, enabled: Boolean) {
 private fun ExpTab(exp: Int, s: UiState, p: PresetDump, vm: AmperoViewModel) {
     var target by rememberSaveable(exp) { mutableIntStateOf(0) }
     val extras = listOf(12 to "Patch Volume", 13 to "Patch Tempo")
-    UnderlineTabs((0 until 4).map { "Target${it + 1}" }, target) { target = it }
-    SwipePager(4, target, { target = it }) { t -> Column { ExpTargetPage(exp, t, s, p, vm, extras) } }
+    val pager = rememberTabPager(4, target) { target = it }
+    Column(Modifier.fillMaxSize()) {
+        UnderlineTabs((0 until 4).map { "Target${it + 1}" }, target, { target = it }, position = { pager.position() })
+        TabPages(pager, Modifier.weight(1f)) { t ->
+            Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) { ExpTargetPage(exp, t, s, p, vm, extras) }
+        }
+    }
 }
 
 @Composable

@@ -327,16 +327,10 @@ fun PatchesScreen(s: UiState, vm: AmperoViewModel, onPicked: () -> Unit, showTit
 fun CloudScreen(s: UiState, vm: AmperoViewModel, onPicked: () -> Unit) {
     var tab by rememberSaveable { mutableIntStateOf(0) }
     Column(Modifier.fillMaxSize()) {
-        Row(Modifier.fillMaxWidth().padding(top = 14.dp, bottom = 4.dp)) {
-            CLOUD_TABS.forEachIndexed { i, t ->
-                Column(Modifier.weight(1f).clickable { tab = i }, horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(t, color = TextMain, fontSize = 16.sp, maxLines = 1, fontWeight = if (tab == i) FontWeight.SemiBold else FontWeight.Normal)
-                    Spacer(Modifier.height(5.dp))
-                    Box(Modifier.width(48.dp).height(3.dp).background(if (tab == i) Gold else Color.Transparent))
-                }
-            }
-        }
-        SwipePager(CLOUD_TABS.size, tab, { tab = it }, Modifier.fillMaxSize()) { page -> Box(Modifier.fillMaxSize()) { when (page) {
+        val pager = rememberTabPager(CLOUD_TABS.size, tab) { tab = it }
+        UnderlineTabs(CLOUD_TABS, tab, { tab = it }, position = { pager.position() }, indicator = 48.dp, textSize = 16.sp,
+            selectedWeight = FontWeight.SemiBold)
+        TabPages(pager, Modifier.fillMaxSize()) { page -> Box(Modifier.fillMaxSize()) { when (page) {
             0 -> PatchesScreen(s, vm, onPicked, showTitle = false)
             1 -> ModelsScreen(s, vm, ModelSection.CLONE)
             2 -> ModelsScreen(s, vm, ModelSection.NAM)

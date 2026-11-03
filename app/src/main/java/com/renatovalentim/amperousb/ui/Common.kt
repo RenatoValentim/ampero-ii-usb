@@ -309,22 +309,41 @@ fun MeasureWidth(content: @Composable (Float) -> Unit) {
 }
 
 /**
- * Tab pages that follow the finger: swiping left/right drags the next page in and settles on it, like the
- * Stage app; tapping a tab animates to it. [index] stays the single source of truth (saved by the caller).
- * Sliders, knobs and dragged blocks consume their own drags first, so they keep working inside a page.
+ * Pager state kept in sync with a saved tab index: swiping drags the next page in and settles on it (like
+ * the Stage app), tapping a tab animates to it. Sliders, knobs and dragged blocks consume their own drags.
  */
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @androidx.compose.runtime.Composable
-fun SwipePager(count: Int, index: Int, onIndex: (Int) -> Unit, modifier: Modifier = Modifier,
-               content: @androidx.compose.runtime.Composable (page: Int) -> Unit) {
+fun rememberTabPager(count: Int, index: Int, onIndex: (Int) -> Unit): androidx.compose.foundation.pager.PagerState {
     val state = androidx.compose.foundation.pager.rememberPagerState(initialPage = index.coerceIn(0, count - 1)) { count }
     val currentIndex by androidx.compose.runtime.rememberUpdatedState(index)
     val currentOnIndex by androidx.compose.runtime.rememberUpdatedState(onIndex)
-    // tab tapped (or restored) -> slide there
-    androidx.compose.runtime.LaunchedEffect(index) { if (state.currentPage != index) state.animateScrollToPage(index) }
-    // finger released on another page -> report it
+    androidx.compose.runtime.LaunchedEffect(index) {
+        if (state.currentPage != index && !state.isScrollInProgress) state.animateScrollToPage(index)
+    }
     androidx.compose.runtime.LaunchedEffect(state) {
         androidx.compose.runtime.snapshotFlow { state.settledPage }.collect { if (it != currentIndex) currentOnIndex(it) }
     }
-    androidx.compose.foundation.pager.HorizontalPager(state, modifier, verticalAlignment = Alignment.Top) { page -> content(page) }
+    return state
+}
+
+/** Fractional page under the finger (0.0 .. count-1), used to slide the tab indicator along with the swipe. */
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+fun androidx.compose.foundation.pager.PagerState.position(): Float = (currentPage + currentPageOffsetFraction).coerceIn(0f, (pageCount - 1).toFloat())
+
+/** The pages: each fills the given height and handles its own vertical scroll (no height jump on settle). */
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+@androidx.compose.runtime.Composable
+fun TabPages(state: androidx.compose.foundation.pager.PagerState, modifier: Modifier = Modifier,
+             content: @androidx.compose.runtime.Composable (page: Int) -> Unit) {
+    androidx.compose.foundation.pager.HorizontalPager(state, modifier, verticalAlignment = Alignment.Top, beyondBoundsPageCount = 1) { page -> content(page) }
+}
+
+/** Where an indicator sits for a fractional page: linear between the two neighbouring tabs. */
+fun lerpTab(starts: List<Float>, position: Float): Float {
+    if (starts.isEmpty()) return 0f
+    val i = position.toInt().coerceIn(0, starts.size - 1)
+    val j = (i + 1).coerceAtMost(starts.size - 1)
+    val f = (position - i).coerceIn(0f, 1f)
+    return starts[i] + (starts[j] - starts[i]) * f
 }

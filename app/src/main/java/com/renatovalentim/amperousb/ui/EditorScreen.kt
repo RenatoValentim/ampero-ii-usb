@@ -1,5 +1,7 @@
 package com.renatovalentim.amperousb.ui
 
+import androidx.compose.ui.layout.positionInParent
+import androidx.compose.ui.layout.onGloballyPositioned
 import com.composables.icons.lucide.ChevronDown
 import com.composables.icons.lucide.Lucide
 import com.renatovalentim.amperousb.i18n.tr
@@ -75,14 +77,13 @@ import kotlin.math.sin
 fun EditorScreen(s: UiState, vm: EditorHost, openPatches: () -> Unit, openFxSelect: (Int) -> Unit, openSettings: (Int) -> Unit = {},
                  tab: Int = 0, onTab: (Int) -> Unit = {}) {
     var showSave by remember { mutableStateOf(false) }
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+    val pager = rememberTabPager(2, tab, onTab)
+    Column(Modifier.fillMaxSize()) {
         if (!s.connected) NotConnectedBanner(vm)
         PatchBox(s, vm, openPatches) { showSave = true }
         Divider()
         Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 12.dp, top = 12.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-            TopTab("Edit", tab == 0) { onTab(0) }
-            Spacer(Modifier.width(30.dp))
-            TopTab("Settings", tab == 1) { onTab(1) }
+            EditorTabs(listOf("Edit", "Settings"), { pager.position() }, onTab)
             Spacer(Modifier.weight(1f))
             Row(Modifier.clickable(enabled = s.preset != null) { showSave = true }.padding(6.dp), verticalAlignment = Alignment.CenterVertically) {
                 SaveIcon(TextMain, Modifier.size(22.dp))
@@ -90,8 +91,11 @@ fun EditorScreen(s: UiState, vm: EditorHost, openPatches: () -> Unit, openFxSele
                 Text("Save", color = TextMain, fontSize = 16.sp)
             }
         }
-        SwipePager(2, tab, onTab) { page -> Column { if (page == 0) EditTab(s, vm, openFxSelect) else PatchSettingsMenu(openSettings) } }
-        Spacer(Modifier.height(20.dp))
+        TabPages(pager, Modifier.weight(1f)) { page ->
+            Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 20.dp)) {
+                if (page == 0) EditTab(s, vm, openFxSelect) else PatchSettingsMenu(openSettings)
+            }
+        }
     }
     if (showSave && s.preset != null) SaveDialog(s, vm) { showSave = false }
 }
@@ -208,6 +212,28 @@ private fun SaveDialog(s: UiState, vm: EditorHost, onDismiss: () -> Unit) {
     )
     if (pick) PatchPickerDialog("Patch Num", s, target, onDismiss = { pick = false }) { target = it; pick = false }
     if (editName) TextInputDialog("Patch Name", name, 16, onDismiss = { editName = false }) { name = it; editName = false }
+}
+
+/** "Edit / Settings": the short gold underline slides from one label to the other with the swipe. */
+@Composable
+internal fun EditorTabs(labels: List<String>, position: () -> Float, onSelect: (Int) -> Unit) {
+    val centers = remember(labels) { androidx.compose.runtime.mutableStateListOf(*Array(labels.size) { 0f }) }
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    val pos = position()
+    val near = kotlin.math.round(pos).toInt()
+    Box {
+        Row {
+            labels.forEachIndexed { i, l ->
+                if (i > 0) Spacer(Modifier.width(30.dp))
+                Text(l, color = if (i == near) TextMain else Dim, fontSize = 17.sp, fontWeight = if (i == near) UiSpec.TAB_SELECTED_WEIGHT else FontWeight.Normal,
+                    modifier = Modifier.clickable { onSelect(i) }.padding(bottom = 8.dp)
+                        .onGloballyPositioned { c -> centers[i] = c.positionInParent().x + c.size.width / 2f })
+            }
+        }
+        val cx = lerpTab(centers, pos)
+        Box(Modifier.align(Alignment.BottomStart).offset { IntOffset((cx - with(density) { 17.dp.toPx() }).roundToInt(), 0) }
+            .width(34.dp).height(3.dp).clip(RoundedCornerShape(2.dp)).background(Gold))
+    }
 }
 
 @Composable

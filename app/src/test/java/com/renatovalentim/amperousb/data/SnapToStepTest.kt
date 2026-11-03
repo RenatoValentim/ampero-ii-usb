@@ -35,3 +35,16 @@ class InlineNumberTest {
         org.junit.Assert.assertEquals(2, com.renatovalentim.amperousb.ui.decimalsFor(0.01f))
     }
 }
+
+class TabIndicatorTest {
+    @org.junit.Test fun indicatorSlidesBetweenTabsWithTheSwipe() {
+        // regression: the underline jumped to the next tab at the end instead of following the finger
+        val starts = listOf(10f, 110f, 300f)
+        org.junit.Assert.assertEquals(10f, com.renatovalentim.amperousb.ui.lerpTab(starts, 0f), 0f)
+        org.junit.Assert.assertEquals(60f, com.renatovalentim.amperousb.ui.lerpTab(starts, 0.5f), 1e-4f)
+        org.junit.Assert.assertEquals(205f, com.renatovalentim.amperousb.ui.lerpTab(starts, 1.5f), 1e-4f)
+        org.junit.Assert.assertEquals(300f, com.renatovalentim.amperousb.ui.lerpTab(starts, 2f), 0f)
+        org.junit.Assert.assertEquals(300f, com.renatovalentim.amperousb.ui.lerpTab(starts, 5f), 0f)
+        org.junit.Assert.assertEquals(0f, com.renatovalentim.amperousb.ui.lerpTab(emptyList(), 1f), 0f)
+    }
+}
