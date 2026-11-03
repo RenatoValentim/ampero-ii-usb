@@ -326,9 +326,9 @@ fun CloudScreen(s: UiState, vm: AmperoViewModel, onPicked: () -> Unit) {
     var tab by rememberSaveable { mutableIntStateOf(0) }
     Column(Modifier.fillMaxSize()) {
         Row(Modifier.fillMaxWidth().padding(top = 14.dp, bottom = 4.dp)) {
-            listOf("Patch", "Tone", "My").forEachIndexed { i, t ->
+            CLOUD_TABS.forEachIndexed { i, t ->
                 Column(Modifier.weight(1f).clickable { tab = i }, horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(t, color = TextMain, fontSize = 18.sp, fontWeight = if (tab == i) FontWeight.Bold else FontWeight.Normal)
+                    Text(t, color = TextMain, fontSize = 16.sp, maxLines = 1, fontWeight = if (tab == i) FontWeight.Bold else FontWeight.Normal)
                     Spacer(Modifier.height(5.dp))
                     Box(Modifier.width(48.dp).height(3.dp).background(if (tab == i) Gold else Color.Transparent))
                 }
@@ -336,7 +336,9 @@ fun CloudScreen(s: UiState, vm: AmperoViewModel, onPicked: () -> Unit) {
         }
         when (tab) {
             0 -> PatchesScreen(s, vm, onPicked, showTitle = false)
-            1 -> ModelsScreen(s, vm)
+            1 -> ModelsScreen(s, vm, ModelSection.CLONE)
+            2 -> ModelsScreen(s, vm, ModelSection.NAM)
+            3 -> ModelsScreen(s, vm, ModelSection.IR)
             else -> Column(Modifier.padding(24.dp)) {
                 Text("Conta Hotone", color = TextMain, fontSize = 17.sp, fontWeight = FontWeight.Bold)
                 Spacer(Modifier.height(8.dp))
@@ -433,3 +435,7 @@ private fun InfoLine(label: String, value: String) {
         Text(value, color = TextMain)
     }
 }
+
+/** Top tabs of the Presets screen: patches, one tab per kind of user model, then the account. */
+internal val CLOUD_TABS: List<String> = listOf("Patch") + ModelSection.values().map { it.title } + "My"
+

@@ -36,3 +36,9 @@ class DeviceSessionTest {
         assertNull(chainPlaceholder(null, liftedIsEmpty = false))
     }
 }
+
+class CloudTabsTest {
+    @Test fun eachModelKindHasItsOwnTab() {
+        assertEquals(listOf("Patch", "Clone", "NAM", "IR", "My"), com.renatovalentim.amperousb.ui.CLOUD_TABS)
+    }
+}

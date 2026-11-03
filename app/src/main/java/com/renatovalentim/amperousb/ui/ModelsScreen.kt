@@ -63,7 +63,8 @@ internal fun displayName(context: Context, uri: Uri): String = try {
 
 /** Manage what is stored on the pedal: user IRs (import / rename / delete) and Sound Clone / NAM slots. */
 @Composable
-fun ModelsScreen(s: UiState, vm: AmperoViewModel) {
+/** [section]: one of [ModelSection]; each kind of user model has its own tab. */
+fun ModelsScreen(s: UiState, vm: AmperoViewModel, section: ModelSection) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     LaunchedEffect(s.connected) { if (s.connected) vm.requestModelNames() }
@@ -107,7 +108,7 @@ fun ModelsScreen(s: UiState, vm: AmperoViewModel) {
     }
 
     LazyColumn(Modifier.fillMaxWidth(), contentPadding = PaddingValues(16.dp)) {
-        item { Section("Sound Clone") }
+        if (section == ModelSection.CLONE) {
         item {
             Text("Importe arquivos de Sound Clone (.clo / .tone) exportados pelo editor.",
                 color = Dim, fontSize = 13.sp, modifier = Modifier.padding(bottom = 8.dp))
@@ -116,8 +117,9 @@ fun ModelsScreen(s: UiState, vm: AmperoViewModel) {
         itemsIndexed(s.toneNames) { i, n -> ModelRow(i, n, s.connected, importLabel = "Importar Sound Clone",
             onImport = { pickSlot = i; pickKind = 1; picker.launch(arrayOf("*/*")) }, onExport = { vm.exportTone(i) },
             onRename = { rename = 1 to i }, onDelete = { confirmDelete = 1 to i }) }
+        }
 
-        item { Spacer(Modifier.height(18.dp)); Section("NAM") }
+        if (section == ModelSection.NAM) {
         item {
             Text("Toque num slot para buscar um tom no TONE3000 ou importar um .nam (A2) do celular; o app converte para o modelo leve que a Ampero roda. Também aceita .bman exportado daqui.", color = Dim, fontSize = 13.sp,
                 modifier = Modifier.padding(bottom = 8.dp))
@@ -138,8 +140,9 @@ fun ModelsScreen(s: UiState, vm: AmperoViewModel) {
                 else openTone3000(context, url) { vm.toast("Nenhum navegador instalado") }
             },
             onRename = { rename = 2 to i }, onDelete = { confirmDelete = 2 to i }) }
+        }
 
-        item { Spacer(Modifier.height(18.dp)); Section("IR do usuário") }
+        if (section == ModelSection.IR) {
         item {
             Text("Importe arquivos WAV (mono, 44,1 kHz, 24 bits). Toque em um slot para enviar.", color = Dim, fontSize = 13.sp,
                 modifier = Modifier.padding(bottom = 8.dp))
@@ -149,6 +152,7 @@ fun ModelsScreen(s: UiState, vm: AmperoViewModel) {
             ModelRow(i, n, s.connected, importLabel = "Importar WAV",
                 onImport = { pickSlot = i; pickKind = 0; picker.launch(arrayOf("audio/wav", "audio/x-wav", "audio/wave", "application/octet-stream")) },
                 onRename = { rename = 0 to i }, onDelete = { confirmDelete = 0 to i })
+        }
         }
     }
 
@@ -178,11 +182,6 @@ fun ModelsScreen(s: UiState, vm: AmperoViewModel) {
             when (kind) { 0 -> vm.deleteUserIr(i); 1 -> vm.deleteTone(i); else -> vm.deleteNam(i) }
         }
     }
-}
-
-@Composable
-private fun Section(title: String) {
-    Text(title, color = TextMain, fontSize = 16.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(bottom = 8.dp))
 }
 
 @Composable
@@ -222,4 +221,7 @@ internal fun openTone3000(context: Context, url: String, onNoBrowser: () -> Unit
         } catch (e2: android.content.ActivityNotFoundException) { onNoBrowser() }
     }
 }
+
+/** Kinds of user models on the pedal, each shown in its own tab. */
+enum class ModelSection(val title: String) { CLONE("Clone"), NAM("NAM"), IR("IR") }
 
