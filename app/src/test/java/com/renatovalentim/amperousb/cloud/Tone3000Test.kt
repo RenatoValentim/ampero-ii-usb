@@ -121,8 +121,9 @@ class Tone3000Test {
         }
         val session = tone3000Login(http, "pk", "v", "c", "7")
         assertEquals(listOf("A", "B", "C"), session.models.map { it.name })
-        assertEquals("B-file", String(tone3000Fetch(http, session, session.models[1])))
         assertEquals(2, http.calls.size) // nothing downloaded before the choice
+        assertEquals("B-file", String(tone3000Fetch(http, session, session.models[1])))
+        assertEquals(3, http.calls.size)
         assertEquals("Bearer T", session.auth["Authorization"])
     }
 
