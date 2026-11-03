@@ -517,6 +517,10 @@ private fun ChainPanel(
         if (r.hasSplit) SplitMixNode("split", "S", selectedNode, onNode, Modifier.offset(x = nodeX(splitAddr) - 12.dp, y = ROW1 - 12.dp).nodeDrag("split"))
         if (r.hasMix) SplitMixNode("mix", "M", selectedNode, onNode, Modifier.offset(x = nodeX(mixAddr) - 12.dp, y = ROW1 - 12.dp).nodeDrag("mix"))
 
+        // The spot a block is lifted from keeps showing an empty slot while the block follows the finger.
+        chainPlaceholder(dragFrom, slots.firstOrNull { it.pos == dragFrom }?.empty ?: true)?.let { p ->
+            Box(Modifier.offset(x = xOf(p % 6), y = (if (p < 6) ROW1 else ROW2) - BLOCK_H / 2)) { EmptyBlock(selected = false) }
+        }
         slots.forEach { slot ->
             val pos = slot.pos
             val dragging = dragFrom == pos
@@ -575,14 +579,7 @@ private fun SplitMixNode(kind: String, letter: String, selected: String?, onNode
 
 @Composable
 private fun ChainBlock(slot: SlotView, selected: Boolean) {
-    if (slot.empty) {
-        Box(Modifier.size(BLOCK_W, BLOCK_H), contentAlignment = Alignment.Center) {
-            Box(Modifier.size(26.dp).clip(RoundedCornerShape(5.dp)).background(Color(0xFF111113))
-                .border(1.5.dp, Color(0xFF2E2E33), RoundedCornerShape(5.dp)))
-            if (selected) GoldBrackets(Modifier.matchParentSize(), len = 7f)
-        }
-        return
-    }
+    if (slot.empty) { EmptyBlock(selected); return }
     val color = if (slot.on) moduleColor(slot.module) else Color(0xFF5E5E64)
     Box(Modifier.size(BLOCK_W, BLOCK_H)) {
         Canvas(Modifier.fillMaxSize()) {
@@ -860,3 +857,16 @@ private fun NodeMoveRow(label: String, addr: Int, enabled: Boolean, onMove: (Int
 
 fun dbText(v: Float): String = if (v <= -61f) "Mute" else "${v.roundToInt()}dB"
 fun panText(v: Float): String = when { v < 0 -> "L${(-v).roundToInt()}"; v > 0 -> "R${v.roundToInt()}"; else -> "Center" }
+
+@Composable
+private fun EmptyBlock(selected: Boolean) {
+    Box(Modifier.size(BLOCK_W, BLOCK_H), contentAlignment = Alignment.Center) {
+        Box(Modifier.size(26.dp).clip(RoundedCornerShape(5.dp)).background(Color(0xFF111113))
+            .border(1.5.dp, Color(0xFF2E2E33), RoundedCornerShape(5.dp)))
+        if (selected) GoldBrackets(Modifier.matchParentSize(), len = 7f)
+    }
+}
+
+/** Position that must show an empty slot under a block being dragged; null when nothing (or an empty slot) is lifted. */
+internal fun chainPlaceholder(dragFrom: Int?, liftedIsEmpty: Boolean): Int? = dragFrom?.takeIf { !liftedIsEmpty }
+

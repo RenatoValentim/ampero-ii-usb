@@ -113,8 +113,7 @@ class AmperoViewModel(app: Application) : AndroidViewModel(app), AmperoConnectio
     private val main = Handler(Looper.getMainLooper())
 
     init {
-        val cached = prefs.getString("names", null)?.split('\n')
-        if (cached != null && cached.size == Commands.PRESET_COUNT) _state.update { it.copy(names = cached) }
+        prefs.edit().remove(com.renatovalentim.amperousb.data.DeviceSession.LEGACY_KEY).apply() // old cache had no device
         _state.update { it.copy(perBank = prefs.getInt("perBank", 4)) }
         connection.start()
     }
@@ -652,12 +651,22 @@ class AmperoViewModel(app: Application) : AndroidViewModel(app), AmperoConnectio
 
     // ------------------------------------------------------------- listener
 
+    /** Pedal whose data is on screen (patch names, user models); another pedal replaces all of it. */
+    private var sessionDevice: String? = null
+
     override fun onStatus(connected: Boolean, deviceName: String?) {
         _state.update { it.copy(connected = connected, deviceName = deviceName) }
         if (connected) {
+            if (com.renatovalentim.amperousb.data.DeviceSession.isNewDevice(sessionDevice, deviceName)) {
+                sessionDevice = deviceName
+                val cached = com.renatovalentim.amperousb.data.DeviceSession.cachedNames(
+                    prefs.getString(com.renatovalentim.amperousb.data.DeviceSession.namesKey(deviceName), null), Commands.PRESET_COUNT)
+                _state.update { it.copy(names = cached, styles = emptyList(), preset = null, currentIndex = null,
+                    irNames = emptyList(), toneNames = emptyList(), namNames = emptyList(), presetVersion = it.presetVersion + 1) }
+            }
             send(Commands.requestFirmware())
             refreshAll()
-            if (_state.value.names.isEmpty()) loadNames()
+            loadNames() // always: the list on screen must be the connected pedal's
             main.postDelayed({
                 send(Commands.requestDrum())
                 send(Commands.requestGlobal(Commands.G_CONTROL))
@@ -691,7 +700,7 @@ class AmperoViewModel(app: Application) : AndroidViewModel(app), AmperoConnectio
             Commands.PRESET_LIST -> {
                 val names = Commands.parsePresetList(d)
                 if (names.isNotEmpty()) {
-                    prefs.edit().putString("names", names.joinToString("\n")).apply()
+                    prefs.edit().putString(com.renatovalentim.amperousb.data.DeviceSession.namesKey(_state.value.deviceName), names.joinToString("\n")).apply()
                     val base = Commands.PRESET_COUNT * (2 + Commands.NAME_LEN + 20 + 50)
                     val styles = if (d.size >= base + Commands.PRESET_COUNT * 10)
                         (0 until Commands.PRESET_COUNT).map { Commands.cString(d, base + it * 10, 10) } else emptyList()
