@@ -72,7 +72,7 @@ import kotlin.math.roundToInt
 import kotlin.math.sin
 
 @Composable
-fun EditorScreen(s: UiState, vm: AmperoViewModel, openPatches: () -> Unit, openFxSelect: (Int) -> Unit, openSettings: (Int) -> Unit = {},
+fun EditorScreen(s: UiState, vm: EditorHost, openPatches: () -> Unit, openFxSelect: (Int) -> Unit, openSettings: (Int) -> Unit = {},
                  tab: Int = 0, onTab: (Int) -> Unit = {}) {
     var showSave by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxSize().swipeTabs(2, tab, onTab).verticalScroll(rememberScrollState())) {
@@ -90,14 +90,14 @@ fun EditorScreen(s: UiState, vm: AmperoViewModel, openPatches: () -> Unit, openF
                 Text("Save", color = TextMain, fontSize = 16.sp)
             }
         }
-        if (tab == 0) EditTab(s, vm, openFxSelect) else PatchSettingsTab(s, vm, openSettings)
+        if (tab == 0) EditTab(s, vm, openFxSelect) else PatchSettingsMenu(openSettings)
         Spacer(Modifier.height(20.dp))
     }
     if (showSave && s.preset != null) SaveDialog(s, vm) { showSave = false }
 }
 
 @Composable
-fun NotConnectedBanner(vm: AmperoViewModel) {
+fun NotConnectedBanner(vm: EditorHost) {
     Row(
         Modifier.fillMaxWidth().padding(12.dp).clip(RoundedCornerShape(8.dp)).background(Color(0xFF3A1E1E))
             .padding(horizontal = 12.dp, vertical = 6.dp),
@@ -111,7 +111,7 @@ fun NotConnectedBanner(vm: AmperoViewModel) {
 // ----------------------------------------------------------------------------------- patch box
 
 @Composable
-private fun PatchBox(s: UiState, vm: AmperoViewModel, openPatches: () -> Unit, onSaveAs: () -> Unit) {
+private fun PatchBox(s: UiState, vm: EditorHost, openPatches: () -> Unit, onSaveAs: () -> Unit) {
     var menu by remember { mutableStateOf(false) }
     var dialog by remember { mutableStateOf<String?>(null) }
     val idx = s.currentIndex
@@ -177,7 +177,7 @@ fun PatchPickerDialog(title: String, s: UiState, initial: Int, onDismiss: () -> 
 }
 
 @Composable
-private fun SaveDialog(s: UiState, vm: AmperoViewModel, onDismiss: () -> Unit) {
+private fun SaveDialog(s: UiState, vm: EditorHost, onDismiss: () -> Unit) {
     var target by remember { mutableIntStateOf(s.currentIndex ?: 0) }
     var name by remember { mutableStateOf(s.currentName ?: "") }
     var pick by remember { mutableStateOf(false) }
@@ -222,7 +222,7 @@ internal fun TopTab(label: String, selected: Boolean, onClick: () -> Unit) {
 // ------------------------------------------------------------------------------------ edit tab
 
 @Composable
-private fun EditTab(s: UiState, vm: AmperoViewModel, openFxSelect: (Int) -> Unit) {
+internal fun EditTab(s: UiState, vm: EditorHost, openFxSelect: (Int) -> Unit) {
     var nodeSel by remember { mutableStateOf<String?>(null) }
     ToolRow(s, vm)
     Spacer(Modifier.height(14.dp))
@@ -247,7 +247,7 @@ private fun EditTab(s: UiState, vm: AmperoViewModel, openFxSelect: (Int) -> Unit
 }
 
 @Composable
-private fun ToolRow(s: UiState, vm: AmperoViewModel) {
+private fun ToolRow(s: UiState, vm: EditorHost) {
     var sceneMenu by remember { mutableStateOf(false) }
     var renameScene by remember { mutableStateOf(false) }
     var tempoDialog by remember { mutableStateOf(false) }
@@ -305,7 +305,7 @@ private fun ToolRow(s: UiState, vm: AmperoViewModel) {
 }
 
 @Composable
-private fun TempoVolumeDialog(s: UiState, vm: AmperoViewModel, onDismiss: () -> Unit) {
+private fun TempoVolumeDialog(s: UiState, vm: EditorHost, onDismiss: () -> Unit) {
     val p = s.preset ?: return
     var typing by remember { mutableStateOf<String?>(null) }
     AlertDialog(
@@ -344,7 +344,7 @@ private fun TempoVolumeDialog(s: UiState, vm: AmperoViewModel, onDismiss: () -> 
 }
 
 @Composable
-private fun TemplateDialog(s: UiState, vm: AmperoViewModel, onDismiss: () -> Unit) {
+private fun TemplateDialog(s: UiState, vm: EditorHost, onDismiss: () -> Unit) {
     var saveSlot by remember { mutableStateOf<Int?>(null) }
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -413,7 +413,7 @@ private val NODE: Dp = 24.dp
 
 @Composable
 private fun ChainPanel(
-    s: UiState, slots: List<SlotView>, r: Routing, vm: AmperoViewModel,
+    s: UiState, slots: List<SlotView>, r: Routing, vm: EditorHost,
     selectedPos: Int?, selectedNode: String?, onSelect: (Int) -> Unit, onNode: (String) -> Unit,
 ) {
     val canEdit = s.scene == 0
@@ -618,7 +618,7 @@ fun short(module: String): String = when (module.uppercase()) {
 // ------------------------------------------------------------------------------- block edit
 
 @Composable
-private fun BlockControls(s: UiState, slot: SlotView, vm: AmperoViewModel, openFxSelect: (Int) -> Unit) {
+private fun BlockControls(s: UiState, slot: SlotView, vm: EditorHost, openFxSelect: (Int) -> Unit) {
     val color = moduleColor(slot.module)
     val p = s.preset ?: return
     Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -780,7 +780,7 @@ private fun SelectorControl(w: Widget, value: Float, color: Color, enabled: Bool
 // ----------------------------------------------------------------------------- routing nodes
 
 @Composable
-private fun RoutingNodePanel(kind: String, s: UiState, vm: AmperoViewModel) {
+private fun RoutingNodePanel(kind: String, s: UiState, vm: EditorHost) {
     val p = s.preset ?: return
     val r = p.routing
     val edit = s.scene == 0

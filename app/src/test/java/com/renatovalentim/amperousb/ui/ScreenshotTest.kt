@@ -150,3 +150,91 @@ class ScreenshotTest {
         App { Column(Modifier.padding(16.dp)) { EqGraph(eq, 3, Modifier.fillMaxWidth().height(280.dp)) } }
     }
 }
+
+/** The patch editor drawn with a fake host (no USB), in the states we tune most. */
+class EditorScreenshotTest {
+    @get:Rule
+    val paparazzi = Paparazzi(deviceConfig = DeviceConfig.PIXEL_5, theme = "android:Theme.Material.NoActionBar", maxPercentDifference = 0.1)
+
+    private val catalog: com.renatovalentim.amperousb.data.AlgCatalog by lazy {
+        val f = listOf(File("src/main/assets/alg.json"), File("app/src/main/assets/alg.json")).first { it.isFile }
+        com.renatovalentim.amperousb.data.AlgCatalog.parse(f.readText())
+    }
+
+    private inner class FakeHost : EditorHost {
+        override val catalog get() = this@EditorScreenshotTest.catalog
+        override fun nameOf(s: UiState, code: Int): String = catalog[code]?.name ?: "?"
+        override fun shownBpm(s: UiState): Int? = s.preset?.bpm(s.scene)
+        override fun toast(msg: String?) {}
+        override fun reconnect() {}
+        override fun next() {}
+        override fun previous() {}
+        override fun selectPatch(index: Int) {}
+        override fun savePatch(index: Int, name: String) {}
+        override fun renamePatch(index: Int, name: String) {}
+        override fun setStyle(index: Int, style: String) {}
+        override fun copyPatch(dst: Int, src: Int) {}
+        override fun deletePatch(index: Int) {}
+        override fun selectScene(scene: Int) {}
+        override fun renameScene(scene: Int, name: String) {}
+        override fun setPatchVolume(v: Int) {}
+        override fun setPatchBpm(v: Int) {}
+        override fun selectPos(pos: Int?) {}
+        override fun toggleSlot(slot: Int) {}
+        override fun setParam(slot: Int, id: Int, value: Float) {}
+        override fun clearPos(pos: Int) {}
+        override fun moveBlock(from: Int, to: Int) {}
+        override fun copyBlock(pos: Int) {}
+        override fun pasteBlock(pos: Int) {}
+        override fun applyTemplate(id: Int) {}
+        override fun requestTemplates(): Boolean = true
+        override fun saveUserTemplate(slot: Int, name: String) {}
+        override fun setRouteInput(chain: Int, source: Int) {}
+        override fun setRouteOutput(chain: Int, dest: Int) {}
+        override fun setRouteInputParam(chain: Int, param: Int, value: Float) {}
+        override fun setRouteOutputParam(chain: Int, param: Int, value: Float) {}
+        override fun setSplitNode(addr: Int) {}
+        override fun setMixNode(addr: Int) {}
+        override fun setSplitMode(mode: Int) {}
+        override fun setSplitParam(i: Int, v: Float) {}
+        override fun setMixParam(i: Int, v: Float) {}
+    }
+
+    private fun emptyPatch(): PresetDump {
+        val f = listOf(File("src/main/assets/empty_patch.bin"), File("app/src/main/assets/empty_patch.bin")).first { it.isFile }
+        return PresetDump.parseOrNull(f.readBytes())!!
+    }
+
+    /** Puts the first effect of [module] at chain position [pos]. */
+    private fun PresetDump.place(pos: Int, module: String): PresetDump {
+        val alg = catalog.all().first { it.module == module }
+        setSlot(slotAt(pos), com.renatovalentim.amperousb.protocol.Modules.NAMES.indexOf(module), alg.code)
+        for (w in alg.widgets) setParamAllScenes(slotAt(pos), w.id, w.default)
+        return this
+    }
+
+    private fun shot(s: UiState, connected: Boolean = false) = paparazzi.snapshot {
+        MaterialTheme(typography = AppTypography, colorScheme = darkColorScheme(primary = Gold, background = Bg, surface = Panel)) {
+            val d = LocalDensity.current
+            CompositionLocalProvider(LocalDensity provides Density(d.density, d.fontScale * APP_FONT_SCALE)) {
+                Box(Modifier.fillMaxSize().background(Bg)) {
+                    DottedBackground()
+                    EditorScreen(s.copy(connected = connected), FakeHost(), openPatches = {}, openFxSelect = {})
+                }
+            }
+        }
+    }
+
+    @Test fun offlineEmptyPatch() = shot(UiState(preset = emptyPatch()))
+
+    @Test fun chainWithBlocksAndSelectedAmp() {
+        val p = emptyPatch().place(0, "DRV").place(1, "AMP").place(2, "CAB").place(3, "DLY").place(4, "RVB")
+        shot(UiState(preset = p, currentIndex = 0, names = List(300) { if (it == 0) "Crunch" else "Empty" }, selectedPos = 1), connected = true)
+    }
+
+    @Test fun splitAndMixRouting() {
+        val p = emptyPatch().place(0, "DRV").place(1, "AMP").place(6, "MOD").place(7, "DLY")
+        p.routing.setSplit(2); p.routing.setMix(5); p.routing.setInput(1, 5)
+        shot(UiState(preset = p, currentIndex = 0, names = List(300) { "Split test" }, selectedPos = 7), connected = true)
+    }
+}
