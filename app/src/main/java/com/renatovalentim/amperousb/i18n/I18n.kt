@@ -80,6 +80,7 @@ object I18n {
         "Ouvir capturas · slot NAM %d" to "Try captures · NAM slot %d",
         "Toque numa captura para carregar e tocar com ela. Gostou? Salve em qualquer slot e continue testando." to "Tap a capture to load it and play through it. Like it? Save it to any slot and keep trying.",
         "Salvar em…" to "Save to…",
+        "Nome no slot %d" to "Name in slot %d",
         "Concluir" to "Done",
         "%d captura(s) salva(s)" to "%d capture(s) saved",
         "Salvar captura no slot" to "Save capture to slot",

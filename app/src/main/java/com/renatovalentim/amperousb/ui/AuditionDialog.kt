@@ -39,10 +39,11 @@ import com.renatovalentim.amperousb.i18n.trf
 @Composable
 fun AuditionDialog(
     ui: T3kAuditionUi, namNames: List<String>,
-    onTry: (Int) -> Unit, onSave: (Int) -> Unit, onFinish: () -> Unit,
+    onTry: (Int) -> Unit, onSave: (slot: Int, name: String) -> Unit, onFinish: () -> Unit,
 ) {
     var picking by remember { mutableStateOf(false) }
     var confirm by remember { mutableStateOf<Int?>(null) }
+    var naming by remember { mutableStateOf<Int?>(null) } // slot chosen, asking the name
     AlertDialog(
         onDismissRequest = {},
         properties = DialogProperties(dismissOnBackPress = false, dismissOnClickOutside = false),
@@ -82,7 +83,7 @@ fun AuditionDialog(
         val labels = (0 until namNames.size.coerceAtLeast(30)).map { i -> NamAuditionText.slotLabel(i, namNames, ui) }
         ChoiceDialog(tr("Salvar captura no slot"), labels, ui.slot, onDismiss = { picking = false }) { i ->
             picking = false
-            if (NamAudition.needsConfirm(namNames, i, ui.saved, ui.slot, ui.originalName)) confirm = i else onSave(i)
+            if (NamAudition.needsConfirm(namNames, i, ui.saved, ui.slot, ui.originalName)) confirm = i else naming = i
         }
     }
     confirm?.let { i ->
@@ -90,9 +91,17 @@ fun AuditionDialog(
             onDismissRequest = { confirm = null },
             containerColor = Panel,
             text = { Text(trf("Substituir \"%s\" no slot %d?", NamAudition.replacedName(namNames, i, ui.slot, ui.originalName), i + 1), color = TextMain, fontSize = 15.sp) },
-            confirmButton = { TextButton(onClick = { confirm = null; onSave(i) }) { Text(tr("Substituir"), color = Gold) } },
+            confirmButton = { TextButton(onClick = { confirm = null; naming = i }) { Text(tr("Substituir"), color = Gold) } },
             dismissButton = { TextButton(onClick = { confirm = null }) { Text(tr("Cancelar"), color = TextMain) } },
         )
+    }
+    naming?.let { i ->
+        // the TONE3000 name comes filled in: OK keeps it, or type another one
+        val suggested = NamAudition.cleanName(ui.current?.let { ui.names.getOrNull(it) } ?: "")
+        TextInputDialog(trf("Nome no slot %d", i + 1), suggested, NamAudition.NAME_MAX, onDismiss = { naming = null }) { typed ->
+            naming = null
+            onSave(i, typed.trim().ifBlank { suggested })
+        }
     }
 }
 
@@ -100,7 +109,7 @@ fun AuditionDialog(
 object NamAuditionText {
     fun slotLabel(i: Int, namNames: List<String>, ui: T3kAuditionUi): String {
         val n = i + 1
-        val savedName = ui.saved[i]?.let { ui.names.getOrNull(it) }
+        val savedName = ui.savedNames[i] ?: ui.saved[i]?.let { ui.names.getOrNull(it) }
         val shown = when {
             savedName != null -> savedName
             i == ui.slot -> tr("em teste")

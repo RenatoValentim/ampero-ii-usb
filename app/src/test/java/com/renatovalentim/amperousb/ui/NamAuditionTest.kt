@@ -1,5 +1,6 @@
 package com.renatovalentim.amperousb.ui
 
+import com.renatovalentim.amperousb.protocol.Commands
 import com.renatovalentim.amperousb.protocol.Modules
 import com.renatovalentim.amperousb.protocol.PresetDump
 import org.junit.Assert.assertEquals
@@ -73,5 +74,26 @@ class NamAuditionTest {
         assertEquals("3 · " + com.renatovalentim.amperousb.i18n.tr("em teste"), NamAuditionText.slotLabel(2, names, ui))
         assertEquals("8 · Meu Plexi", NamAuditionText.slotLabel(7, names, ui))
         assertEquals("10 · A", NamAuditionText.slotLabel(9, names, ui))
+    }
+
+    @Test fun typedNameFitsThePedal() {
+        assertEquals("KD-EV53-RH-D-75", NamAudition.cleanName("KD-EV53-RH-D-75"))
+        assertEquals("A very long name", NamAudition.cleanName("  A very long name for a capture  "))
+        assertEquals("Plexi", NamAudition.cleanName("Plexi\u0007ção"))
+    }
+
+    @Test fun typedNameReachesThePedalInsteadOfTheFilesName() {
+        // regression guard: the name typed in the save dialog must be the one written to the slot
+        val bman = ByteArray(7980).also { "BMAN".toByteArray().copyInto(it); it[4] = 1 }
+        fun same(x: List<ByteArray>, y: List<ByteArray>) = x.map { it.toList() } == y.map { it.toList() }
+        assertTrue(same(Commands.importNam(4, "Meu Timbre", bman), namImportFrames(4, "KD-EV53.nam", bman, "Meu Timbre")))
+        assertTrue(same(Commands.importNam(4, "KD-EV53", bman), namImportFrames(4, "KD-EV53.nam", bman)))
+        assertTrue(same(Commands.importNam(4, "KD-EV53", bman), namImportFrames(4, "KD-EV53.nam", bman, "   "))) // blank keeps the original
+    }
+
+    @Test fun savedNameShowsInThePicker() {
+        val names: List<String> = List(30) { "NAM ${it + 1}" }
+        val ui = T3kAuditionUi(listOf("A", "B"), slot = 2, current = 1, busy = false, saved = mapOf(9 to 0), savedNames = mapOf(9 to "Meu Timbre"))
+        assertEquals("10 · Meu Timbre", NamAuditionText.slotLabel(9, names, ui))
     }
 }

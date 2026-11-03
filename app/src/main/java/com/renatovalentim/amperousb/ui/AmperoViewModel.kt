@@ -567,6 +567,7 @@ class AmperoViewModel(app: Application) : AndroidViewModel(app), AmperoConnectio
         var generation = 0
         /** Capture saved into the test slot itself (it must still be there when the round ends). */
         var keptIndex: Int? = null
+        var keptName: String? = null
     }
     private var audition: Audition? = null
 
@@ -644,23 +645,26 @@ class AmperoViewModel(app: Application) : AndroidViewModel(app), AmperoConnectio
     }
 
     /** "Salvar em…": the capture being played goes to [target] (any NAM slot); the round goes on. */
-    fun auditionSaveTo(target: Int) {
+    fun auditionSaveTo(target: Int, typedName: String? = null) {
         val a = audition ?: return
         val ui = _state.value.t3k ?: return
         val i = ui.current ?: return
         val file = a.files[i] ?: return
         if (ui.busy || target !in 0 until UserModels.TONE_COUNT) return
-        val name = a.session.models[i].name.ifBlank { "TONE3000" }
+        val name = typedName?.let { NamAudition.cleanName(it) }?.ifBlank { null } ?: NamAudition.cleanName(a.session.models[i].name.ifBlank { "TONE3000" })
         val saved = ui.saved + (target to i)
+        val savedNames = ui.savedNames + (target to name)
         if (target == a.slot) {
-            // already loaded there: just remember it so "Concluir" keeps it
-            a.keptIndex = i
-            _state.update { s -> s.copy(t3k = s.t3k?.copy(saved = saved)) }
+            // already loaded there: keep it for "Concluir" and give it the chosen name
+            a.keptIndex = i; a.keptName = name
+            if (!send(Commands.renameNam(target, name))) { toast(tr("Pedaleira desconectada")); return }
+            _state.update { s -> s.copy(t3k = s.t3k?.copy(saved = saved, savedNames = savedNames)) }
+            main.postDelayed({ requestNamNames() }, 400)
             toast(trf("NAM \"%s\" salvo no slot %d", name, target + 1)); return
         }
-        val frames = try { namImportFrames(target, "$name.nam", file) } catch (e: Exception) { toast(e.message); return }
+        val frames = try { namImportFrames(target, "$name.nam", file, name) } catch (e: Exception) { toast(e.message); return }
         if (!send(frames)) { toast(tr("Pedaleira desconectada")); return }
-        _state.update { s -> s.copy(t3k = s.t3k?.copy(saved = saved, busy = true)) }
+        _state.update { s -> s.copy(t3k = s.t3k?.copy(saved = saved, savedNames = savedNames, busy = true)) }
         main.postDelayed({
             if (audition === a) _state.update { s -> s.copy(t3k = s.t3k?.copy(busy = false)) }
             requestNamNames()
@@ -679,7 +683,7 @@ class AmperoViewModel(app: Application) : AndroidViewModel(app), AmperoConnectio
         val ok = when (NamAudition.finish(kept, ui?.current, a.backup != null)) {
             NamAudition.End.LEAVE -> true
             NamAudition.End.RELOAD_KEPT -> a.files[kept!!]?.let { f ->
-                send(namImportFrames(a.slot, "${a.session.models[kept].name.ifBlank { "TONE3000" }}.nam", f)) } ?: false
+                send(namImportFrames(a.slot, "${a.session.models[kept].name.ifBlank { "TONE3000" }}.nam", f, a.keptName)) } ?: false
             NamAudition.End.RESTORE_BACKUP -> a.backup!!.let { b -> send(Commands.importNam(a.slot, b.name, b.file)) }
             NamAudition.End.CLEAR -> send(Commands.deleteNam(a.slot))
         }
@@ -1034,6 +1038,8 @@ data class T3kAuditionUi(
     val saved: Map<Int, Int> = emptyMap(),
     /** Name of the NAM the test slot held before the round (null when it was empty). */
     val originalName: String? = null,
+    /** NAM slot → name it was saved with (the TONE3000 name or the one typed). */
+    val savedNames: Map<Int, String> = emptyMap(),
 )
 
 /** Pure decisions of the TONE3000 audition (tested without a pedal). */
@@ -1041,6 +1047,10 @@ object NamAudition {
     class Target(val pos: Int, val place: Boolean)
 
     enum class End { LEAVE, RELOAD_KEPT, RESTORE_BACKUP, CLEAR }
+
+    /** NAM names on the pedal: printable ASCII, at most 16 characters. */
+    const val NAME_MAX: Int = 16
+    fun cleanName(name: String): String = name.filter { it >= ' ' && it.code < 127 }.trim().take(NAME_MAX).trim()
 
     /** What the test slot needs when the round ends. */
     fun finish(keptIndex: Int?, loadedIndex: Int?, hasBackup: Boolean): End = when {
@@ -1070,9 +1080,10 @@ object NamAudition {
     }
 }
 
-internal fun namImportFrames(slot: Int, fileName: String, file: ByteArray): List<ByteArray> {
+internal fun namImportFrames(slot: Int, fileName: String, file: ByteArray, name: String? = null): List<ByteArray> {
     val clean = com.renatovalentim.amperousb.protocol.ToneCatch.cleanName(fileName)
-    if (!com.renatovalentim.amperousb.protocol.NamConverter.looksLikeNam(file)) return Commands.importNam(slot, clean, file)
+    val chosen = name?.let { NamAudition.cleanName(it) }?.ifBlank { null } // a name the user typed wins over the file's
+    if (!com.renatovalentim.amperousb.protocol.NamConverter.looksLikeNam(file)) return Commands.importNam(slot, chosen ?: clean, file)
     val c = com.renatovalentim.amperousb.protocol.NamConverter.convert(String(file, Charsets.UTF_8))
-    return Commands.importNam(slot, c.name.ifBlank { clean }, c.blob)
+    return Commands.importNam(slot, chosen ?: c.name.ifBlank { clean }, c.blob)
 }
