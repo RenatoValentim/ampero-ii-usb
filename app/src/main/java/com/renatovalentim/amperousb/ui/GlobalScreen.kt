@@ -5,6 +5,7 @@ import com.renatovalentim.amperousb.i18n.tr
 import com.renatovalentim.amperousb.i18n.trf
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Canvas
+import androidx.compose.ui.text.drawText
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -222,12 +223,7 @@ private val EQ_BANDS = listOf("Low Cut", "Low Shelf", "Band 1", "Band 2", "Band 
 private val EQ_COLORS = listOf(0xFFE5484D, 0xFFE07A3A, 0xFFA6D93B, 0xFF3FD07A, 0xFF35D0C8, 0xFF4064E8, 0xFF9B4DE8, 0xFFE040C0).map { Color(it) }
 
 /** Index of switch/freq/q/gain of band b in the EQ parameter table (gain -1 for the cuts). */
-private fun eqIdx(b: Int): IntArray = when (b) {
-    0 -> intArrayOf(0, 1, 2, -1)
-    7 -> intArrayOf(27, 28, 29, -1)
-    else -> { val base = 3 + (b - 1) * 4; intArrayOf(base, base + 1, base + 2, base + 3) }
-}
-
+private fun eqIdx(b: Int): IntArray = com.renatovalentim.amperousb.data.EqMath.bandIndex(b)
 @Composable
 private fun EqPage(s: UiState, vm: AmperoViewModel) {
     LaunchedEffect(s.connected) { if (s.connected) vm.requestGlobal(Commands.G_EQ) }
@@ -241,7 +237,7 @@ private fun EqPage(s: UiState, vm: AmperoViewModel) {
     val vol = g.eq[30]
     LabeledBar("Volume", vol.roundToInt().toString(), vol, 0f, 100f, on) { vm.eqValue(30, it.roundToInt().toFloat()) }
     Spacer(Modifier.height(14.dp))
-    EqGraph(g.eq, band, Modifier.fillMaxWidth().height(170.dp))
+    EqGraph(g.eq, band, Modifier.fillMaxWidth().height(280.dp))
     Spacer(Modifier.height(10.dp))
     Row(Modifier.fillMaxWidth()) {
         EQ_BANDS.forEachIndexed { b, n ->
@@ -273,58 +269,65 @@ private fun EqPage(s: UiState, vm: AmperoViewModel) {
     if (reset) ConfirmDialog("Global EQ", tr("Voltar o EQ global para o padrão?"), tr("Restaurar"), { reset = false }) { reset = false; vm.eqReset() }
 }
 
-/** Approximate response of the 8 bands (RBJ biquads), drawn on a log axis. */
+/**
+ * Response of the 8 bands on a log axis, styled like the Stage app: dB scale -25..25 every 5 dB, log grid
+ * (dashed minor lines) from 20 Hz to 20 kHz with labels, the summed curve and a handle per band.
+ * The curve is computed by [EqMath] (RBJ biquads) at a few hundred points, then drawn as one path.
+ */
 @Composable
 private fun EqGraph(eq: FloatArray, sel: Int, modifier: Modifier) {
-    Canvas(modifier.clip(RoundedCornerShape(4.dp)).background(Color(0xFF0E0E10))) {
-        val w = size.width; val h = size.height
-        fun xOf(f: Double) = ((log10(f) - log10(20.0)) / 3.0 * w).toFloat()
-        fun yOf(db: Double) = (h / 2 - db / 25.0 * (h / 2)).toFloat()
-        listOf(50.0, 100.0, 200.0, 500.0, 1000.0, 2000.0, 5000.0, 10000.0).forEach {
-            drawLine(Color(0xFF242428), Offset(xOf(it), 0f), Offset(xOf(it), h), 1f)
+    val measurer = androidx.compose.ui.text.rememberTextMeasurer()
+    val label = androidx.compose.ui.text.TextStyle(color = Color(0xFFB8B8BE), fontSize = 10.sp, fontFamily = AppFont)
+    Canvas(modifier) {
+        val left = 26.dp.toPx(); val bottom = 18.dp.toPx(); val top = 6.dp.toPx(); val right = 8.dp.toPx()
+        val w = size.width - left - right; val h = size.height - top - bottom
+        fun xOf(f: Double) = left + (com.renatovalentim.amperousb.data.EqMath.posOf(f) * w).toFloat()
+        fun yOf(db: Double) = top + (h / 2 - db / 25.0 * (h / 2)).toFloat()
+        val grid = Color(0xFF34343A)
+        val minor = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(4f, 4f))
+        // horizontal dB lines + labels
+        for (db in -25..25 step 5) {
+            val y = yOf(db.toDouble())
+            drawLine(if (db == 0) Color(0xFF55555C) else grid, Offset(left, y), Offset(left + w, y), 1f)
+            val t = measurer.measure(db.toString(), label)
+            drawText(t, topLeft = Offset(left - t.size.width - 4.dp.toPx(), y - t.size.height / 2))
         }
-        listOf(-20.0, -10.0, 0.0, 10.0, 20.0).forEach { drawLine(Color(0xFF242428), Offset(0f, yOf(it)), Offset(w, yOf(it)), 1f) }
-        val fs = 48000.0
-        fun bandDb(b: Int, f: Double): Double {
-            val ix = eqIdx(b)
-            if (eq[ix[0]] != 1f) return 0.0
-            val f0 = eq[ix[1]].toDouble().coerceIn(20.0, 20000.0); val q = eq[ix[2]].toDouble().coerceAtLeast(0.1)
-            val gain = if (ix[3] >= 0) eq[ix[3]].toDouble() else 0.0
-            val a = 10.0.pow(gain / 40); val w0 = 2 * PI * f0 / fs; val alpha = sin(w0) / (2 * q); val cw = cos(w0)
-            val (b0, b1, b2, a0, a1, a2) = when (b) {
-                0 -> listOf((1 + cw) / 2, -(1 + cw), (1 + cw) / 2, 1 + alpha, -2 * cw, 1 - alpha)
-                7 -> listOf((1 - cw) / 2, 1 - cw, (1 - cw) / 2, 1 + alpha, -2 * cw, 1 - alpha)
-                1 -> { val sa = 2 * sqrt(a) * alpha
-                    listOf(a * ((a + 1) - (a - 1) * cw + sa), 2 * a * ((a - 1) - (a + 1) * cw), a * ((a + 1) - (a - 1) * cw - sa),
-                        (a + 1) + (a - 1) * cw + sa, -2 * ((a - 1) + (a + 1) * cw), (a + 1) + (a - 1) * cw - sa) }
-                6 -> { val sa = 2 * sqrt(a) * alpha
-                    listOf(a * ((a + 1) + (a - 1) * cw + sa), -2 * a * ((a - 1) + (a + 1) * cw), a * ((a + 1) + (a - 1) * cw - sa),
-                        (a + 1) - (a - 1) * cw + sa, 2 * ((a - 1) - (a + 1) * cw), (a + 1) - (a - 1) * cw - sa) }
-                else -> listOf(1 + alpha * a, -2 * cw, 1 - alpha * a, 1 + alpha / a, -2 * cw, 1 - alpha / a)
-            }
-            val ww = 2 * PI * f / fs
-            val nr = b0 + b1 * cos(ww) + b2 * cos(2 * ww); val ni = -(b1 * sin(ww) + b2 * sin(2 * ww))
-            val dr = a0 + a1 * cos(ww) + a2 * cos(2 * ww); val di = -(a1 * sin(ww) + a2 * sin(2 * ww))
-            return 10 * log10((nr * nr + ni * ni) / (dr * dr + di * di))
+        // vertical log grid: dashed minor lines, solid at the labelled ones
+        val labelled = com.renatovalentim.amperousb.data.EqMath.LABELS.map { it.first }.toSet()
+        com.renatovalentim.amperousb.data.EqMath.gridFreqs().forEach { f ->
+            val x = xOf(f)
+            if (f in labelled) drawLine(grid, Offset(x, top), Offset(x, top + h), 1f)
+            else drawLine(Color(0xFF2A2A30), Offset(x, top), Offset(x, top + h), 1f, pathEffect = minor)
         }
-        val path = Path()
-        for (i in 0..200) {
-            val f = 20.0 * 1000.0.pow(i / 200.0)
-            val db = (0 until 8).sumOf { bandDb(it, f) }.coerceIn(-25.0, 25.0)
-            if (i == 0) path.moveTo(xOf(f), yOf(db)) else path.lineTo(xOf(f), yOf(db))
+        com.renatovalentim.amperousb.data.EqMath.LABELS.forEach { (f, txt) ->
+            val t = measurer.measure(txt, label)
+            val x = (xOf(f) - t.size.width / 2).coerceIn(0f, size.width - t.size.width)
+            drawText(t, topLeft = Offset(x, top + h + 4.dp.toPx()))
         }
-        drawPath(path, Gold, style = Stroke(2.dp.toPx()))
-        for (b in 0 until 8) {
-            val ix = eqIdx(b)
+        drawRect(grid, Offset(left, top), androidx.compose.ui.geometry.Size(w, h), style = Stroke(1f))
+        // summed response
+        val n = 300
+        val path = Path(); val fill = Path()
+        for (i in 0..n) {
+            val f = com.renatovalentim.amperousb.data.EqMath.freqAt(i / n.toDouble())
+            val y = yOf(com.renatovalentim.amperousb.data.EqMath.totalDb(eq, f).coerceIn(-25.0, 25.0))
+            val x = xOf(f)
+            if (i == 0) { path.moveTo(x, y); fill.moveTo(x, yOf(0.0)); fill.lineTo(x, y) } else { path.lineTo(x, y); fill.lineTo(x, y) }
+        }
+        fill.lineTo(left + w, yOf(0.0)); fill.close()
+        drawPath(fill, Gold.copy(alpha = 0.12f))
+        drawPath(path, Gold, style = Stroke(1.6.dp.toPx()))
+        // one handle per band (selected one bigger)
+        for (b in 0 until com.renatovalentim.amperousb.data.EqMath.BANDS) {
+            val ix = com.renatovalentim.amperousb.data.EqMath.bandIndex(b)
             val f0 = eq[ix[1]].toDouble().coerceIn(20.0, 20000.0)
-            val gain = if (ix[3] >= 0) eq[ix[3]].toDouble() else 0.0
+            val gain = if (ix[3] >= 0) eq[ix[3]].toDouble().coerceIn(-25.0, 25.0) else 0.0
             val c = if (eq[ix[0]] == 1f) EQ_COLORS[b] else Dim
-            drawCircle(c, if (b == sel) 7.dp.toPx() else 5.dp.toPx(), Offset(xOf(f0), yOf(gain)), style = Stroke(2.dp.toPx()))
+            drawCircle(c, if (b == sel) 6.dp.toPx() else 4.dp.toPx(), Offset(xOf(f0), yOf(gain)), style = Stroke(1.5.dp.toPx()))
         }
     }
 }
 
-private operator fun <T> List<T>.component6(): T = this[5]
 
 @Composable
 private fun DisplayPage(s: UiState, vm: AmperoViewModel) {
