@@ -214,25 +214,32 @@ private fun SaveDialog(s: UiState, vm: EditorHost, onDismiss: () -> Unit) {
     if (editName) TextInputDialog("Patch Name", name, 16, onDismiss = { editName = false }) { name = it; editName = false }
 }
 
-/** "Edit / Settings": the short gold underline slides from one label to the other with the swipe. */
+/**
+ * "Edit / Settings": the short gold underline slides from one label to the other with the swipe. Labels and
+ * underline are placed in one layout pass, so the underline is right from the first frame.
+ */
 @Composable
 internal fun EditorTabs(labels: List<String>, position: () -> Float, onSelect: (Int) -> Unit) {
-    val centers = remember(labels) { androidx.compose.runtime.mutableStateListOf(*Array(labels.size) { 0f }) }
-    val density = androidx.compose.ui.platform.LocalDensity.current
-    val pos = position()
-    val near = kotlin.math.round(pos).toInt()
-    Box {
-        Row {
-            labels.forEachIndexed { i, l ->
-                if (i > 0) Spacer(Modifier.width(30.dp))
-                Text(l, color = if (i == near) TextMain else Dim, fontSize = 17.sp, fontWeight = if (i == near) UiSpec.TAB_SELECTED_WEIGHT else FontWeight.Normal,
-                    modifier = Modifier.clickable { onSelect(i) }.padding(bottom = 8.dp)
-                        .onGloballyPositioned { c -> centers[i] = c.positionInParent().x + c.size.width / 2f })
-            }
+    val near = kotlin.math.round(position()).toInt()
+    androidx.compose.ui.layout.Layout(content = {
+        labels.forEachIndexed { i, l ->
+            Text(l, color = if (i == near) TextMain else Dim, fontSize = 17.sp, fontWeight = if (i == near) UiSpec.TAB_SELECTED_WEIGHT else FontWeight.Normal,
+                modifier = Modifier.clickable { onSelect(i) }.padding(bottom = 8.dp))
         }
-        val cx = lerpTab(centers, pos)
-        Box(Modifier.align(Alignment.BottomStart).offset { IntOffset((cx - with(density) { 17.dp.toPx() }).roundToInt(), 0) }
-            .width(34.dp).height(3.dp).clip(RoundedCornerShape(2.dp)).background(Gold))
+        Box(Modifier.width(34.dp).height(3.dp).clip(RoundedCornerShape(2.dp)).background(Gold))
+    }) { measurables, constraints ->
+        val gap = 30.dp.roundToPx()
+        val loose = constraints.copy(minWidth = 0, minHeight = 0)
+        val texts = measurables.dropLast(1).map { it.measure(loose) }
+        val line = measurables.last().measure(loose)
+        val xs = texts.runningFold(0) { x, p -> x + p.width + gap }.dropLast(1)
+        val w = (xs.lastOrNull() ?: 0) + (texts.lastOrNull()?.width ?: 0)
+        val h = (texts.maxOfOrNull { it.height } ?: 0) + line.height
+        layout(w, h) {
+            texts.forEachIndexed { i, p -> p.placeRelative(xs[i], 0) }
+            val centers = texts.mapIndexed { i, p -> xs[i] + p.width / 2f }
+            line.placeRelative((lerpTab(centers, position()) - line.width / 2f).roundToInt(), h - line.height)
+        }
     }
 }
 
