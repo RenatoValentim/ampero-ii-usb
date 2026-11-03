@@ -252,14 +252,13 @@ fun ExpPedalIcon(n: Int, color: Color, modifier: Modifier) {
             }, color, style = st)
             // heel pivot and the plate's underside
             drawCircle(color, 1.7f * u, p(4.6f, 13.8f), style = st)
-            drawLine(color, p(6.5f, 13.6f), p(9.5f, 13.2f), st.width, StrokeCap.Round)
-            drawLine(color, p(16.2f, 13f), p(20f, 13f), st.width, StrokeCap.Round)
+            drawLine(color, p(6.6f, 13.2f), p(10.6f, 12.6f), st.width, StrokeCap.Round)
         }
         // the number sits under the toe, between the plate and the base
         androidx.compose.material3.Text(n.toString(), color = color, fontFamily = AppFont,
-            fontSize = with(androidx.compose.ui.platform.LocalDensity.current) { (side * 0.36f).toSp() },
-            lineHeight = with(androidx.compose.ui.platform.LocalDensity.current) { (side * 0.36f).toSp() },
+            fontSize = with(androidx.compose.ui.platform.LocalDensity.current) { (side * 0.32f).toSp() },
+            lineHeight = with(androidx.compose.ui.platform.LocalDensity.current) { (side * 0.32f).toSp() },
             modifier = androidx.compose.ui.Modifier.align(androidx.compose.ui.Alignment.TopStart)
-                .offset(x = side * (11.8f / 24f), y = side * (6.4f / 24f)))
+                .offset(x = side * (12f / 24f), y = side * (7.2f / 24f)))
     }
 }
