@@ -1,5 +1,7 @@
 package com.renatovalentim.amperousb.ui
 
+import com.composables.icons.lucide.ChevronDown
+import com.composables.icons.lucide.Lucide
 import com.renatovalentim.amperousb.i18n.tr
 import com.renatovalentim.amperousb.i18n.trf
 import androidx.compose.foundation.Canvas

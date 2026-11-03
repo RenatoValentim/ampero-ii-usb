@@ -324,10 +324,10 @@ fun swipeTarget(index: Int, count: Int, dx: Float, threshold: Float): Int? = whe
  */
 fun Modifier.swipeTabs(count: Int, index: Int, onChange: (Int) -> Unit): Modifier = this.pointerInput(count, index) {
     var dx = 0f
-    androidx.compose.foundation.gestures.detectHorizontalDragGestures(
+    detectHorizontalDragGestures(
         onDragStart = { dx = 0f },
         onDragEnd = { swipeTarget(index, count, dx, SWIPE_THRESHOLD.toPx())?.let(onChange) },
         onDragCancel = { dx = 0f },
-    ) { change, amount -> dx += amount; if (kotlin.math.abs(dx) > viewConfiguration.touchSlop) change.consume() }
+    ) { change: androidx.compose.ui.input.pointer.PointerInputChange, amount: Float -> dx += amount; if (kotlin.math.abs(dx) > viewConfiguration.touchSlop) change.consume() }
 }
 
