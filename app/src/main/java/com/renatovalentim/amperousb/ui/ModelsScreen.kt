@@ -135,8 +135,7 @@ fun ModelsScreen(s: UiState, vm: AmperoViewModel) {
             onCloud = {
                 val url = vm.tone3000Start(i)
                 if (url == null) editKey = true
-                else try { context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(url))) }
-                catch (e: android.content.ActivityNotFoundException) { vm.toast("Nenhum navegador instalado") }
+                else openTone3000(context, url) { vm.toast("Nenhum navegador instalado") }
             },
             onRename = { rename = 2 to i }, onDelete = { confirmDelete = 2 to i }) }
 
@@ -205,3 +204,22 @@ private fun ModelRow(
         }
     }
 }
+
+/**
+ * Opens the TONE3000 page as a Custom Tab inside the app's own task, so there is only ever one page:
+ * when tone3000.com redirects back, MainActivity (singleTask) comes to the front and the tab above it is
+ * closed. A plain ACTION_VIEW would leave a new browser tab behind on every search.
+ */
+internal fun openTone3000(context: Context, url: String, onNoBrowser: () -> Unit) {
+    val uri = Uri.parse(url)
+    try {
+        val tab = androidx.browser.customtabs.CustomTabsIntent.Builder().setShowTitle(true).setUrlBarHidingEnabled(true).build()
+        tab.intent.addFlags(android.content.Intent.FLAG_ACTIVITY_NO_HISTORY)
+        tab.launchUrl(context, uri)
+    } catch (e: android.content.ActivityNotFoundException) {
+        try {
+            context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, uri).addFlags(android.content.Intent.FLAG_ACTIVITY_NO_HISTORY))
+        } catch (e2: android.content.ActivityNotFoundException) { onNoBrowser() }
+    }
+}
+
