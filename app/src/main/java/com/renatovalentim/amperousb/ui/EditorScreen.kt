@@ -414,7 +414,7 @@ private fun ChainPanel(
     s: UiState, slots: List<SlotView>, r: Routing, vm: AmperoViewModel,
     selectedPos: Int?, selectedNode: String?, onSelect: (Int) -> Unit, onNode: (String) -> Unit,
 ) {
-    val canEdit = s.scene == 0 && s.connected
+    val canEdit = s.scene == 0
     var dragFrom by remember { mutableStateOf<Int?>(null) }
     var dragOffset by remember { mutableStateOf(Offset.Zero) }
     var menuPos by remember { mutableStateOf<Int?>(null) }
@@ -550,7 +550,7 @@ private fun ChainPanel(
                 ChainBlock(slot, selected = pos == selectedPos)
                 DropdownMenu(expanded = menuPos == pos, onDismissRequest = { menuPos = null }, modifier = Modifier.background(Panel)) {
                     if (!slot.empty) {
-                        MenuItem(if (slot.on) tr("Desligar") else tr("Ligar"), s.connected) { menuPos = null; vm.toggleSlot(slot.slot) }
+                        MenuItem(if (slot.on) tr("Desligar") else tr("Ligar"), true) { menuPos = null; vm.toggleSlot(slot.slot) }
                         MenuItem(tr("Copiar")) { menuPos = null; vm.copyBlock(pos) }
                     }
                     MenuItem(tr("Colar") + (s.clipboard?.let { " (${it.name})" } ?: ""), canEdit && s.clipboard != null) { menuPos = null; vm.pasteBlock(pos) }
@@ -622,7 +622,7 @@ private fun BlockControls(s: UiState, slot: SlotView, vm: AmperoViewModel, openF
     Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
         Box(
             Modifier.size(42.dp).clip(RoundedCornerShape(4.dp)).background(if (slot.on) Color(0xFF16323F) else PanelHi)
-                .clickable(enabled = s.connected) { vm.toggleSlot(slot.slot) },
+                .clickable { vm.toggleSlot(slot.slot) },
             contentAlignment = Alignment.Center,
         ) { PowerIcon(if (slot.on) Color(0xFF1FA8E0) else Dim, Modifier.size(26.dp)) }
         Spacer(Modifier.width(8.dp))
@@ -647,9 +647,9 @@ private fun BlockControls(s: UiState, slot: SlotView, vm: AmperoViewModel, openF
                     val v = p.param(s.scene, slot.slot, w.id)
                     val key = "${s.currentIndex}:${slot.slot}:${slot.code}:${w.id}"
                     when {
-                        w.isSwitch -> ToggleControl(w, v, color, s.connected) { vm.setParam(slot.slot, w.id, it) }
-                        w.isSelector -> SelectorControl(w, v, color, s.connected) { vm.setParam(slot.slot, w.id, it) }
-                        else -> Knob(w, v, color, s.connected, key) { vm.setParam(slot.slot, w.id, it) }
+                        w.isSwitch -> ToggleControl(w, v, color, true) { vm.setParam(slot.slot, w.id, it) }
+                        w.isSelector -> SelectorControl(w, v, color, true) { vm.setParam(slot.slot, w.id, it) }
+                        else -> Knob(w, v, color, true, key) { vm.setParam(slot.slot, w.id, it) }
                     }
                 }
             }
@@ -774,7 +774,7 @@ private fun SelectorControl(w: Widget, value: Float, color: Color, enabled: Bool
 private fun RoutingNodePanel(kind: String, s: UiState, vm: AmperoViewModel) {
     val p = s.preset ?: return
     val r = p.routing
-    val edit = s.scene == 0 && s.connected
+    val edit = s.scene == 0
     Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp)) {
         when (kind) {
             "inA", "inB" -> {

@@ -62,7 +62,7 @@ fun PatchSettingsTab(s: UiState, vm: AmperoViewModel) {
         when (tab) {
             0 -> FootswitchTab(s, p, vm)
             1 -> QuickAccessTab(s, p, vm)
-            2 -> PatchMidiTab(p, vm, s.connected)
+            2 -> PatchMidiTab(p, vm, true)
             else -> ExpTab(tab - 3, s, p, vm)
         }
     }
@@ -106,7 +106,7 @@ private fun fsLabel(s: UiState, p: PresetDump, vm: AmperoViewModel, fs: Int): St
 @Composable
 private fun FootswitchTab(s: UiState, p: PresetDump, vm: AmperoViewModel) {
     var fs by rememberSaveable { mutableIntStateOf(0) }
-    val enabled = s.connected
+    val enabled = true
     IndexChips((0 until 4).map { "${it + 1}  ${fsLabel(s, p, vm, it)}" }, fs) { fs = it }
     val f = p.footswitch(fs)
     val ctrl = FsFunctions.ctrlIndex(f)
@@ -196,7 +196,7 @@ private fun TargetAndParam(
 ) {
     val opts = targetOptions(p, extras)
     val sel = opts.indexOfFirst { it.first == target }.coerceAtLeast(0)
-    PickerRow("Slot/Func", opts.map { it.second }, sel, s.connected) { onTarget(opts[it].first) }
+    PickerRow("Slot/Func", opts.map { it.second }, sel, true) { onTarget(opts[it].first) }
     Divider()
     if (target in 0 until PresetDump.SLOTS) {
         val slot = p.slotAt(target)
@@ -204,7 +204,7 @@ private fun TargetAndParam(
         val widgets = alg?.widgets.orEmpty()
         val wi = widgets.indexOfFirst { it.id == param }.coerceAtLeast(0)
         if (alg != null) Text(vm.nameOf(s, p.slotCode(slot)), color = Dim, fontSize = 13.sp, modifier = Modifier.padding(top = 8.dp))
-        PickerRow(tr("Para"), widgets.map { it.name }, wi, s.connected && widgets.isNotEmpty()) { onParam(widgets[it].id) }
+        PickerRow(tr("Para"), widgets.map { it.name }, wi, widgets.isNotEmpty()) { onParam(widgets[it].id) }
         Divider()
     }
 }
@@ -245,18 +245,18 @@ private fun ExpTab(exp: Int, s: UiState, p: PresetDump, vm: AmperoViewModel) {
     if (obj in 0 until PresetDump.SLOTS) vm.catalog[p.slotCode(p.slotAt(obj))]?.widgets?.firstOrNull { it.id == p.expParam(exp, target) }
         ?.let { lo = it.min; hi = it.max }
     SectionLabel("Range")
-    LabeledBar("Min", fmtNum(r.min, if (hi - lo <= 10f) 1 else 0), r.min, lo, hi, s.connected, step = if (hi - lo <= 10f) 0.1f else 1f) {
+    LabeledBar("Min", fmtNum(r.min, if (hi - lo <= 10f) 1 else 0), r.min, lo, hi, true, step = if (hi - lo <= 10f) 0.1f else 1f) {
         vm.setExpRange(exp, target, r.copy(min = it))
     }
     Spacer(Modifier.height(16.dp))
-    LabeledBar("Max", fmtNum(r.max, if (hi - lo <= 10f) 1 else 0), r.max, lo, hi, s.connected, step = if (hi - lo <= 10f) 0.1f else 1f) {
+    LabeledBar("Max", fmtNum(r.max, if (hi - lo <= 10f) 1 else 0), r.max, lo, hi, true, step = if (hi - lo <= 10f) 0.1f else 1f) {
         vm.setExpRange(exp, target, r.copy(max = it))
     }
-    PickerRow("Curve", listOf("Line", "Exp", "Log"), r.curve, s.connected) { vm.setExpRange(exp, target, r.copy(curve = it)) }
-    ToggleRow("Auto-OFF", tr("Desliga o efeito com o pedal parado no início"), r.autoOff, s.connected) {
+    PickerRow("Curve", listOf("Line", "Exp", "Log"), r.curve, true) { vm.setExpRange(exp, target, r.copy(curve = it)) }
+    ToggleRow("Auto-OFF", tr("Desliga o efeito com o pedal parado no início"), r.autoOff, true) {
         vm.setExpRange(exp, target, r.copy(autoOff = it))
     }
-    if (r.autoOff) LabeledBar("OFF Time", "${r.offTimeMs.roundToInt()}ms", r.offTimeMs, 20f, 2000f, s.connected) {
+    if (r.autoOff) LabeledBar("OFF Time", "${r.offTimeMs.roundToInt()}ms", r.offTimeMs, 20f, 2000f, true) {
         vm.setExpRange(exp, target, r.copy(offTimeMs = it.roundToInt().toFloat()))
     }
 }

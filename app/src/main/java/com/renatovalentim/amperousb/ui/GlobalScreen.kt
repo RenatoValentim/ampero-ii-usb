@@ -62,7 +62,7 @@ fun GlobalScreen(s: UiState, vm: AmperoViewModel) {
         Column(Modifier.fillMaxSize()) {
             ScreenTitle(PAGES[page], onBack = { page = -1 })
             Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp)) {
-                if (!s.connected) Text(tr("Conecte a Ampero para ler e alterar as configurações."), color = Dim, modifier = Modifier.padding(vertical = 16.dp))
+                if (!s.connected) Text(tr("Sem pedaleira: as mudanças ficam só no app."), color = Dim, fontSize = 13.sp, modifier = Modifier.padding(vertical = 12.dp))
                 when (page) {
                     0 -> IoPage(s, vm)
                     1 -> UsbPage(s, vm)
@@ -117,7 +117,7 @@ private fun GlobalState.dispV(f: Int) = display.getOrElse(f - 1) { 0 }
 private fun IoPage(s: UiState, vm: AmperoViewModel) {
     LaunchedEffect(s.connected) { if (s.connected) vm.requestGlobal(Commands.G_IO) }
     val g = s.global
-    val on = s.connected
+    val on = true
     fun set(f: Int, v: Int) = vm.setGlobal(Commands.G_IO, f, v)
     PickerRow("Input Mode (L)", F.INPUT_MODES, g.ioV(F.INPUT_L), on) { set(F.INPUT_L, it) }
     Divider()
@@ -152,7 +152,7 @@ private fun IoPage(s: UiState, vm: AmperoViewModel) {
 private fun UsbPage(s: UiState, vm: AmperoViewModel) {
     LaunchedEffect(s.connected) { if (s.connected) vm.requestGlobal(Commands.G_USB) }
     val g = s.global
-    val on = s.connected
+    val on = true
     fun set(f: Int, v: Int) = vm.setGlobal(Commands.G_USB, f, v)
     Spacer(Modifier.height(12.dp))
     listOf(F.REC12 to "Rec Level (1/2)", F.REC34 to "Rec Level (3/4)", F.REC56 to "Rec Level (5/6)", F.REC78 to "Rec Level (7/8)").forEach { (f, n) ->
@@ -174,7 +174,7 @@ private fun UsbPage(s: UiState, vm: AmperoViewModel) {
 private fun ControlsPage(s: UiState, vm: AmperoViewModel) {
     LaunchedEffect(s.connected) { if (s.connected) { vm.requestGlobal(Commands.G_CONTROL); vm.requestGlobal(Commands.G_DISPLAY) } }
     val g = s.global
-    val on = s.connected
+    val on = true
     val pf = FsFunctions.PATCH_FS_OPTIONS
     PickerRow("PATCH FS FUNC", pf.map { FsFunctions.name(it) }, pf.indexOf(g.patchFsFunc).coerceAtLeast(0), on) { vm.setPatchFsFunc(pf[it]) }
     Divider()
@@ -200,7 +200,7 @@ private fun ControlsPage(s: UiState, vm: AmperoViewModel) {
 private fun MidiPage(s: UiState, vm: AmperoViewModel) {
     LaunchedEffect(s.connected) { if (s.connected) vm.requestGlobal(Commands.G_MIDI) }
     val g = s.global
-    val on = s.connected
+    val on = true
     fun set(f: Int, v: Int) = vm.setGlobal(Commands.G_MIDI, f, v)
     val src = F.MIDI_IN_SOURCES
     PickerRow("MIDI In Source", src.map { it.second }, src.indexOfFirst { it.first == g.midiV(F.MIDI_IN_SOURCE) }.coerceAtLeast(0), on) {
@@ -232,7 +232,7 @@ private fun eqIdx(b: Int): IntArray = when (b) {
 private fun EqPage(s: UiState, vm: AmperoViewModel) {
     LaunchedEffect(s.connected) { if (s.connected) vm.requestGlobal(Commands.G_EQ) }
     val g = s.global
-    val on = s.connected
+    val on = true
     var band by rememberSaveable { mutableIntStateOf(2) }
     var reset by remember { mutableStateOf(false) }
     PickerRow("FOR", F.EQ_OUTPUTS, g.eqOutput.coerceIn(0, 2), on) { vm.eqOutput(it) }
@@ -330,7 +330,7 @@ private operator fun <T> List<T>.component6(): T = this[5]
 private fun DisplayPage(s: UiState, vm: AmperoViewModel) {
     LaunchedEffect(s.connected) { if (s.connected) vm.requestGlobal(Commands.G_DISPLAY) }
     val g = s.global
-    val on = s.connected
+    val on = true
     fun set(f: Int, v: Int) = vm.setGlobal(Commands.G_DISPLAY, f, v)
     SectionLabel("PATCH MODE")
     Row(Modifier.fillMaxWidth()) {

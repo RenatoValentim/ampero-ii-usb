@@ -120,6 +120,7 @@ class AmperoViewModel(app: Application) : AndroidViewModel(app), AmperoConnectio
         prefs.edit().remove(com.renatovalentim.amperousb.data.DeviceSession.LEGACY_KEY).apply() // old cache had no device
         _state.update { it.copy(perBank = prefs.getInt("perBank", 4)) }
         refreshLang()
+        _state.update { it.copy(preset = offlinePatch()) } // usable before any pedal is connected
         connection.start()
     }
 
@@ -129,6 +130,13 @@ class AmperoViewModel(app: Application) : AndroidViewModel(app), AmperoConnectio
     }
 
     private fun send(frames: List<ByteArray>): Boolean = connection.send(frames)
+
+    /**
+     * A change the user makes in the editor: sent to the pedal when connected, applied only on screen
+     * otherwise (like the Stage app, everything can be explored without the pedal). Things that only
+     * exist on the pedal (patch list, save, models, factory reset) keep using [send].
+     */
+    private fun edit(frames: List<ByteArray>): Boolean = if (_state.value.connected) send(frames) else true
     private fun bump() = _state.update { it.copy(presetVersion = it.presetVersion + 1) }
     private inline fun withPreset(block: (PresetDump) -> Unit) { _state.value.preset?.let { block(it); bump() } }
     fun toast(msg: String?) = _state.update { it.copy(toast = msg) }
@@ -214,33 +222,38 @@ class AmperoViewModel(app: Application) : AndroidViewModel(app), AmperoConnectio
     // ------------------------------------------------------------------- scenes
 
     fun selectScene(scene: Int) {
-        if (send(Commands.selectScene(scene))) {
+        if (edit(Commands.selectScene(scene))) {
             _state.update { it.copy(scene = scene, presetVersion = it.presetVersion + 1) }
             log("→ cena ${scene + 1}")
         }
     }
 
     fun renameScene(scene: Int, name: String) {
-        if (send(Commands.setSceneName(scene, name))) withPreset { it.setSceneName(scene, name) }
+        if (edit(Commands.setSceneName(scene, name))) withPreset { it.setSceneName(scene, name) }
     }
 
     fun setPatchVolume(v: Int) {
         val s = _state.value
-        if (send(Commands.setPatchVolume(s.scene, v))) withPreset { it.setVolume(s.scene, v) }
+        if (edit(Commands.setPatchVolume(s.scene, v))) withPreset { it.setVolume(s.scene, v) }
     }
 
     fun setPatchBpm(v: Int) {
         val s = _state.value
         if (s.global.globalTempo) {
-            if (send(Commands.setGlobalBpm(v))) _state.update { it.copy(global = it.global.copy(globalBpm = v)) }
+            if (edit(Commands.setGlobalBpm(v))) _state.update { it.copy(global = it.global.copy(globalBpm = v)) }
             return
         }
-        if (send(Commands.setPatchBpm(s.scene, v))) withPreset { it.setBpm(s.scene, v) }
+        if (edit(Commands.setPatchBpm(s.scene, v))) withPreset { it.setBpm(s.scene, v) }
     }
 
     fun shownBpm(s: UiState): Int? = if (s.global.globalTempo) s.global.globalBpm else s.preset?.bpm(s.scene)
 
     // -------------------------------------------------------------------- chain
+
+    /** Empty patch (as the pedal sends one) to edit while no pedal is connected. */
+    private fun offlinePatch(): PresetDump? = try {
+        getApplication<Application>().assets.open("empty_patch.bin").use { PresetDump.parseOrNull(it.readBytes()) }
+    } catch (e: java.io.IOException) { null }
 
     fun selectPos(pos: Int?) = _state.update { it.copy(selectedPos = pos) }
 
@@ -249,14 +262,14 @@ class AmperoViewModel(app: Application) : AndroidViewModel(app), AmperoConnectio
         val p = s.preset ?: return
         if (p.isEmpty(slot)) return
         val states = p.setOn(s.scene, slot, !p.isOn(s.scene, slot))
-        send(Commands.setSlotStates(s.scene, states))
+        edit(Commands.setSlotStates(s.scene, states))
         bump()
         log("→ bloco ${p.positionOf(slot) + 1} ${if (states[slot]) "ligado" else "desligado"}")
     }
 
     fun setParam(slot: Int, id: Int, value: Float) {
         val s = _state.value
-        if (send(Commands.setParam(slot, id, value))) withPreset { it.setParam(s.scene, slot, id, value) }
+        if (edit(Commands.setParam(slot, id, value))) withPreset { it.setParam(s.scene, slot, id, value) }
     }
 
     /** IR + Sound Clone blocks are limited to 2 per patch. */
@@ -277,7 +290,7 @@ class AmperoViewModel(app: Application) : AndroidViewModel(app), AmperoConnectio
         if (module < 0) return
         if (!canPlace(pos, module)) { toast(tr("Máximo de 2 blocos IR/Clone por patch")); return }
         val slot = p.slotAt(pos)
-        if (send(Commands.setAlgorithm(slot, module, alg.code, true))) {
+        if (edit(Commands.setAlgorithm(slot, module, alg.code, true))) {
             p.setSlot(slot, module, alg.code)
             alg.widgets.forEach { w -> p.setParamAllScenes(slot, w.id, w.default) }
             p.setOn(0, slot, true)
@@ -293,7 +306,7 @@ class AmperoViewModel(app: Application) : AndroidViewModel(app), AmperoConnectio
         val p = s.preset ?: return
         if (s.scene != 0) { toast(tr("Remova blocos na Cena 1")); return }
         val slot = p.slotAt(pos)
-        if (send(Commands.clearSlot(s.scene, slot))) {
+        if (edit(Commands.clearSlot(s.scene, slot))) {
             p.setSlot(slot, -1, -1)
             for (i in 0 until 3) if (p.quickTarget(i) == pos) p.setQuick(i, -1, 0)
             _state.update { it.copy(edited = true, presetVersion = it.presetVersion + 1) }
@@ -309,7 +322,7 @@ class AmperoViewModel(app: Application) : AndroidViewModel(app), AmperoConnectio
         val order = p.order().toMutableList()
         val item = order.removeAt(from)
         order.add(to, item)
-        if (send(Commands.setChainOrder(order.toIntArray()))) {
+        if (edit(Commands.setChainOrder(order.toIntArray()))) {
             p.setOrder(order.toIntArray())
             _state.update { it.copy(selectedPos = to, edited = true, presetVersion = it.presetVersion + 1) }
             log("→ mover bloco ${positionLabel(from)} para ${positionLabel(to)}")
@@ -334,7 +347,7 @@ class AmperoViewModel(app: Application) : AndroidViewModel(app), AmperoConnectio
         if (s.scene != 0) { toast(tr("Cole blocos na Cena 1")); return }
         if (!canPlace(pos, clip.module)) { toast(tr("Máximo de 2 blocos IR/Clone por patch")); return }
         val slot = p.slotAt(pos)
-        if (send(Commands.copySlotTo(slot, clip.module, clip.on, clip.code, clip.params))) {
+        if (edit(Commands.copySlotTo(slot, clip.module, clip.on, clip.code, clip.params))) {
             p.setSlot(slot, clip.module, clip.code)
             clip.params.forEachIndexed { i, v -> p.setParamAllScenes(slot, i, v) }
             p.setOn(0, slot, clip.on)
@@ -346,7 +359,7 @@ class AmperoViewModel(app: Application) : AndroidViewModel(app), AmperoConnectio
     fun restoreBlock(pos: Int, clip: SlotClip) {
         val p = _state.value.preset ?: return
         val slot = p.slotAt(pos)
-        if (send(Commands.copySlotTo(slot, clip.module, clip.on, clip.code, clip.params))) {
+        if (edit(Commands.copySlotTo(slot, clip.module, clip.on, clip.code, clip.params))) {
             p.setSlot(slot, clip.module, clip.code)
             clip.params.forEachIndexed { i, v -> p.setParamAllScenes(slot, i, v) }
             p.setOn(0, slot, clip.on)
@@ -359,25 +372,25 @@ class AmperoViewModel(app: Application) : AndroidViewModel(app), AmperoConnectio
     fun setFootswitch(fs: Int, function: Int) {
         val p = _state.value.preset ?: return
         val fns = p.footswitches().also { it[fs] = function }
-        if (send(Commands.setFootswitches(fns))) withPreset { it.setFootswitch(fs, function) }
+        if (edit(Commands.setFootswitches(fns))) withPreset { it.setFootswitch(fs, function) }
     }
 
     /** Toggle a slot (chain position) in the CTRL of footswitch [fs]; the footswitch becomes "Ctrl". */
     fun toggleCtrlSlot(fs: Int, pos: Int) {
         val p = _state.value.preset ?: return
         val slots = p.ctrlSlots(fs).also { it[pos] = !it[pos] }
-        if (send(Commands.setCtrl(fs, slots))) {
+        if (edit(Commands.setCtrl(fs, slots))) {
             p.setCtrlSlot(fs, pos, slots[pos])
             if (p.footswitch(fs) != FsFunctions.ctrl(fs)) setFootswitch(fs, FsFunctions.ctrl(fs)) else bump()
         }
     }
 
     fun setFsMidi(fs: Int, msg: Int, m: MidiMsg) {
-        if (send(Commands.setFsMidi(fs, msg, m))) withPreset { it.setMidi(fs, msg, m) }
+        if (edit(Commands.setFsMidi(fs, msg, m))) withPreset { it.setMidi(fs, msg, m) }
     }
 
     fun setPatchMidi(msg: Int, m: MidiMsg) {
-        if (send(Commands.setPatchMidi(msg, m))) withPreset { it.setMidi(-1, msg, m) }
+        if (edit(Commands.setPatchMidi(msg, m))) withPreset { it.setMidi(-1, msg, m) }
     }
 
     private fun targetSlotInfo(p: PresetDump, target: Int): Pair<Int, Int> =
@@ -388,14 +401,14 @@ class AmperoViewModel(app: Application) : AndroidViewModel(app), AmperoConnectio
         val p = _state.value.preset ?: return
         val (module, code) = targetSlotInfo(p, target)
         val param = if (target in 0 until PresetDump.SLOTS) 0 else -1
-        if (send(Commands.setQuick(knob, target, module, code, param, false))) withPreset { it.setQuick(knob, target, param) }
+        if (edit(Commands.setQuick(knob, target, module, code, param, false))) withPreset { it.setQuick(knob, target, param) }
     }
 
     fun setQuickParam(knob: Int, param: Int) {
         val p = _state.value.preset ?: return
         val target = p.quickTarget(knob)
         val (module, code) = targetSlotInfo(p, target)
-        if (send(Commands.setQuick(knob, target, module, code, param, true))) withPreset { it.setQuick(knob, target, param) }
+        if (edit(Commands.setQuick(knob, target, module, code, param, true))) withPreset { it.setQuick(knob, target, param) }
     }
 
     fun setExpTarget(exp: Int, ctrl: Int, target: Int) {
@@ -404,7 +417,7 @@ class AmperoViewModel(app: Application) : AndroidViewModel(app), AmperoConnectio
         val (module, code) = targetSlotInfo(p, target)
         val param = if (target in 0 until PresetDump.SLOTS) 0 else -1
         val range = defaultExpRange(p, target, 0, if (old == target) p.expRange(exp, ctrl) else null)
-        if (send(Commands.setExpTarget(exp, ctrl, target, module, code, param))) {
+        if (edit(Commands.setExpTarget(exp, ctrl, target, module, code, param))) {
             p.setExpTarget(exp, ctrl, target, param)
             p.setExpRange(exp, ctrl, range)
             bump()
@@ -416,7 +429,7 @@ class AmperoViewModel(app: Application) : AndroidViewModel(app), AmperoConnectio
         val target = p.expTarget(exp, ctrl)
         val (module, code) = targetSlotInfo(p, target)
         val range = defaultExpRange(p, target, param, p.expRange(exp, ctrl))
-        if (send(Commands.setExpTarget(exp, ctrl, target, module, code, param))) {
+        if (edit(Commands.setExpTarget(exp, ctrl, target, module, code, param))) {
             p.setExpTarget(exp, ctrl, target, param)
             p.setExpRange(exp, ctrl, range)
             bump()
@@ -434,7 +447,7 @@ class AmperoViewModel(app: Application) : AndroidViewModel(app), AmperoConnectio
     }
 
     fun setExpRange(exp: Int, ctrl: Int, r: ExpRange) {
-        if (send(Commands.setExpRange(exp, ctrl, r))) withPreset { it.setExpRange(exp, ctrl, r) }
+        if (edit(Commands.setExpRange(exp, ctrl, r))) withPreset { it.setExpRange(exp, ctrl, r) }
     }
 
     // ------------------------------------------------------------------ routing
@@ -451,27 +464,27 @@ class AmperoViewModel(app: Application) : AndroidViewModel(app), AmperoConnectio
     fun requestTemplates() = send(Commands.requestTemplateList())
 
     fun setRouteInput(chain: Int, source: Int) {
-        if (send(Commands.setRouteInput(chain, source))) withPreset { it.routing.setInput(chain, source) }
+        if (edit(Commands.setRouteInput(chain, source))) withPreset { it.routing.setInput(chain, source) }
     }
 
     fun setRouteOutput(chain: Int, dest: Int) {
-        if (send(Commands.setRouteOutput(chain, dest))) withPreset { it.routing.setOutput(chain, dest) }
+        if (edit(Commands.setRouteOutput(chain, dest))) withPreset { it.routing.setOutput(chain, dest) }
     }
 
     fun setRouteInputParam(chain: Int, param: Int, value: Float) {
         val v = com.renatovalentim.amperousb.protocol.Routing.clampInputParam(param, value)
-        if (send(Commands.setRouteInputParam(chain, param, v))) withPreset { it.routing.setInputParam(chain, param, v) }
+        if (edit(Commands.setRouteInputParam(chain, param, v))) withPreset { it.routing.setInputParam(chain, param, v) }
     }
 
     fun setRouteOutputParam(chain: Int, param: Int, value: Float) {
         val v = com.renatovalentim.amperousb.protocol.Routing.clampOutputParam(param, value)
-        if (send(Commands.setRouteOutputParam(chain, param, v))) withPreset { it.routing.setOutputParam(chain, param, v) }
+        if (edit(Commands.setRouteOutputParam(chain, param, v))) withPreset { it.routing.setOutputParam(chain, param, v) }
     }
 
-    fun setSplitNode(addr: Int) { if (send(Commands.setSplitNode(addr))) withPreset { it.routing.setSplit(addr) } }
-    fun setMixNode(addr: Int) { if (send(Commands.setMixNode(addr))) withPreset { it.routing.setMix(addr) } }
+    fun setSplitNode(addr: Int) { if (edit(Commands.setSplitNode(addr))) withPreset { it.routing.setSplit(addr) } }
+    fun setMixNode(addr: Int) { if (edit(Commands.setMixNode(addr))) withPreset { it.routing.setMix(addr) } }
     fun setSplitMode(mode: Int) {
-        if (send(Commands.setSplitMode(mode))) withPreset { p ->
+        if (edit(Commands.setSplitMode(mode))) withPreset { p ->
             p.routing.setSplitMode(mode)
             val d = if (mode == 0) floatArrayOf(100f, 100f, 46f) else floatArrayOf(100f, 0f, 100f, 0f)
             for (i in 0 until 10) p.routing.setSplitParam(i, d.getOrElse(i) { 0f })
@@ -481,11 +494,11 @@ class AmperoViewModel(app: Application) : AndroidViewModel(app), AmperoConnectio
     fun setSplitParam(i: Int, v: Float) {
         val mode = _state.value.preset?.routing?.splitMode ?: 0
         val c = com.renatovalentim.amperousb.protocol.Routing.clampSplitParam(mode, i, v)
-        if (send(Commands.setSplitParam(i, c))) withPreset { it.routing.setSplitParam(i, c) }
+        if (edit(Commands.setSplitParam(i, c))) withPreset { it.routing.setSplitParam(i, c) }
     }
     fun setMixParam(i: Int, v: Float) {
         val c = com.renatovalentim.amperousb.protocol.Routing.clampMixParam(i, v)
-        if (send(Commands.setMixParam(i, c))) withPreset { it.routing.setMixParam(i, c) }
+        if (edit(Commands.setMixParam(i, c))) withPreset { it.routing.setMixParam(i, c) }
     }
 
     fun requestIrNames() = send(Commands.requestIrNames())
@@ -603,11 +616,11 @@ class AmperoViewModel(app: Application) : AndroidViewModel(app), AmperoConnectio
 
     // --------------------------------------------------------------------- drum
 
-    fun drumPlay(play: Boolean) { if (send(Commands.drumPlay(play))) _state.update { it.copy(drum = it.drum.copy(playing = play)) } }
-    fun drumBpm(v: Int) { if (send(Commands.drumBpm(v))) _state.update { it.copy(drum = it.drum.copy(bpm = v)) } }
-    fun drumVolume(v: Int) { if (send(Commands.drumVolume(v))) _state.update { it.copy(drum = it.drum.copy(volume = v)) } }
-    fun drumSync(on: Boolean) { if (send(Commands.drumSync(on))) _state.update { it.copy(drum = it.drum.copy(sync = on)) } }
-    fun drumStyle(i: Int) { if (send(Commands.drumStyle(i))) _state.update { it.copy(drum = it.drum.copy(style = i)) } }
+    fun drumPlay(play: Boolean) { if (edit(Commands.drumPlay(play))) _state.update { it.copy(drum = it.drum.copy(playing = play)) } }
+    fun drumBpm(v: Int) { if (edit(Commands.drumBpm(v))) _state.update { it.copy(drum = it.drum.copy(bpm = v)) } }
+    fun drumVolume(v: Int) { if (edit(Commands.drumVolume(v))) _state.update { it.copy(drum = it.drum.copy(volume = v)) } }
+    fun drumSync(on: Boolean) { if (edit(Commands.drumSync(on))) _state.update { it.copy(drum = it.drum.copy(sync = on)) } }
+    fun drumStyle(i: Int) { if (edit(Commands.drumStyle(i))) _state.update { it.copy(drum = it.drum.copy(style = i)) } }
     fun drumRefresh() = send(Commands.requestDrum())
 
     // ------------------------------------------------------------------- global
@@ -615,7 +628,7 @@ class AmperoViewModel(app: Application) : AndroidViewModel(app), AmperoConnectio
     fun requestGlobal(group: Int) = send(Commands.requestGlobal(group))
 
     fun setGlobal(group: Int, field: Int, value: Int) {
-        if (!send(Commands.setGlobal(group, field, value))) return
+        if (!edit(Commands.setGlobal(group, field, value))) return
         _state.update { s ->
             val g = s.global
             fun upd(a: IntArray) = a.copyOf().also { if (field - 1 in it.indices) it[field - 1] = value }
@@ -630,26 +643,26 @@ class AmperoViewModel(app: Application) : AndroidViewModel(app), AmperoConnectio
     }
 
     fun setJackType(v: Int) {
-        if (send(Commands.setExpJack(Commands.EXP_JACK_TYPE, 0, v))) _state.update { it.copy(global = it.global.copy(jackType = v)) }
+        if (edit(Commands.setExpJack(Commands.EXP_JACK_TYPE, 0, v))) _state.update { it.copy(global = it.global.copy(jackType = v)) }
     }
     fun setJackSingle(v: Int) {
-        if (send(Commands.setExpJack(Commands.EXP_JACK_SINGLE, 0, v))) _state.update { it.copy(global = it.global.copy(jackSingle = v)) }
+        if (edit(Commands.setExpJack(Commands.EXP_JACK_SINGLE, 0, v))) _state.update { it.copy(global = it.global.copy(jackSingle = v)) }
     }
     fun setJackDual(i: Int, v: Int) {
-        if (send(Commands.setExpJack(Commands.EXP_JACK_DUAL, i, v)))
+        if (edit(Commands.setExpJack(Commands.EXP_JACK_DUAL, i, v)))
             _state.update { it.copy(global = it.global.copy(jackDual = it.global.jackDual.copyOf().also { a -> a[i] = v })) }
     }
     fun setPatchFsFunc(v: Int) {
-        if (send(Commands.setPatchFsFunction(v))) _state.update { it.copy(global = it.global.copy(patchFsFunc = v)) }
+        if (edit(Commands.setPatchFsFunction(v))) _state.update { it.copy(global = it.global.copy(patchFsFunc = v)) }
     }
     fun setGlobalTempo(on: Boolean) {
-        if (send(Commands.setGlobal(Commands.G_CONTROL, 6, if (on) 1 else 0))) _state.update { it.copy(global = it.global.copy(globalTempo = on)) }
+        if (edit(Commands.setGlobal(Commands.G_CONTROL, 6, if (on) 1 else 0))) _state.update { it.copy(global = it.global.copy(globalTempo = on)) }
     }
 
-    fun eqSwitch(on: Boolean) { if (send(Commands.eqSwitch(on))) _state.update { it.copy(global = it.global.copy(eqOn = on)) } }
-    fun eqOutput(o: Int) { if (send(Commands.eqOutput(o))) _state.update { it.copy(global = it.global.copy(eqOutput = o)) } }
+    fun eqSwitch(on: Boolean) { if (edit(Commands.eqSwitch(on))) _state.update { it.copy(global = it.global.copy(eqOn = on)) } }
+    fun eqOutput(o: Int) { if (edit(Commands.eqOutput(o))) _state.update { it.copy(global = it.global.copy(eqOutput = o)) } }
     fun eqValue(i: Int, v: Float) {
-        if (send(Commands.eqValue(i, v))) _state.update { it.copy(global = it.global.copy(eq = it.global.eq.copyOf().also { a -> a[i] = v })) }
+        if (edit(Commands.eqValue(i, v))) _state.update { it.copy(global = it.global.copy(eq = it.global.eq.copyOf().also { a -> a[i] = v })) }
     }
     fun eqReset() { if (send(Commands.eqReset())) main.postDelayed({ requestGlobal(Commands.G_EQ) }, 300) }
 

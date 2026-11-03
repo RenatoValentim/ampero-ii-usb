@@ -360,21 +360,21 @@ fun DrumScreen(s: UiState, vm: AmperoViewModel) {
     Column(Modifier.fillMaxSize()) {
         ScreenTitle("Drum")
         Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 18.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(132.dp).clip(CircleShape).border(3.dp, Gold, CircleShape).clickable(enabled = s.connected) { vm.drumPlay(!d.playing) },
+            Box(Modifier.size(132.dp).clip(CircleShape).border(3.dp, Gold, CircleShape).clickable { vm.drumPlay(!d.playing) },
                 contentAlignment = Alignment.Center) { PlayIcon(d.playing, Gold, Modifier.size(64.dp)) }
             Spacer(Modifier.width(20.dp))
             Column(Modifier.weight(1f)) {
                 Row(Modifier.clickable { typing = "bpm" }) { Text("BPM", color = TextMain, modifier = Modifier.weight(1f)); Text("${d.bpm}", color = TextMain) }
                 Spacer(Modifier.height(8.dp))
-                GoldBar(d.bpm.toFloat(), 40f, 300f, s.connected) { vm.drumBpm(it.toInt()) }
+                GoldBar(d.bpm.toFloat(), 40f, 300f, true) { vm.drumBpm(it.toInt()) }
                 Spacer(Modifier.height(16.dp))
                 Row(Modifier.clickable { typing = "vol" }) { Text("Volume", color = TextMain, modifier = Modifier.weight(1f)); Text("${d.volume}", color = TextMain) }
                 Spacer(Modifier.height(8.dp))
-                GoldBar(d.volume.toFloat(), 0f, 100f, s.connected) { vm.drumVolume(it.toInt()) }
+                GoldBar(d.volume.toFloat(), 0f, 100f, true) { vm.drumVolume(it.toInt()) }
                 Spacer(Modifier.height(10.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text("Drum Sync", color = TextMain, modifier = Modifier.weight(1f))
-                    Box(Modifier.size(40.dp).clickable(enabled = s.connected) { vm.drumSync(!d.sync) }, contentAlignment = Alignment.Center) {
+                    Box(Modifier.size(40.dp).clickable { vm.drumSync(!d.sync) }, contentAlignment = Alignment.Center) {
                         PowerIcon(if (d.sync) Gold else Dim, Modifier.size(32.dp))
                     }
                 }
@@ -384,7 +384,7 @@ fun DrumScreen(s: UiState, vm: AmperoViewModel) {
         LazyColumn(Modifier.fillMaxSize().padding(horizontal = 16.dp), state = listState) {
             itemsIndexed(com.renatovalentim.amperousb.protocol.DRUM_STYLES) { i, name ->
                 val sel = i == d.style
-                Box(Modifier.fillMaxWidth().clickable(enabled = s.connected) { vm.drumStyle(i) }) {
+                Box(Modifier.fillMaxWidth().clickable { vm.drumStyle(i) }) {
                     Text("${i + 1}.  $name", color = if (sel) Gold else TextMain, fontSize = 17.sp, modifier = Modifier.padding(horizontal = 14.dp, vertical = 16.dp))
                     if (sel) GoldBrackets(Modifier.matchParentSize(), len = 9f)
                 }

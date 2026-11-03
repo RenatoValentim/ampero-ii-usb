@@ -187,6 +187,7 @@ object I18n {
         "Limpar log" to "Clear log",
         "Log de comunicação" to "Communication log",
         "Idioma" to "Language",
+        "Sem pedaleira: as mudanças ficam só no app." to "No pedal: changes stay in the app only.",
         "Automático" to "Automatic",
         "Função" to "Function",
         "Para" to "To",
