@@ -31,7 +31,7 @@ object EqMath {
     fun bandDb(eq: FloatArray, b: Int, f: Double): Double {
         val ix = bandIndex(b)
         if (ix.any { it >= eq.size } || eq[ix[0]] != 1f) return 0.0
-        val f0 = eq[ix[1]].toDouble().coerceIn(F_MIN, F_MAX)
+        val f0 = eq[ix[1]].toDouble().let { if (it.isFinite()) it.coerceIn(F_MIN, F_MAX) else 1000.0 }
         val q = eq[ix[2]].toDouble().let { if (it.isFinite()) it.coerceIn(0.1, 20.0) else 0.707 }
         val gain = if (ix[3] >= 0) eq[ix[3]].toDouble().let { if (it.isFinite()) it.coerceIn(-30.0, 30.0) else 0.0 } else 0.0
         val a = 10.0.pow(gain / 40)

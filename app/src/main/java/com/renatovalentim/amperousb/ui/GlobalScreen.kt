@@ -320,8 +320,8 @@ private fun EqGraph(eq: FloatArray, sel: Int, modifier: Modifier) {
         // one handle per band (selected one bigger)
         for (b in 0 until com.renatovalentim.amperousb.data.EqMath.BANDS) {
             val ix = com.renatovalentim.amperousb.data.EqMath.bandIndex(b)
-            val f0 = eq[ix[1]].toDouble().coerceIn(20.0, 20000.0)
-            val gain = if (ix[3] >= 0) eq[ix[3]].toDouble().coerceIn(-25.0, 25.0) else 0.0
+            val f0 = eq[ix[1]].toDouble().let { if (it.isFinite()) it.coerceIn(20.0, 20000.0) else 1000.0 }
+            val gain = if (ix[3] >= 0) eq[ix[3]].toDouble().let { if (it.isFinite()) it.coerceIn(-25.0, 25.0) else 0.0 } else 0.0
             val c = if (eq[ix[0]] == 1f) EQ_COLORS[b] else Dim
             drawCircle(c, if (b == sel) 6.dp.toPx() else 4.dp.toPx(), Offset(xOf(f0), yOf(gain)), style = Stroke(1.5.dp.toPx()))
         }
