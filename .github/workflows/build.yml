@@ -16,7 +16,7 @@ jobs:
           distribution: temurin
           java-version: 17
       - uses: gradle/actions/setup-gradle@v3
-      - name: Unit + screenshot tests
+      - name: Tests, screenshots and APK (one Gradle run)
         env:
           MSG: ${{ github.event.head_commit.message }}
         run: |
@@ -24,7 +24,7 @@ jobs:
           # approved images live in app/src/test/snapshots; "[record]" in the commit message (or no images yet)
           # re-approves them, otherwise any visual difference fails the build
           if [ -z "$(ls -A app/src/test/snapshots/images 2>/dev/null)" ] || echo "$MSG" | grep -q '\[record\]'; then
-            ./gradlew --no-daemon recordPaparazziDebug 2>&1 | tee build.log
+            ./gradlew recordPaparazziDebug assembleDebug 2>&1 | tee build.log
             git config user.name ci && git config user.email ci@local
             git add app/src/test/snapshots
             if ! git diff --cached --quiet; then
@@ -32,12 +32,8 @@ jobs:
               git push "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" HEAD:${{ github.ref_name }}
             fi
           else
-            ./gradlew --no-daemon verifyPaparazziDebug 2>&1 | tee build.log
+            ./gradlew verifyPaparazziDebug assembleDebug 2>&1 | tee build.log
           fi
-      - name: Build APK
-        run: |
-          set -o pipefail
-          ./gradlew --no-daemon assembleDebug 2>&1 | tee -a build.log
       - name: Rename APK
         run: cp app/build/outputs/apk/debug/app-debug.apk AmperoUSB-${{ github.run_number }}.apk
       - uses: actions/upload-artifact@v4
