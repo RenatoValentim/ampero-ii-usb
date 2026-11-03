@@ -48,3 +48,11 @@ class SettingsPagesTest {
         assertEquals(listOf("FS Settings", "Quick Access Para", "EXP 1", "EXP 2", "EXP 3", "Patch MIDI"), com.renatovalentim.amperousb.ui.SETTINGS_PAGES)
     }
 }
+
+class EditorNavTest {
+    @Test fun backFromASettingsPageLandsOnSettings() {
+        // regression: the back arrow of FS/EXP settings returned to the Edit tab
+        assertEquals(com.renatovalentim.amperousb.ui.EditorNav.SETTINGS, com.renatovalentim.amperousb.ui.EditorNav.afterOpeningSettings())
+        assertTrue(com.renatovalentim.amperousb.ui.EditorNav.EDIT != com.renatovalentim.amperousb.ui.EditorNav.SETTINGS)
+    }
+}

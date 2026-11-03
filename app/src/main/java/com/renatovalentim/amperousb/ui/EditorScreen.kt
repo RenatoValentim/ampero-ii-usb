@@ -70,17 +70,17 @@ import kotlin.math.roundToInt
 import kotlin.math.sin
 
 @Composable
-fun EditorScreen(s: UiState, vm: AmperoViewModel, openPatches: () -> Unit, openFxSelect: (Int) -> Unit, openSettings: (Int) -> Unit = {}) {
-    var tab by rememberSaveable { mutableIntStateOf(0) }
+fun EditorScreen(s: UiState, vm: AmperoViewModel, openPatches: () -> Unit, openFxSelect: (Int) -> Unit, openSettings: (Int) -> Unit = {},
+                 tab: Int = 0, onTab: (Int) -> Unit = {}) {
     var showSave by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
         if (!s.connected) NotConnectedBanner(vm)
         PatchBox(s, vm, openPatches) { showSave = true }
         Divider()
         Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 12.dp, top = 12.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-            TopTab("Edit", tab == 0) { tab = 0 }
+            TopTab("Edit", tab == 0) { onTab(0) }
             Spacer(Modifier.width(30.dp))
-            TopTab("Settings", tab == 1) { tab = 1 }
+            TopTab("Settings", tab == 1) { onTab(1) }
             Spacer(Modifier.weight(1f))
             Row(Modifier.clickable(enabled = s.preset != null) { showSave = true }.padding(6.dp), verticalAlignment = Alignment.CenterVertically) {
                 SaveIcon(TextMain, Modifier.size(22.dp))

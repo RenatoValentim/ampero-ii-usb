@@ -86,6 +86,9 @@ fun AppScreen(vm: AmperoViewModel) {
     var fxPos by rememberSaveable { mutableStateOf<Int?>(null) }
     var patches by rememberSaveable { mutableStateOf(false) }
     var settingsPage by rememberSaveable { mutableStateOf<Int?>(null) }
+    // Edit/Settings tab lives here: the editor leaves composition while a settings page is open, and
+    // coming back must land on Settings again (regression: it went back to Edit)
+    var editorTab by rememberSaveable { mutableIntStateOf(EditorNav.EDIT) }
     val ctx = LocalContext.current
     LaunchedEffect(s.toast) {
         s.toast?.let { Toast.makeText(ctx, it, Toast.LENGTH_SHORT).show(); vm.toast(null) }
@@ -103,7 +106,8 @@ fun AppScreen(vm: AmperoViewModel) {
                         PatchesScreen(s, vm, onPicked = { patches = false })
                     }
                     else -> when (tab) {
-                        0 -> EditorScreen(s, vm, openPatches = { patches = true }, openFxSelect = { fxPos = it }, openSettings = { settingsPage = it })
+                        0 -> EditorScreen(s, vm, openPatches = { patches = true }, openFxSelect = { fxPos = it }, openSettings = { settingsPage = it; editorTab = EditorNav.afterOpeningSettings() },
+                            tab = editorTab, onTab = { editorTab = it })
                         1 -> CloudScreen(s, vm, onPicked = { tab = 0 })
                         2 -> DrumScreen(s, vm)
                         3 -> GlobalScreen(s, vm)
@@ -132,3 +136,11 @@ private fun BottomBar(selected: Int, onSelect: (Int) -> Unit) {
         }
     }
 }
+
+/** Editor top tabs; opening a settings page always returns to the Settings tab. */
+object EditorNav {
+    const val EDIT: Int = 0
+    const val SETTINGS: Int = 1
+    fun afterOpeningSettings(): Int = SETTINGS
+}
+
