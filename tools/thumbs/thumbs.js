@@ -1,7 +1,7 @@
 // v3: richer rendering — textures, lighting, body art per pedal family
 function h(s){let x=2166136261;for(const c of s){x^=c.charCodeAt(0);x=Math.imul(x,16777619)}return x>>>0}
 const PAL=['#2f8f4e','#e6c229','#c0392b','#2c6fbb','#e67e22','#8e44ad','#16a085','#d35400','#6c7a89','#b03a48','#3b5bdb','#232326','#e8e3d6','#c2185b'];
-const KEY=[[/green|tube screamer|ts-/i,'#2f8f4e'],[/yellow/i,'#e6c229'],[/blue|bluesbreaker|sustainer/i,'#2c6fbb'],[/red|crunch/i,'#c0392b'],[/orange|tang/i,'#e67e22'],[/purple|rebel/i,'#8e44ad'],[/ocd|force|pristine|white/i,'#ece8dc'],[/black|zen/i,'#232326'],[/big muff|big pie|silver|steel/i,'#b9bcc0'],[/gold|xotic|affinity/i,'#c9a227'],[/pink|ekopress|sweet/i,'#e0489a'],[/fuzz face|face fuzz/i,'#c0392b'],[/ross|comprosso/i,'#6d7f87'],[/keeley|comparoma/i,'#d8d4cc']];
+const KEY=[[/sansamp/i,'#2b2b2e'],[/green|tube screamer|ts-/i,'#2f8f4e'],[/yellow/i,'#e6c229'],[/blue|bluesbreaker|sustainer/i,'#2c6fbb'],[/red|crunch/i,'#c0392b'],[/orange|tang/i,'#e67e22'],[/purple|rebel/i,'#8e44ad'],[/ocd|force|pristine|white/i,'#ece8dc'],[/black|zen/i,'#232326'],[/big muff|big pie|silver|steel/i,'#b9bcc0'],[/gold|xotic|affinity/i,'#c9a227'],[/pink|ekopress|sweet/i,'#e0489a'],[/fuzz face|face fuzz/i,'#c0392b'],[/ross|comprosso/i,'#6d7f87'],[/keeley|comparoma/i,'#d8d4cc']];
 function color(m){for(const [r,c] of KEY) if(r.test(m.n+' '+m.r)) return c; return PAL[h(m.n)%PAL.length]}
 function rgb(c){const n=parseInt(c.slice(1),16);return [n>>16,n>>8&255,n&255]}
 function shade(c,f){const [r,g,b]=rgb(c);const k=v=>Math.max(0,Math.min(255,Math.round(f<0?v*(1+f):v+(255-v)*f)));return '#'+[k(r),k(g),k(b)].map(v=>v.toString(16).padStart(2,'0')).join('')}

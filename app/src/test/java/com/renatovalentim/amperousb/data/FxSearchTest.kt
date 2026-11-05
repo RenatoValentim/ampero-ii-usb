@@ -53,4 +53,12 @@ class FxSearchTest {
         assertEquals(keys.size, keys.toSet().size) // grid/list keys stay unique when a search shows both entries
         assertEquals("AMP", catalog[0x07000083]?.module)
     }
+
+    @Test fun bassGrinderIsTheSansAmp() {
+        // the catalog said "Mesa/Boogie JP-2C (CH2)" (copied from Petrus Crunch HQ); Hotone's V1.3.3 notes say
+        // Bass Grinder HQ is based on the Tech 21 SansAmp Bass Driver DI
+        val g = all.first { it.name == "Bass Grinder HQ" && it.module == "DRV" }
+        assertTrue(g.reference.contains("SansAmp"))
+        assertTrue("Bass Grinder HQ" in names("sansamp", "DRV"))
+    }
 }
