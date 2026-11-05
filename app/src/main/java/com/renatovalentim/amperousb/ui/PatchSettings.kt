@@ -68,7 +68,7 @@ fun PatchSettingsMenu(openPage: (Int) -> Unit) {
                 when (i) {
                     0 -> FootswitchIcon(TextMain, Modifier.size(UiSpec.ROW_ICON))
                     1 -> KnobIcon(TextMain, Modifier.size(UiSpec.ROW_ICON))
-                    5 -> LineIcon(com.composables.icons.lucide.Lucide.KeyboardMusic, TextMain, Modifier.size(UiSpec.ROW_ICON))
+                    5 -> MidiInIcon(TextMain, Modifier.size(UiSpec.ROW_ICON))
                     else -> ExpPedalIcon(i - 1, TextMain, Modifier.size(UiSpec.ROW_ICON))
                 }
                 Spacer(Modifier.width(16.dp))

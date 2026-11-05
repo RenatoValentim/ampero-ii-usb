@@ -6,7 +6,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.foundation.layout.offset
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
@@ -202,66 +205,59 @@ fun SphereIcon(color: Color, modifier: Modifier) = Glyph(modifier) { st ->
 
 // ---- patch settings icons (generic hardware: a stomp switch, a knob, an expression pedal)
 
-/** Stomp footswitch from the side, as in Renato's sketch: wide cap, two-post stem, nut, flared base. */
+/** Stomp footswitch from the side: square cap, short stem, rounded nut, long flat base (patch settings icon). */
 @Composable
 fun FootswitchIcon(color: Color, modifier: Modifier) = Glyph(modifier) { st ->
     val u = size.minDimension / 24f
     fun p(x: Float, y: Float) = Offset(x * u, y * u)
-    // cap: slightly rounded, wider than tall
-    drawRoundRect(color, p(5.5f, 2.5f), androidx.compose.ui.geometry.Size(12.5f * u, 6.5f * u), androidx.compose.ui.geometry.CornerRadius(1f * u), style = st)
-    // stem: two posts
-    drawLine(color, p(9.5f, 9f), p(9.5f, 13.5f), st.width, StrokeCap.Round)
-    drawLine(color, p(14f, 9f), p(14f, 13.5f), st.width, StrokeCap.Round)
-    // nut: low rounded block on the base
+    drawRoundRect(color, p(7.5f, 2.5f), Size(9f * u, 6.5f * u), CornerRadius(1f * u), style = st)
+    drawLine(color, p(10f, 9f), p(10f, 13f), st.width, StrokeCap.Round)
+    drawLine(color, p(14f, 9f), p(14f, 13f), st.width, StrokeCap.Round)
     drawPath(Path().apply {
-        moveTo(6.5f * u, 16f * u); lineTo(6.5f * u, 15f * u); quadraticBezierTo(6.5f * u, 13.5f * u, 8f * u, 13.5f * u)
-        lineTo(16.5f * u, 13.5f * u); quadraticBezierTo(18f * u, 13.5f * u, 18.6f * u, 15f * u); lineTo(19f * u, 16f * u)
+        moveTo(6.5f * u, 15.6f * u); cubicTo(6.5f * u, 14.2f * u, 7.5f * u, 13f * u, 8.9f * u, 13f * u)
+        lineTo(15.1f * u, 13f * u); cubicTo(16.5f * u, 13f * u, 17.5f * u, 14.2f * u, 17.5f * u, 15.6f * u)
     }, color, style = st)
-    // base: flat bottom, rounded left end, flared right end
-    drawPath(Path().apply {
-        moveTo(3.5f * u, 16f * u); lineTo(21f * u, 16f * u); lineTo(22.5f * u, 19.5f * u)
-        lineTo(3.5f * u, 20f * u); quadraticBezierTo(2f * u, 20f * u, 2f * u, 18.5f * u); lineTo(2f * u, 17.5f * u)
-        quadraticBezierTo(2f * u, 16f * u, 3.5f * u, 16f * u); close()
-    }, color, style = st)
+    drawRoundRect(color, p(2f, 15.6f), Size(20f * u, 3.9f * u), CornerRadius(1.7f * u), style = st)
 }
 
 /** Knob seen from above with its pointer at the top. */
 @Composable
 fun KnobIcon(color: Color, modifier: Modifier) = Glyph(modifier) { st ->
     val u = size.minDimension / 24f
-    drawCircle(color, 9.5f * u, Offset(12f * u, 12f * u), style = st)
-    drawPath(Path().apply { moveTo(12f * u, 5.5f * u); lineTo(10.2f * u, 8.8f * u); lineTo(13.8f * u, 8.8f * u); close() }, color)
+    drawCircle(color, 9.6f * u, Offset(12f * u, 12f * u), style = st)
+    drawPath(Path().apply { moveTo(12f * u, 5.6f * u); lineTo(10.4f * u, 8.4f * u); lineTo(13.6f * u, 8.4f * u); close() }, color)
 }
 
-/** Expression pedal from the side, as in Renato's sketch: rounded base, long plate from the heel pivot to a hooked toe, number under the toe. */
+/** MIDI DIN socket (pins in an arc) open at the bottom with an arrow going in: patch MIDI messages. */
+@Composable
+fun MidiInIcon(color: Color, modifier: Modifier) = Glyph(modifier) { st ->
+    val u = size.minDimension / 24f
+    fun p(x: Float, y: Float) = Offset(x * u, y * u)
+    val r = 9.3f * u
+    drawArc(color, 114.1f, 311.8f, false, p(12f, 12.11f) - Offset(r, r), Size(2 * r, 2 * r), style = st)
+    drawLine(color, p(12f, 15.5f), p(12f, 21.8f), st.width, StrokeCap.Round)
+    drawPath(Path().apply { moveTo(9.6f * u, 19.5f * u); lineTo(12f * u, 21.9f * u); lineTo(14.4f * u, 19.5f * u) }, color, style = st)
+    for ((x, y) in listOf(7.4f to 11.6f, 8.9f to 8.2f, 12f to 6.9f, 15.1f to 8.2f, 16.6f to 11.6f, 12f to 11.4f))
+        drawCircle(color, 0.9f * u, p(x, y), style = st)
+}
+
+/** Expression pedal from the side: tilted plate over a heel pivot, a link to the number, flat base with a raised toe end. */
 @Composable
 fun ExpPedalIcon(n: Int, color: Color, modifier: Modifier) {
-    androidx.compose.foundation.layout.BoxWithConstraints(modifier) {
-        val side = minOf(maxWidth, maxHeight)
-        Glyph(androidx.compose.ui.Modifier.matchParentSize()) { st ->
-            val u = size.minDimension / 24f
-            fun p(x: Float, y: Float) = Offset(x * u, y * u)
-            // base: flat bottom, rounded top corners
-            drawPath(Path().apply {
-                moveTo(2.5f * u, 20.5f * u); lineTo(2.5f * u, 17.5f * u); quadraticBezierTo(2.5f * u, 15.5f * u, 4.5f * u, 15.5f * u)
-                lineTo(19.5f * u, 15.5f * u); quadraticBezierTo(21.5f * u, 15.5f * u, 21.5f * u, 17.5f * u); lineTo(21.5f * u, 20.5f * u); close()
-            }, color, style = st)
-            // plate: long rounded bar rising to the right, the toe hooks down
-            drawPath(Path().apply {
-                moveTo(3.2f * u, 13.6f * u); quadraticBezierTo(2.6f * u, 11.8f * u, 4.2f * u, 11f * u)
-                lineTo(17.8f * u, 4.2f * u); quadraticBezierTo(19.6f * u, 3.4f * u, 20.4f * u, 4.8f * u)
-                lineTo(20.8f * u, 5.6f * u); quadraticBezierTo(21.2f * u, 6.6f * u, 20f * u, 7f * u)
-                lineTo(19.2f * u, 7.4f * u)
-            }, color, style = st)
-            // heel pivot and the plate's underside
-            drawCircle(color, 1.7f * u, p(4.6f, 13.8f), style = st)
-            drawLine(color, p(6.6f, 13.2f), p(10.6f, 12.6f), st.width, StrokeCap.Round)
-        }
-        // the number sits under the toe, between the plate and the base
-        androidx.compose.material3.Text(n.toString(), color = color, fontFamily = AppFont,
-            fontSize = with(androidx.compose.ui.platform.LocalDensity.current) { (side * 0.32f).toSp() },
-            lineHeight = with(androidx.compose.ui.platform.LocalDensity.current) { (side * 0.32f).toSp() },
-            modifier = androidx.compose.ui.Modifier.align(androidx.compose.ui.Alignment.TopStart)
-                .offset(x = side * (12f / 24f), y = side * (7.2f / 24f)))
+    val measurer = androidx.compose.ui.text.rememberTextMeasurer()
+    Canvas(modifier) {
+        val u = size.minDimension / 24f
+        val st = Stroke(width = size.minDimension * ICON_STROKE / 24f, cap = StrokeCap.Round, join = StrokeJoin.Round)
+        fun p(x: Float, y: Float) = Offset(x * u, y * u)
+        rotate(-21f, pivot = p(12f, 8f)) { drawRoundRect(color, p(3f, 6.6f), Size(19f * u, 3.6f * u), CornerRadius(1.8f * u), style = st) }
+        drawCircle(color, 1.7f * u, p(5.4f, 13.4f), style = st)
+        drawLine(color, p(7.1f, 13.4f), p(11.5f, 13.4f), st.width, StrokeCap.Round)
+        drawPath(Path().apply {
+            moveTo(3.4f * u, 14.9f * u); lineTo(3.4f * u, 19.6f * u); lineTo(19.6f * u, 19.6f * u)
+            cubicTo(20.7f * u, 19.6f * u, 21.2f * u, 19f * u, 21f * u, 18f * u)
+        }, color, style = st)
+        // the number stands on the base, right of the link (baseline at 19, centred at x 16)
+        val t = measurer.measure(n.toString(), androidx.compose.ui.text.TextStyle(color = color, fontFamily = AppFont, fontSize = (11f * u).toSp()))
+        drawText(t, topLeft = Offset(16f * u - t.size.width / 2f, 19f * u - t.firstBaseline))
     }
 }
