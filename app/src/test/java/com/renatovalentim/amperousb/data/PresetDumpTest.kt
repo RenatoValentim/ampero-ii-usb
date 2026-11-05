@@ -40,7 +40,7 @@ class PresetDumpTest {
         val catalog = AlgCatalog.parse(File("src/main/assets/alg.json").readText())
         val amp = catalog[0x0700008b]!!
         assertEquals("Petrus Lead HQ", amp.name)
-        assertEquals("PRE AMP", amp.module)
+        assertEquals("AMP", amp.module) // the HQ amps are AMP models also offered under PRE AMP
         assertEquals("Gain", amp.widgets.first { it.id == 0 }.name)
         assertEquals("IR", catalog.moduleOf(0x0a10000b))
     }
