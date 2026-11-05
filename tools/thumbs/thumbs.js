@@ -89,9 +89,14 @@ function special(m,b){const id='s'+h(m.n);const nm=m.n.split(' ').slice(0,2).joi
   <rect x="9" y="48" width="82" height="28" rx="1.5" fill="url(#${id}g)"/><rect x="31" y="55" width="38" height="12" rx="6" fill="url(#chromeBar)"/>${label(nm,50,63.8,32,7.5,'#111','Pacifico')}`);
  if(b=='engl') return headShell(m,id,`<rect x="9" y="28" width="82" height="22" rx="1.5" fill="#c9ccd0"/><rect x="9" y="28" width="82" height="22" rx="1.5" fill="#fff" filter="url(#brushed)"/><rect x="9" y="28" width="82" height="8" fill="#fff" opacity=".18"/>${chromeKnobs(7,15,85,40,2.5,'url(#knobTop)')}${[18,30,42].map(x=>`<circle cx="${x}" cy="31.5" r="1" fill="#3aa0ff" filter="url(#glow)"/>`).join('')}
   <rect x="9" y="53" width="82" height="23" rx="1.5" fill="url(#${id}g)"/>${label(nm.toUpperCase(),50,68,50,9,'#d9dcdf','Roboto:900')}`);
- if(b=='diezel'){const blue=/blue/.test(m.r.toLowerCase());const pc=blue?'#2b55b8':'#c9ccd0';return headShell(m,id,`<rect x="9" y="28" width="82" height="34" rx="1.5" fill="${pc}"/><rect x="9" y="28" width="82" height="34" rx="1.5" fill="#fff" filter="url(#brushed)" opacity="${blue?.5:1}"/>
-  ${chromeKnobs(8,14,86,35,2,blue?'url(#chrome)':'url(#knobTop)')}${chromeKnobs(8,14,86,44,2,blue?'url(#chrome)':'url(#knobTop)')}${chromeKnobs(8,14,86,53,2,blue?'url(#chrome)':'url(#knobTop)')}
-  <rect x="9" y="64" width="82" height="12" rx="1.5" fill="#101010"/>${label(nm.toUpperCase(),50,72.6,46,7.5,blue?'#7fb2ff':'#e8e8e8','Roboto:900',blue?'filter="url(#glow)"':'')}`)}
+ if(b=='diezel'){const blue=/blue/.test(m.r.toLowerCase());const pc=blue?'#2b55b8':'#e9eaec';
+  let rows='';for(let r=0;r<3;r++){const x0=15+r*4,y0=53+r*8,x1=58+r*4,y1=46+r*8;rows+=`<line x1="${x0}" y1="${y0}" x2="${x1}" y2="${y1}" stroke="#111" stroke-width="3.2" stroke-linecap="round"/>`;
+   for(let i=0;i<5;i++){const t=i/4,x=x0+(x1-x0)*t,y=y0+(y1-y0)*t;rows+=`<circle cx="${x}" cy="${y+.6}" r="2.6" fill="#000" opacity=".5"/><circle cx="${x}" cy="${y}" r="2.3" fill="url(#knobTop)"/>`}
+   rows+=`<circle cx="${x1+5}" cy="${y1-.5}" r=".9" fill="#ff3a2a" filter="url(#glow)"/>`}
+  const right=[0,1,2].map(i=>`<line x1="70" y1="${52+i*7}" x2="84" y2="${50+i*7}" stroke="#111" stroke-width="2.4" stroke-linecap="round"/><circle cx="${84}" cy="${50+i*7}" r="1.8" fill="url(#knobTop)"/>`).join('');
+  return headShell(m,id,`<rect x="9" y="28" width="82" height="13" rx="1.5" fill="url(#${id}g)"/>${label('DIZZLE',50,38,30,8,'#f2f2f2','Pacifico')}
+  <rect x="9" y="42" width="82" height="34" rx="1.5" fill="${pc}"/><rect x="9" y="42" width="82" height="34" rx="1.5" fill="#fff" filter="url(#brushed)" opacity="${blue?.4:.8}"/>${rows}${right}
+  <text x="88" y="73" fill="${blue?'#cfe0ff':'#333'}" font-size="4.5" font-family="Roboto" font-weight="900" text-anchor="end">${/\+/.test(m.n)?'VH+':'VH'}</text>`)}
  return null}
 function amp(m){const sb=brand(m);if(sb){const r=special(m,sb);if(r)return r}const f=family(m);const id='a'+h(m.n);const panel=f=='mesa'?'#262626':f=='marshall'?'#c9a227':f=='orange'?'#e07a1f':f=='black'||f=='silver'?'#c9ccd0':f=='vox'?'#7a1f1f':'#1a1a1a';
  const scr=['tweed','black','brown','silver','marshall'].includes(f);const kc=f=='marshall'||f=='silver'||f=='black'?'#111':'#eee';

@@ -121,13 +121,13 @@ val HAND_DRAWN_MODULES: Set<String> = setOf("WAH", "DRV", "AMP", "VOL", "DLY", "
 @Composable
 private fun FreqGlyph(color: Color, modifier: Modifier) = Glyph(modifier) { st ->
     val u = size.minDimension / 24f
-    // the lower two cross each other, like stacked filter responses
-    for ((i, y) in listOf(8f, 14f, 15.5f).withIndex()) {
+    // three parallel zigzags, well apart (regression: the lower two overlapped)
+    for (y in listOf(8f, 13f, 18f)) {
         drawPath(Path().apply {
-            var x = 2.5f + if (i == 2) 1.6f else 0f
+            var x = 2.5f
             moveTo(x * u, y * u)
             var up = true
-            while (x < 21f) { x = minOf(x + 3.2f, 21.5f); lineTo(x * u, (if (up) y - 3f else y) * u); up = !up }
+            while (x < 21f) { x = minOf(x + 3.2f, 21.5f); lineTo(x * u, (if (up) y - 2.6f else y) * u); up = !up }
         }, color, style = st)
     }
 }
@@ -215,15 +215,16 @@ private fun NamGlyph(color: Color, modifier: Modifier) {
 
 @Composable
 private fun WahGlyph(color: Color, modifier: Modifier) = Glyph(modifier) { st ->
+    // wah seen from the front: tapered body with a rounded bottom, a rim band at the top and two ribs
     val u = size.minDimension / 24f
     fun p(x: Float, y: Float) = Offset(x * u, y * u)
-    drawLine(color, p(5f, 5.5f), p(19f, 5.5f), st.width, StrokeCap.Round)
     drawPath(Path().apply {
-        moveTo(6.4f * u, 5.5f * u); lineTo(7.7f * u, 19.7f * u); quadraticBezierTo(7.8f * u, 21f * u, 9.2f * u, 21f * u)
-        lineTo(14.8f * u, 21f * u); quadraticBezierTo(16.2f * u, 21f * u, 16.3f * u, 19.7f * u); lineTo(17.6f * u, 5.5f * u)
+        moveTo(6f * u, 3.5f * u); lineTo(18f * u, 3.5f * u); lineTo(16.4f * u, 19.4f * u); quadraticBezierTo(16.2f * u, 21f * u, 14.6f * u, 21f * u)
+        lineTo(9.4f * u, 21f * u); quadraticBezierTo(7.8f * u, 21f * u, 7.6f * u, 19.4f * u); close()
     }, color, style = st)
-    drawLine(color, p(10.2f, 9f), p(10.2f, 17.5f), st.width, StrokeCap.Round)
-    drawLine(color, p(13.8f, 9f), p(13.8f, 17.5f), st.width, StrokeCap.Round)
+    drawLine(color, p(6.4f, 6.5f), p(17.6f, 6.5f), st.width, StrokeCap.Round)
+    drawLine(color, p(10.4f, 9.5f), p(10.6f, 17.8f), st.width, StrokeCap.Round)
+    drawLine(color, p(13.6f, 9.5f), p(13.4f, 17.8f), st.width, StrokeCap.Round)
 }
 
 /** Clipped (soft square) wave: two flat-topped pulses. */
@@ -260,14 +261,18 @@ private fun AmpGlyph(color: Color, modifier: Modifier) = Glyph(modifier) { st ->
 /** Volume pedal: short tilted plate on a pivot, base, rising level bars. */
 @Composable
 private fun VolumeGlyph(color: Color, modifier: Modifier) = Glyph(modifier) { st ->
+    // volume pedal from the side: a long treadle hinged at the heel over the base, level bars under the toe
     val u = size.minDimension / 24f
     fun p(x: Float, y: Float) = Offset(x * u, y * u)
-    rotate(-16f, pivot = p(9f, 12f)) { drawRoundRect(color, p(3f, 10.4f), Size(12f * u, 2.6f * u), CornerRadius(1.3f * u), style = st) }
-    drawCircle(color, 1.2f * u, p(5f, 15.2f), style = st)
-    drawPath(Path().apply { moveTo(3f * u, 16.6f * u); lineTo(3f * u, 20f * u); lineTo(21f * u, 20f * u) }, color, style = st)
-    drawLine(color, p(15.5f, 18f), p(15.5f, 16.8f), st.width, StrokeCap.Round)
-    drawLine(color, p(17.5f, 18f), p(17.5f, 15.4f), st.width, StrokeCap.Round)
-    drawLine(color, p(19.5f, 18f), p(19.5f, 14f), st.width, StrokeCap.Round)
+    drawPath(Path().apply { // base
+        moveTo(2.5f * u, 20.5f * u); lineTo(2.5f * u, 17f * u); quadraticBezierTo(2.5f * u, 15.5f * u, 4f * u, 15.5f * u)
+        lineTo(21.5f * u, 15.5f * u); lineTo(21.5f * u, 20.5f * u); close()
+    }, color, style = st)
+    drawPath(Path().apply { // treadle: wedge from the heel up to the toe
+        moveTo(3f * u, 14.6f * u); lineTo(20.5f * u, 6.5f * u); quadraticBezierTo(21.6f * u, 6.2f * u, 21.4f * u, 7.4f * u)
+        lineTo(21f * u, 8.6f * u); lineTo(4.6f * u, 15.5f * u)
+    }, color, style = st)
+    for ((i, h) in listOf(1.2f, 2.2f, 3.2f).withIndex()) drawLine(color, p(13.5f + i * 2.4f, 19f), p(13.5f + i * 2.4f, 19f - h), st.width, StrokeCap.Round)
 }
 
 /** Echoes: three overlapping circles getting smaller. */

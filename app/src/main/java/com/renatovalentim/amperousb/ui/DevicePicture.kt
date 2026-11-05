@@ -71,13 +71,15 @@ fun DevicePicture(modifier: Modifier = Modifier, selectedFs: Int? = null, select
             drawPath(bump, if (on) gold else c, style = if (on) line else thin)
         }
         // pedal area: everything right of its left edge, sharing the body's own top, right and bottom edges
-        val pedal = Path().apply { moveTo(191f * k, g.TOP * k); lineTo(235f * k, g.TOP * k); quadraticBezierTo(240f * k, g.TOP * k, 240f * k, (g.TOP + 5f) * k)
-            lineTo(240f * k, 105f * k); quadraticBezierTo(240f * k, 110f * k, 235f * k, 110f * k); lineTo(195f * k, 110f * k); close() }
+        // its left edge leans in at the top (from the outline), then runs straight down
+        val pedal = Path().apply { moveTo(198f * k, g.TOP * k); lineTo(235f * k, g.TOP * k); quadraticBezierTo(240f * k, g.TOP * k, 240f * k, (g.TOP + 5f) * k)
+            lineTo(240f * k, 105f * k); quadraticBezierTo(240f * k, 110f * k, 235f * k, 110f * k); lineTo(193f * k, 110f * k); lineTo(190f * k, 27f * k); close() }
         if (pedalOn) drawPath(pedal, glow)
         // body
         drawRoundRect(c, o(3f, g.TOP), Size(237f * k, 102f * k), CornerRadius(5f * k), style = line)
         // footswitch strip
-        drawLine(c, o(3f, 80f), o(191f + 4f * (80f - g.TOP) / 102f, 80f), thin.width)
+        drawLine(c, o(3f, 80f), o(190f + 3f * (80f - 27f) / 83f, 80f), thin.width)
+        drawRoundRect(c, o(177f, 28f), Size(6f * k, 16f * k), CornerRadius(2f * k), style = thin) // small button beside the pedal
         // screen and knobs
         drawRoundRect(c, o(50f, 14f), Size(83f * k, 50f * k), CornerRadius(3f * k), style = line)
         drawCircle(c, 9f * k, o(26f, 36f), style = line)
@@ -92,9 +94,10 @@ fun DevicePicture(modifier: Modifier = Modifier, selectedFs: Int? = null, select
         }
         // built-in expression pedal: its left edge and the faceted treadle (from the outline)
         val pc = if (pedalOn) gold else c
-        drawLine(pc, o(191f, g.TOP), o(195f, 110f), line.width, StrokeCap.Round)
-        val pts = mapOf('A' to (191f to 8f), 'B' to (207f to 33f), 'C' to (240f to 20f), 'D' to (219f to 45f), 'E' to (203f to 58f), 'F' to (240f to 52f),
-            'G' to (210f to 82f), 'H' to (229f to 72f), 'I' to (240f to 98f), 'J' to (196f to 110f))
+        drawLine(pc, o(198f, g.TOP), o(190f, 27f), line.width, StrokeCap.Round)
+        drawLine(pc, o(190f, 27f), o(193f, 110f), line.width, StrokeCap.Round)
+        val pts = mapOf('A' to (198f to 8f), 'B' to (207f to 33f), 'C' to (240f to 20f), 'D' to (219f to 45f), 'E' to (203f to 58f), 'F' to (240f to 52f),
+            'G' to (210f to 82f), 'H' to (229f to 72f), 'I' to (240f to 98f), 'J' to (194f to 110f))
         for (e in listOf("AB", "BC", "BD", "BE", "DE", "EF", "EG", "GF", "GH", "HI", "GI", "GJ")) {
             val (x1, y1) = pts.getValue(e[0]); val (x2, y2) = pts.getValue(e[1])
             drawLine(pc, o(x1, y1), o(x2, y2), thin.width, StrokeCap.Round)
