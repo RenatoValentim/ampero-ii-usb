@@ -128,27 +128,81 @@ fun FxSelectScreen(pos: Int, s: UiState, vm: AmperoViewModel, onClose: () -> Uni
             Box(Modifier.width(1.dp).fillMaxHeight().background(Line))
             val inModule = all.filter { it.module == module }
             val classes = listOf("All") + inModule.map { it.classify }.filter { it.isNotBlank() }.distinct()
-            val list = inModule.filter { classify == "All" || it.classify == classify }
             val nowCode = s.preset?.let { pp -> pp.slotAt(pos).let { if (pp.isEmpty(it)) -1 else pp.slotCode(it) } } ?: -1
+            var query by rememberSaveable { mutableStateOf("") }
+            var byName by remember { mutableStateOf(vm.fxListView) }
+            val list = com.renatovalentim.amperousb.data.FxSearch.results(all, module, classify, query, byName) { vm.nameOf(s, it.code) }
+            val searching = query.isNotBlank()
             Column(Modifier.weight(1f)) {
-                var open by remember { mutableStateOf(false) }
-                Box(Modifier.padding(10.dp)) {
-                    Row(
-                        Modifier.fillMaxWidth().height(44.dp).clip(RoundedCornerShape(4.dp)).background(Panel).clickable { open = true }.padding(horizontal = 14.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text(classify, color = TextMain, fontSize = 16.sp, modifier = Modifier.weight(1f))
-                        ChevronIcon(false, Dim, Modifier.size(12.dp))
+                // search (name, real gear in the description, type) + grid/list switch
+                Row(Modifier.fillMaxWidth().padding(start = 10.dp, end = 10.dp, top = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Row(Modifier.weight(1f).height(44.dp).border(1.dp, Color(0xFF34343A), RoundedCornerShape(4.dp)).padding(horizontal = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically) {
+                        SearchIcon(Dim, Modifier.size(18.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Box(Modifier.weight(1f)) {
+                            if (query.isEmpty()) Text(tr("Buscar (ex.: Shiva, TS9)"), color = Dim, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            BasicTextField(query, { query = it }, singleLine = true, textStyle = TextStyle(color = TextMain, fontSize = 15.sp),
+                                cursorBrush = SolidColor(Gold), modifier = Modifier.fillMaxWidth())
+                        }
+                        if (query.isNotEmpty()) CloseIcon(Dim, Modifier.size(16.dp).clickable { query = "" })
                     }
-                    DropdownMenu(expanded = open, onDismissRequest = { open = false }, modifier = Modifier.background(Panel)) {
-                        classes.forEach { c -> MenuItem(c) { classify = c; open = false } }
+                    Spacer(Modifier.width(8.dp))
+                    Box(Modifier.size(44.dp).clip(RoundedCornerShape(4.dp)).background(Panel).clickable { byName = !byName; vm.fxListView = byName },
+                        contentAlignment = Alignment.Center) {
+                        if (byName) GridViewIcon(TextMain, Modifier.size(20.dp)) else ListViewIcon(TextMain, Modifier.size(20.dp))
                     }
                 }
-                // decode the whole category up front so scrolling never shows blanks
+                if (!searching) {
+                    var open by remember { mutableStateOf(false) }
+                    Box(Modifier.padding(10.dp)) {
+                        Row(
+                            Modifier.fillMaxWidth().height(44.dp).clip(RoundedCornerShape(4.dp)).background(Panel).clickable { open = true }.padding(horizontal = 14.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(classify, color = TextMain, fontSize = 16.sp, modifier = Modifier.weight(1f))
+                            ChevronIcon(false, Dim, Modifier.size(12.dp))
+                        }
+                        DropdownMenu(expanded = open, onDismissRequest = { open = false }, modifier = Modifier.background(Panel)) {
+                            classes.forEach { c -> MenuItem(c) { classify = c; open = false } }
+                        }
+                    }
+                } else {
+                    Text(if (list.isEmpty()) tr("Nada encontrado") else trf("%d resultado(s) em todos os módulos", list.size), color = Dim, fontSize = 13.sp,
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp))
+                }
+                // decode what is listed up front so scrolling never shows blanks
                 val appCtx = androidx.compose.ui.platform.LocalContext.current.applicationContext
-                LaunchedEffect(module) {
-                    kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { ModelThumbs.preload(appCtx, inModule.map { it.code }) }
+                LaunchedEffect(module, query) {
+                    kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { ModelThumbs.preload(appCtx, list.map { it.code }) }
                 }
+                fun tap(a: Alg, allowed: Boolean, sel: Boolean) {
+                    if (allowed && !sel) { vm.placeAlg(pos, a); changed = true }
+                    else if (!allowed) vm.toast(tr("Máximo de 2 blocos IR/Clone por patch"))
+                }
+                if (byName) {
+                    // names in full, A-Z, with the gear each one is based on
+                    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 16.dp)) {
+                        items(list, key = { it.code }) { a ->
+                            val sel = a.code == nowCode
+                            val allowed = vm.canPlace(pos, Modules.byteFor(a.module, a.code)) || sel
+                            Row(Modifier.fillMaxWidth().pointerInput(a.code, allowed) {
+                                detectTapGestures(onTap = { tap(a, allowed, sel) }, onLongPress = { detail = a })
+                            }.padding(horizontal = 10.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Box(Modifier.size(52.dp), contentAlignment = Alignment.Center) {
+                                    PedalTile(a, Modifier.size(46.dp), dim = !allowed)
+                                    if (sel) GoldBrackets(Modifier.matchParentSize(), len = 7f)
+                                }
+                                Spacer(Modifier.width(10.dp))
+                                Column(Modifier.weight(1f)) {
+                                    Text(vm.nameOf(s, a.code), color = if (sel) Gold else if (allowed) TextMain else Dim, fontSize = 16.sp)
+                                    val sub = listOfNotNull(a.module.takeIf { searching }, a.reference.ifBlank { a.classify }.takeIf { it.isNotBlank() }).joinToString(" · ")
+                                    if (sub.isNotEmpty()) Text(sub, color = Color(0xFFBDBDC2), fontSize = 12.sp, maxLines = 2, overflow = TextOverflow.Ellipsis, lineHeight = 15.sp)
+                                }
+                            }
+                        }
+                    }
+                } else {
                 // grid of pictures like the pedal's own editor: tap places, long press shows the sheet
                 androidx.compose.foundation.lazy.grid.LazyVerticalGrid(
                     columns = androidx.compose.foundation.lazy.grid.GridCells.Fixed(3), modifier = Modifier.fillMaxSize(),
@@ -160,10 +214,7 @@ fun FxSelectScreen(pos: Int, s: UiState, vm: AmperoViewModel, onClose: () -> Uni
                         val allowed = vm.canPlace(pos, Modules.byteFor(a.module, a.code)) || sel
                         Column(
                             Modifier.fillMaxWidth().pointerInput(a.code, allowed) {
-                                detectTapGestures(onTap = {
-                                    if (allowed && !sel) { vm.placeAlg(pos, a); changed = true }
-                                    else if (!allowed) vm.toast(tr("Máximo de 2 blocos IR/Clone por patch"))
-                                }, onLongPress = { detail = a })
+                                detectTapGestures(onTap = { tap(a, allowed, sel) }, onLongPress = { detail = a })
                             }.padding(vertical = 6.dp),
                             horizontalAlignment = Alignment.CenterHorizontally,
                         ) {
@@ -175,6 +226,7 @@ fun FxSelectScreen(pos: Int, s: UiState, vm: AmperoViewModel, onClose: () -> Uni
                                 overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center, modifier = Modifier.padding(horizontal = 2.dp))
                         }
                     }
+                }
                 }
             }
         }

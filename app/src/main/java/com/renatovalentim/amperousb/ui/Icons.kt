@@ -318,6 +318,12 @@ fun CheckIcon(color: Color, modifier: Modifier) = LineIcon(Lucide.Check, color, 
 fun SearchIcon(color: Color, modifier: Modifier) = LineIcon(Lucide.Search, color, modifier)
 
 @Composable
+fun ListViewIcon(color: Color, modifier: Modifier) = LineIcon(Lucide.List, color, modifier)
+
+@Composable
+fun GridViewIcon(color: Color, modifier: Modifier) = LineIcon(Lucide.LayoutGrid, color, modifier)
+
+@Composable
 fun PlayIcon(playing: Boolean, color: Color, modifier: Modifier) = LineIcon(if (playing) Lucide.Square else Lucide.Play, color, modifier)
 
 @Composable

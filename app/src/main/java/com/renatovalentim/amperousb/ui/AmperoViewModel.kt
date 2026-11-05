@@ -515,6 +515,11 @@ class AmperoViewModel(app: Application) : AndroidViewModel(app), AmperoConnectio
     fun exportNam(slot: Int) { send(Commands.requestNamExport(slot)) }
     fun clearExport() = _state.update { it.copy(export = null) }
 
+    /** FX Select shows names in a list (true) or pictures in a grid (false); remembered across launches. */
+    var fxListView: Boolean
+        get() = prefs.getBoolean("fxListView", false)
+        set(v) { prefs.edit().putBoolean("fxListView", v).apply() }
+
     // ------------------------------------------------------------------ TONE3000
     var tone3000ClientId: String
         get() = prefs.getString("t3kClientId", "").orEmpty()

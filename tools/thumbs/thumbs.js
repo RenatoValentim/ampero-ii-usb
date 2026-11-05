@@ -63,7 +63,7 @@ function wah(m){const c=/clay|voxy|cry|bass|petrus/i.test(m.n)?'#26262a':color(m
  return `<g filter="url(#drop)"><path d="M22 90 L27 14 Q29 8 36 8 H64 Q71 8 73 14 L78 90 Z" fill="${c}"/></g><path d="M22 90 L27 14 Q29 8 36 8 H64 Q71 8 73 14 L78 90 Z" fill="#fff" filter="url(#brushed)" opacity=".5"/><path d="M22 90 L27 14 Q29 8 36 8 H64 Q71 8 73 14 L78 90 Z" fill="url(#side)"/>
  <path d="M30 14 H70 L73 64 H27 Z" fill="#141416"/>${[...Array(10)].map((_,i)=>`<rect x="${30.5-i*.15}" y="${18+i*4.4}" width="${39+i*.3}" height="2.2" rx="1" fill="#2c2c30"/><rect x="${30.5-i*.15}" y="${18+i*4.4}" width="${39+i*.3}" height=".7" fill="#4a4a50"/>`).join('')}
  <rect x="29" y="68" width="42" height="15" rx="1.5" fill="${light(c)?'#1a1a1a':'url(#chromeBar)'}"/>${label(m.n.replace(/\+$/,'').toUpperCase(),50,79,36,9,light(c)?'#eee':'#1a1a1a',fnt(m))}`}
-const TOLEX={tweed:['#c9a45c','tweed'],black:['#1c1c1e','silver'],brown:['#6b4a2e','wheat'],silver:['#d4d6d9','silver'],vox:['#1f1f20','diamond'],marshall:['#141414','basket'],mesa:['#151515','mesh'],orange:['#e07a1f','basket'],def:['#2a2a2c','basket']};
+const TOLEX={bogner:['#141414','basket'],tweed:['#c9a45c','tweed'],black:['#1c1c1e','silver'],brown:['#6b4a2e','wheat'],silver:['#d4d6d9','silver'],vox:['#1f1f20','diamond'],marshall:['#141414','basket'],mesa:['#151515','mesh'],orange:['#e07a1f','basket'],def:['#2a2a2c','basket']};
 function family(m){const s=(m.n+' '+m.r).toLowerCase();if(/tweed|twd/.test(s))return'tweed';if(/brown/.test(s))return'brown';if(/silver/.test(s))return'silver';if(/black|blackface/.test(s))return'black';if(/vox/.test(s))return'vox';if(/marsh|uk|jcm|jtm/.test(s))return'marshall';if(/mesa|messe|rector|recti/.test(s))return'mesa';if(/orange|tang/.test(s))return'orange';return'def'}
 function grille(id,kind){const p={tweed:`<pattern id="${id}" width="4" height="4" patternUnits="userSpaceOnUse"><rect width="4" height="4" fill="#5a3a2a"/><path d="M0 4L4 0" stroke="#86593a" stroke-width="1.4"/></pattern>`,
  silver:`<pattern id="${id}" width="2.6" height="2.6" patternUnits="userSpaceOnUse"><rect width="2.6" height="2.6" fill="#2e2e30"/><path d="M0 1.3H2.6M1.3 0V2.6" stroke="#a8a8aa" stroke-width=".55"/></pattern>`,
@@ -139,7 +139,7 @@ function genericHead(m){const L=makerLook(m);const id='hd'+h(m.n);const nm=m.n.s
  let k='';for(let i=0;i<L.n;i++){const x=16+(66)*i/(L.n-1);k+=headKnob(x,65,L.n>7?2.3:2.7,L.knob)}
  const lamp=L.jewel?`<circle cx="87" cy="58" r="1.4" fill="${L.jewel}" filter="url(#glow)"/>`:L.led?`<circle cx="87" cy="58" r="1" fill="${L.led}" filter="url(#glow)"/>`:'';
  return shell+grille+panel+k+lamp}
-function amp(m){const sb=brand(m);if(sb){const r=special(m,sb);if(r)return r}if(isHead(m))return genericHead(m);const f=family(m);const id='a'+h(m.n);const panel=f=='mesa'?'#262626':f=='marshall'?'#c9a227':f=='orange'?'#e07a1f':f=='black'||f=='silver'?'#c9ccd0':f=='vox'?'#7a1f1f':'#1a1a1a';
+function amp(m){const sb=brand(m);if(sb){const r=special(m,sb);if(r)return r}if(isHead(m))return genericHead(m);let f=family(m);if(/bogner/i.test(m.r))f='bogner';const id='a'+h(m.n);const panel=f=='bogner'?'#c9ccd0':f=='mesa'?'#262626':f=='marshall'?'#c9a227':f=='orange'?'#e07a1f':f=='black'||f=='silver'?'#c9ccd0':f=='vox'?'#7a1f1f':'#1a1a1a';
  const scr=['tweed','black','brown','silver','marshall'].includes(f);const kc=f=='marshall'||f=='silver'||f=='black'?'#111':'#eee';
  const knobs=[...Array(6)].map((_,i)=>`<circle cx="${24+i*10.4}" cy="${30.6}" r="2.5" fill="#000" opacity=".5"/><circle cx="${24+i*10.4}" cy="30" r="2.3" fill="${f=='tweed'||f=='brown'?'url(#knobTop)':kc=='#111'?'url(#knobTop)':'url(#chrome)'}"/>`).join('');
  const spk=`<circle cx="50" cy="62" r="17" fill="#000" opacity=".22"/>`;
@@ -185,7 +185,16 @@ function fxLoop(m){const plate=`<g filter="url(#drop)"><rect x="10" y="10" width
  if(m.m=='FX SND') return plate+jack(42,48,11)+`<path d="M52 38 Q62 28 72 26" ${st}/>`+arrowHead(74,25.6,-12)+tag('FX SEND');
  if(m.m=='FX RTN') return plate+jack(58,48,11)+`<path d="M26 26 Q38 28 48 38" ${st}/>`+arrowHead(49.5,39.5,45)+tag('FX RETURN');
  return plate+jack(32,50,10)+jack(68,50,10)+`<path d="M32 36 Q50 14 68 36" ${st}/>`+arrowHead(68.6,37.4,62)+tag('FX LOOP')}
-function render(m){const b={'FX SND':fxLoop,'FX RTN':fxLoop,'FX LOOP':fxLoop,DRV:stompFor,DYN:stompFor,MOD:stompFor,DLY:stompFor,RVB:stompFor,EQ:stompFor,FREQ:stompFor,WAH:wah,AMP:amp,'PRE AMP':amp,CAB:cab,IR:ir,VOL:vol}[m.m](m);return `<svg viewBox="0 0 100 100" width="84" height="84">${DEFS}${b}</svg>`}
+// PRE AMP: the same amp, with three glowing valves standing on top (only the preamp section is modelled);
+// acoustic preamps are pedals and the bass rack preamp is a rack unit, as the real gear
+function tubes(x0,top){return [0,1,2].map(i=>{const x=x0+i*9.5;return `<rect x="${x-3.4}" y="${top-15}" width="6.8" height="14" rx="3.4" fill="#ffcf8a" opacity=".22"/><rect x="${x-3.4}" y="${top-15}" width="6.8" height="14" rx="3.4" fill="none" stroke="#e8e8e8" stroke-width=".7" opacity=".85"/>
+ <rect x="${x-1.6}" y="${top-10.5}" width="3.2" height="7" rx="1.2" fill="#ff8a2a" filter="url(#glow)"/><rect x="${x-4}" y="${top-1.8}" width="8" height="2.6" rx=".7" fill="#2a2a2a"/>`}).join('')}
+function preAmp(m){const s=(m.n+' '+m.r).toLowerCase();
+ if(/alembic|alchemy/.test(s)) return `<g filter="url(#drop)"><rect x="3" y="32" width="94" height="34" rx="2" fill="#151515"/></g><rect x="3" y="32" width="94" height="34" rx="2" fill="#fff" filter="url(#brushed)" opacity=".3"/>
+  <rect x="3" y="32" width="7" height="34" fill="url(#chromeBar)"/><rect x="90" y="32" width="7" height="34" fill="url(#chromeBar)"/>${chromeKnobs(6,22,70,45,3.2)}${label('ALCHEMY PRE',46,60,40,6,'#ddd','Roboto:900')}${tubes(68,32)}`;
+ if(/aer|acoustic|^ac /.test(s)) return stomp({...m,n:m.n,r:'acoustic preamp'});
+ const top=(brand(m)||isHead(m))?24:16.5;return amp(m)+tubes(68,top)}
+function render(m){const b={'FX SND':fxLoop,'FX RTN':fxLoop,'FX LOOP':fxLoop,DRV:stompFor,DYN:stompFor,MOD:stompFor,DLY:stompFor,RVB:stompFor,EQ:stompFor,FREQ:stompFor,WAH:wah,AMP:amp,'PRE AMP':preAmp,CAB:cab,IR:ir,VOL:vol}[m.m](m);return `<svg viewBox="0 0 100 100" width="84" height="84">${DEFS}${b}</svg>`}
 
 if(typeof module!=='undefined')module.exports={render};
 
