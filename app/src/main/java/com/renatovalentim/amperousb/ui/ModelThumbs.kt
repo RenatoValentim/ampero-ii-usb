@@ -5,8 +5,9 @@ import android.graphics.BitmapFactory
 import android.util.LruCache
 import androidx.compose.foundation.Image
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.produceState
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
@@ -69,10 +70,13 @@ object ModelThumbs {
 fun ModelThumb(code: Int, modifier: Modifier, alpha: Float = 1f, fallback: @Composable () -> Unit = {}) {
     val ctx = LocalContext.current.applicationContext // never hold the Activity in the cache path
     if (!ModelThumbs.has(ctx, code)) { fallback(); return }
-    val img by produceState(ModelThumbs.cached(ctx, code), code) {
-        if (value == null) value = withContext(Dispatchers.IO) { ModelThumbs.load(ctx, code) }
+    // state keyed by the code: when the selected block changes, the old picture must not stay
+    // (regression: produceState kept the previous model's picture, so a new block showed the old one)
+    val state = remember(code) { mutableStateOf(ModelThumbs.cached(ctx, code)) }
+    LaunchedEffect(code) {
+        if (state.value == null) state.value = withContext(Dispatchers.IO) { ModelThumbs.load(ctx, code) }
     }
-    val bmp = img
+    val bmp = state.value
     if (bmp != null) Image(bmp, contentDescription = null, modifier = modifier, contentScale = ContentScale.Fit, alpha = alpha)
     else androidx.compose.foundation.layout.Box(modifier) // same size, empty until decoded
 }

@@ -36,6 +36,13 @@ class UiRulesTest {
         assertEquals(UiSpec.ICON_STROKE, ICON_STROKE, 0f)
     }
 
+    @Test fun modelPictureFollowsTheSelectedBlock() {
+        // regression: selecting another block kept the previous block's picture (produceState kept its value)
+        val src = sources.first { it.name == "ModelThumbs.kt" }.readText().substringAfter("fun ModelThumb(")
+        assertTrue("picture state must be keyed by the model code", "remember(code)" in src && "LaunchedEffect(code)" in src)
+        assertTrue("no produceState: it keeps the old value when the key changes", "produceState" !in src)
+    }
+
     @Test fun expNumberStaysSmall() {
         // regression: the 1/2/3 was too big and ran over the pedal's base
         assertTrue(EXP_NUMBER_SIZE <= 10.5f)
