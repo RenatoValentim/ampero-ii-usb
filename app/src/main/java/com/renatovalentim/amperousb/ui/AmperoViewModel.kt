@@ -300,8 +300,8 @@ class AmperoViewModel(app: Application) : AndroidViewModel(app), AmperoConnectio
             p.setSlot(slot, module, alg.code)
             alg.widgets.forEach { w -> p.setParamAllScenes(slot, w.id, w.default) }
             p.setOn(0, slot, true)
-            // quick access / EXP targets on this slot go back to the first parameter
-            for (i in 0 until 3) if (p.quickTarget(i) == pos) p.setQuick(i, pos, 0)
+            // effect replaced: quick access / EXP targets on this block go back to None (manual V1.2.0)
+            p.clearTargetsAt(pos)
             _state.update { it.copy(selectedPos = pos, edited = true, presetVersion = it.presetVersion + 1) }
             log("→ ${positionLabel(pos)}: ${alg.name}")
         }
@@ -314,7 +314,7 @@ class AmperoViewModel(app: Application) : AndroidViewModel(app), AmperoConnectio
         val slot = p.slotAt(pos)
         if (edit(Commands.clearSlot(s.scene, slot))) {
             p.setSlot(slot, -1, -1)
-            for (i in 0 until 3) if (p.quickTarget(i) == pos) p.setQuick(i, -1, 0)
+            p.clearTargetsAt(pos) // deleted: quick access and EXP targets go back to None
             _state.update { it.copy(edited = true, presetVersion = it.presetVersion + 1) }
             log("→ ${positionLabel(pos)}: removido")
         }
@@ -329,6 +329,7 @@ class AmperoViewModel(app: Application) : AndroidViewModel(app), AmperoConnectio
         val item = order.removeAt(from)
         order.add(to, item)
         if (edit(Commands.setChainOrder(order.toIntArray()))) {
+            p.clearTargetsAt(from) // moved: its quick access and EXP targets go back to None (manual V1.2.0)
             p.setOrder(order.toIntArray())
             _state.update { it.copy(selectedPos = to, edited = true, presetVersion = it.presetVersion + 1) }
             log("→ mover bloco ${positionLabel(from)} para ${positionLabel(to)}")

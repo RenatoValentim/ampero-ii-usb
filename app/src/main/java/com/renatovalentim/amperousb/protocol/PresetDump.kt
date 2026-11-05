@@ -179,6 +179,16 @@ class PresetDump(raw: ByteArray) {
     }
     private fun midiOffset(fs: Int, msg: Int): Int = if (fs < 0) MIDI + 36 + msg * 3 else MIDI + fs * 9 + msg * 3
 
+    /**
+     * Quick access paras and EXP targets that point at chain position [pos] go back to None. The manual
+     * (V1.2.0, Quick Access Para and EXP 1-3 Settings): "If the target module is edited (moved, deleted,
+     * effect replaced, etc.), the quick access para / expression target will default to None."
+     */
+    fun clearTargetsAt(pos: Int) {
+        for (i in 0 until 3) if (quickTarget(i) == pos) setQuick(i, -1, 0)
+        for (e in 0 until EXPS) for (t in 0 until 4) if (expTarget(e, t) == pos) setExpTarget(e, t, -1, -1)
+    }
+
     // ------------------------------------------------------------ expression
 
     fun expState(exp: Int): Int = data[EXP + exp].toInt()
