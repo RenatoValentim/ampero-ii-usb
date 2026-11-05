@@ -460,10 +460,13 @@ private fun ChainPanel(
     BoxWithConstraints(Modifier.fillMaxWidth().height(144.dp)) {
         val density = LocalDensity.current
         val w = maxWidth
-        // Nine columns like the official app: input, six blocks, the Split/Mix end and the output.
-        val step = (w - 40.dp) / 8
-        val left = 20.dp + step / 2          // left edge of the first block cell
-        val right = 20.dp + step * 7         // centre of the Split/Mix end column
+        // input, six blocks and output evenly spread; the Split/Mix end column (when the route has one) takes
+        // a narrower slot before the output (regression: blocks were squeezed to the left with a gap on the right)
+        val endColumn = r.hasMix || (r.serial && !r.hasSplit) || (r.hasSplit && r.split >= 6)
+        val cl = ChainLayout.of(w.value, endColumn)
+        val step = cl.step.dp
+        val left = cl.left.dp                // left edge of the first block cell
+        val right = cl.right.dp              // centre of the Split/Mix end column
         val loopX = 28.dp                    // x of the wire that returns to the lower row
         fun xOf(col: Int): Dp = left + step * col + (step - BLOCK_W) / 2
         fun center(pos: Int): Offset = with(density) {
@@ -912,6 +915,25 @@ private fun EmptyBlock(selected: Boolean) {
         Box(Modifier.size(UiSpec.EMPTY_SLOT_SIZE).clip(RoundedCornerShape(4.dp)).background(Color(UiSpec.EMPTY_SLOT_FILL))
             .border(1.dp, Color(UiSpec.EMPTY_SLOT_BORDER), RoundedCornerShape(4.dp)))
         if (selected) { GoldBrackets(Modifier.matchParentSize(), len = 6f); PlusIcon(Gold, Modifier.size(12.dp)) }
+    }
+}
+
+/**
+ * Horizontal layout of the chain (in dp): input node centre at 20, output node centre at width - 20, the six
+ * block centres evenly between them; with an end column (Split/Mix/serial turn) it sits between the last block
+ * and the output on a 0.7-step slot.
+ */
+internal data class ChainLayout(val step: Float, val left: Float, val right: Float) {
+    fun blockCentre(col: Int): Float = left + step * col + step / 2
+    companion object {
+        const val END_SLOT: Float = 0.7f
+        fun of(width: Float, endColumn: Boolean): ChainLayout {
+            val span = width - 40f
+            val step = if (endColumn) span / (6f + 2f * END_SLOT) else span / 7f
+            val left = 20f + step / 2f
+            val right = 20f + step * 6f + (if (endColumn) step * END_SLOT else step / 2f)
+            return ChainLayout(step, left, right)
+        }
     }
 }
 

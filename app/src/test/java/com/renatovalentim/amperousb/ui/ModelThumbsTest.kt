@@ -48,6 +48,19 @@ class ModelThumbsTest {
         assertTrue(DeviceGeometry.PEDAL_BEVEL_X < DeviceGeometry.PEDAL_TOP_X)
     }
 
+    @Test fun chainBlocksAreEvenlySpread() {
+        // regression: blocks were squeezed left with a wide empty space on the right
+        val w = 392f
+        val plain = ChainLayout.of(w, endColumn = false)
+        val firstGap = plain.blockCentre(0) - 20f
+        val lastGap = (w - 20f) - plain.blockCentre(5)
+        assertEquals(firstGap, lastGap, 0.01f)
+        assertEquals(firstGap, plain.step, 0.01f)
+        val mixed = ChainLayout.of(w, endColumn = true)
+        assertTrue(mixed.right > mixed.blockCentre(5) && mixed.right < w - 20f)
+        assertTrue(mixed.step - 28f > 12f) // wider gaps between 28 dp blocks than before (8 equal columns)
+    }
+
     @Test fun lowerWireStopsAtTheMix() {
         assertEquals(300f, lowerRowEnd(hasMix = true, mixColumnX = 300f, outBX = 340f), 0f)
         assertEquals(340f, lowerRowEnd(hasMix = false, mixColumnX = 300f, outBX = 340f), 0f)
