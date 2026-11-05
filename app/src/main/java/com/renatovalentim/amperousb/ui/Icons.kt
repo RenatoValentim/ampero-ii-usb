@@ -10,6 +10,8 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.graphics.drawscope.scale
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
@@ -332,8 +334,11 @@ fun MidiInIcon(color: Color, modifier: Modifier) = Glyph(modifier) { st ->
         drawCircle(color, 0.9f * u, p(x, y), style = st)
 }
 
-/** Height of the EXP number in icon units (of 24); 12.5 looked too big on the phone. */
-const val EXP_NUMBER_SIZE: Float = 9f
+/** Font size of the EXP number in icon units (of 24), independent of the phone's font size setting. */
+const val EXP_NUMBER_SIZE: Float = 10.5f
+
+/** Scale that turns a number laid out with ascent [ascentPx] into a font of [fontPx] (Roboto ascent ≈ 0.93 em). */
+fun expNumberScale(fontPx: Float, ascentPx: Float): Float = if (ascentPx <= 0f) 1f else fontPx * 0.93f / ascentPx
 
 /** Expression pedal from the side: tilted plate over a heel pivot, a link to the number, flat base with a raised toe end. */
 @Composable
@@ -350,9 +355,12 @@ fun ExpPedalIcon(n: Int, color: Color, modifier: Modifier) {
             moveTo(3.4f * u, 14.9f * u); lineTo(3.4f * u, 19.6f * u); lineTo(19.6f * u, 19.6f * u)
             cubicTo(20.7f * u, 19.6f * u, 21.2f * u, 19f * u, 21f * u, 18f * u)
         }, color, style = st)
-        // the number stands on the base, right of the link (baseline at 19, centred at x 16)
-        val t = measurer.measure(n.toString(), androidx.compose.ui.text.TextStyle(color = color, fontFamily = AppFont, fontSize = (EXP_NUMBER_SIZE * u).toSp()))
-        // sits on the base without touching it
-        drawText(t, topLeft = Offset(15.8f * u - t.size.width / 2f, 18.4f * u - t.firstBaseline))
+        // the number stands on the base, right of the link. It is scaled to a fixed size in icon units, so the
+        // phone's font size setting cannot blow it up (regression: it ran over the base on the phone)
+        val t = measurer.measure(n.toString(), androidx.compose.ui.text.TextStyle(color = color, fontFamily = AppFont, fontSize = 40.sp))
+        val f = expNumberScale(EXP_NUMBER_SIZE * u, t.firstBaseline)
+        val left = 15.8f * u - t.size.width * f / 2f
+        val top = 18.4f * u - t.firstBaseline * f
+        translate(left, top) { scale(f, pivot = Offset.Zero) { drawText(t) } }
     }
 }

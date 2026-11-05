@@ -38,7 +38,11 @@ class UiRulesTest {
 
     @Test fun expNumberStaysSmall() {
         // regression: the 1/2/3 was too big and ran over the pedal's base
-        assertTrue(EXP_NUMBER_SIZE <= 9f)
+        assertTrue(EXP_NUMBER_SIZE <= 10.5f)
+        // the same number laid out bigger (phone font size at 130%) ends up the same size
+        val atDefault = 37.2f * expNumberScale(24f, 37.2f)
+        val atLarge = 48.4f * expNumberScale(24f, 48.4f)
+        assertEquals(atDefault, atLarge, 0.001f)
     }
 
     @Test fun moduleIconsFollowThePedalScreen() {
