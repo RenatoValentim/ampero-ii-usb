@@ -39,4 +39,15 @@ class FxSearchTest {
         assertEquals(sorted.sortedWith(String.CASE_INSENSITIVE_ORDER), sorted)
         assertEquals(plain.size, sorted.size)
     }
+
+    @Test fun hqAmpsAreListedInAmpAndInPreAmp() {
+        // regression: entries sharing a code were merged, so the HQ amps left AMP and showed first in PRE AMP
+        val amp = FxSearch.results(all, "AMP", "All", "", false) { it.name }.map { it.name }
+        val pre = FxSearch.results(all, "PRE AMP", "All", "", false) { it.name }.map { it.name }
+        assertTrue("Soloist 100 Lead HQ" in amp && "Soloist 100 Lead HQ" in pre)
+        assertEquals("Tweed Chap", pre.first())
+        val keys = FxSearch.results(all, "AMP", "All", "soloist", false) { it.name }.map { "${it.module}:${it.code}" }
+        assertEquals(keys.size, keys.toSet().size) // grid/list keys stay unique when a search shows both entries
+        assertEquals("AMP", catalog[0x07000083]?.module)
+    }
 }

@@ -37,14 +37,17 @@ data class Alg(val code: Int, val module: String, val name: String, val classify
                val reference: String = "", val runtime: Int = 0)
 
 /** Effect table for the Ampero II (MP-350), loaded from assets/alg.json. */
-class AlgCatalog(private val byCode: Map<Int, Alg>) {
+class AlgCatalog(private val entries: List<Alg>) {
+    /** By code; a code listed in two modules (the HQ amps are in AMP and PRE AMP) resolves to its first entry. */
+    private val byCode: Map<Int, Alg> = LinkedHashMap<Int, Alg>().also { m -> entries.forEach { m.putIfAbsent(it.code, it) } }
 
     operator fun get(code: Int): Alg? = byCode[code]
 
-    /** All effects in table order. */
-    fun all(): List<Alg> = ordered
-
-    private val ordered: List<Alg> = byCode.values.toList()
+    /**
+     * Every entry in table order, one per module it is listed in (regression: the HQ amps were merged into
+     * their PRE AMP entry, so they vanished from AMP and showed first in PRE AMP).
+     */
+    fun all(): List<Alg> = entries
 
     /** Category of a slot even when the exact algorithm is unknown (top byte of the code). */
     fun moduleOf(code: Int): String = byCode[code]?.module ?: byCode.values.firstOrNull { it.code ushr 24 == code ushr 24 }?.module ?: "FX"
@@ -58,7 +61,7 @@ class AlgCatalog(private val byCode: Map<Int, Alg>) {
 
         fun parse(json: String): AlgCatalog {
             val arr = JSONArray(json)
-            val map = LinkedHashMap<Int, Alg>(arr.length() * 2)
+            val list = ArrayList<Alg>(arr.length())
             for (i in 0 until arr.length()) {
                 val o = arr.getJSONObject(i)
                 val ws = o.getJSONArray("w")
@@ -73,9 +76,9 @@ class AlgCatalog(private val byCode: Map<Int, Alg>) {
                     )
                 }
                 val code = o.getLong("c").toInt()
-                map[code] = Alg(code, o.getString("m"), o.getString("n"), o.optString("k"), widgets, o.optString("r"), o.optInt("t"))
+                list += Alg(code, o.getString("m"), o.getString("n"), o.optString("k"), widgets, o.optString("r"), o.optInt("t"))
             }
-            return AlgCatalog(map)
+            return AlgCatalog(list)
         }
     }
 }

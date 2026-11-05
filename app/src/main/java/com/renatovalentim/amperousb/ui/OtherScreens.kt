@@ -183,7 +183,7 @@ fun FxSelectScreen(pos: Int, s: UiState, vm: AmperoViewModel, onClose: () -> Uni
                 if (byName) {
                     // names in full, A-Z, with the gear each one is based on
                     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 16.dp)) {
-                        items(list, key = { it.code }) { a ->
+                        items(list, key = { "${it.module}:${it.code}" }) { a ->
                             val sel = a.code == nowCode
                             val allowed = vm.canPlace(pos, Modules.byteFor(a.module, a.code)) || sel
                             Row(Modifier.fillMaxWidth().pointerInput(a.code, allowed) {
@@ -208,7 +208,7 @@ fun FxSelectScreen(pos: Int, s: UiState, vm: AmperoViewModel, onClose: () -> Uni
                     columns = androidx.compose.foundation.lazy.grid.GridCells.Fixed(3), modifier = Modifier.fillMaxSize(),
                     contentPadding = PaddingValues(start = 6.dp, end = 6.dp, bottom = 16.dp),
                 ) {
-                    items(list.size, key = { list[it].code }) { i ->
+                    items(list.size, key = { "${list[it].module}:${list[it].code}" }) { i ->
                         val a = list[i]
                         val sel = a.code == nowCode
                         val allowed = vm.canPlace(pos, Modules.byteFor(a.module, a.code)) || sel
