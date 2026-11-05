@@ -189,11 +189,36 @@ function fxLoop(m){const plate=`<g filter="url(#drop)"><rect x="10" y="10" width
 // acoustic preamps are pedals and the bass rack preamp is a rack unit, as the real gear
 function tubes(x0,top){return [0,1,2].map(i=>{const x=x0+i*9.5;return `<rect x="${x-3.4}" y="${top-15}" width="6.8" height="14" rx="3.4" fill="#ffcf8a" opacity=".22"/><rect x="${x-3.4}" y="${top-15}" width="6.8" height="14" rx="3.4" fill="none" stroke="#e8e8e8" stroke-width=".7" opacity=".85"/>
  <rect x="${x-1.6}" y="${top-10.5}" width="3.2" height="7" rx="1.2" fill="#ff8a2a" filter="url(#glow)"/><rect x="${x-4}" y="${top-1.8}" width="8" height="2.6" rx=".7" fill="#2a2a2a"/>`}).join('')}
+// the preamp alone: the chassis with its valves exposed and the faceplate (knobs and name) in the
+// amp's own colours; no cabinet, grille or speaker - those belong to the full amp
+function preLook(m){const s=(m.n+' '+m.r).toLowerCase();const b=brand(m);
+ if(b=='recto')return{panel:'url(#dplate)',knob:'black',text:'#111',plate:'#0d0d0d',plateText:'#eee',font:'Black Ops One'};
+ if(b=='mark')return{panel:'#141414',knob:'chrome',text:'#e6e6e6',font:'Pacifico'};
+ if(b=='engl')return{panel:'#c9ccd0',brushed:1,knob:'black',text:'#111',font:'Roboto:900'};
+ if(b=='diezel')return{panel:/blue/.test(s)?'#2b55b8':'#e9eaec',knob:/blue/.test(s)?'chrome':'black',text:/blue/.test(s)?'#cfe0ff':'#111',font:'Roboto:900'};
+ if(isHead(m)){const L=makerLook(m);return{panel:L.panel,brushed:L.brushed,knob:L.knob,text:L.plate?L.plateText:(/^#(f|e|d|c)/i.test(L.panel)?'#111':L.logo),plate:L.plate,plateText:L.plateText,font:L.font}}
+ const f=/bogner/.test(s)?'bogner':family(m);
+ return {tweed:{panel:'#c9ccd0',brushed:1,knob:'black',text:'#3a2a10',font:'Pacifico'},black:{panel:'#141414',knob:'black',text:'#f2f2f2',font:'Pacifico'},
+  brown:{panel:'#6b4a2e',knob:'cream',text:'#f2e6c8',font:'Pacifico'},silver:{panel:'#c9ccd0',brushed:1,knob:'black',text:'#111',font:'Pacifico'},
+  vox:{panel:'#8a4b2a',knob:'cream',text:'#f2e6c8',font:'Righteous'},marshall:{panel:'#c9a227',brushed:1,knob:'black',text:'#111',font:'Pacifico'},
+  mesa:{panel:'#141414',knob:'chrome',text:'#e6e6e6',font:'Pacifico'},orange:{panel:'#efe9dc',knob:'black',text:'#e07a1f',font:'Bungee'},
+  bogner:{panel:'#c9ccd0',brushed:1,knob:'black',text:'#111',font:'Pacifico'}}[f]||{panel:'#2a2a2c',knob:'chrome',text:'#eee',font:'Roboto:900'}}
+function preChassis(m){const L=preLook(m);const nm=m.n.split(' ').slice(0,2).join(' ');
+ // chassis tray seen from above with the valves standing on it
+ let v='';for(let i=0;i<4;i++){const x=24+i*17;v+=`<ellipse cx="${x}" cy="40.5" rx="5.6" ry="2" fill="#1a1a1a"/><rect x="${x-4.6}" y="15" width="9.2" height="25" rx="4.6" fill="#ffcf8a" opacity=".2"/>
+  <rect x="${x-4.6}" y="15" width="9.2" height="25" rx="4.6" fill="none" stroke="#e8e8e8" stroke-width=".8" opacity=".85"/><rect x="${x-2.2}" y="23" width="4.4" height="12" rx="1.6" fill="#ff8a2a" filter="url(#glow)"/>
+  <rect x="${x-1.4}" y="15.6" width="2.8" height="2.4" rx="1" fill="#bbb" opacity=".6"/>`}
+ const tray=`<g filter="url(#drop)"><path d="M10 38 L90 38 L95 46 L5 46 Z" fill="#8e9398"/></g><path d="M10 38 L90 38 L95 46 L5 46 Z" fill="#fff" filter="url(#brushed)"/>`;
+ const face=`<g filter="url(#drop)"><rect x="5" y="46" width="90" height="32" rx="2" fill="${L.panel.startsWith('url')?'#b9bdc2':L.panel}"/></g><rect x="5" y="46" width="90" height="32" rx="2" fill="${L.panel}"/>
+  ${L.brushed?`<rect x="5" y="46" width="90" height="32" rx="2" fill="#fff" filter="url(#brushed)"/>`:''}<rect x="5" y="46" width="90" height="9" fill="#fff" opacity=".1"/>${screws(8.5,49.5,91.5,74.5)}`;
+ const name=L.plate?`<rect x="28" y="48.5" width="44" height="10" rx="1.5" fill="${L.plate}"/>${label(nm,50,56,38,7,L.plateText,L.font)}`:label(nm,50,57,60,8.5,L.text,L.font);
+ let k='';for(let i=0;i<6;i++){const x=17+i*13.2;k+=headKnob(x,68,3.1,L.knob)}
+ return v+tray+face+name+k}
 function preAmp(m){const s=(m.n+' '+m.r).toLowerCase();
  if(/alembic|alchemy/.test(s)) return `<g filter="url(#drop)"><rect x="3" y="32" width="94" height="34" rx="2" fill="#151515"/></g><rect x="3" y="32" width="94" height="34" rx="2" fill="#fff" filter="url(#brushed)" opacity=".3"/>
   <rect x="3" y="32" width="7" height="34" fill="url(#chromeBar)"/><rect x="90" y="32" width="7" height="34" fill="url(#chromeBar)"/>${chromeKnobs(6,22,70,45,3.2)}${label('ALCHEMY PRE',46,60,40,6,'#ddd','Roboto:900')}${tubes(68,32)}`;
  if(/aer|acoustic|^ac /.test(s)) return stomp({...m,n:m.n,r:'acoustic preamp'});
- const top=(brand(m)||isHead(m))?24:16.5;return amp(m)+tubes(68,top)}
+ return preChassis(m)}
 function render(m){const b={'FX SND':fxLoop,'FX RTN':fxLoop,'FX LOOP':fxLoop,DRV:stompFor,DYN:stompFor,MOD:stompFor,DLY:stompFor,RVB:stompFor,EQ:stompFor,FREQ:stompFor,WAH:wah,AMP:amp,'PRE AMP':preAmp,CAB:cab,IR:ir,VOL:vol}[m.m](m);return `<svg viewBox="0 0 100 100" width="84" height="84">${DEFS}${b}</svg>`}
 
 if(typeof module!=='undefined')module.exports={render};
