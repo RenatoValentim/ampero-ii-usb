@@ -47,7 +47,8 @@ class UiRulesTest {
 
     @Test fun moduleIconsFollowThePedalScreen() {
         // hand-drawn look agreed with Renato; IR is a speaker cabinet like on the pedal
-        assertEquals(setOf("WAH", "DRV", "AMP", "VOL", "DLY", "RVB"), HAND_DRAWN_MODULES)
+        assertEquals(setOf("WAH", "DRV", "AMP", "VOL", "DLY", "RVB", "FREQ", "PRE AMP", "CAB", "IR", "MOD", "FX SND", "FX RTN", "FX LOOP", "CLONE", "NAM"),
+            HAND_DRAWN_MODULES)
         assertEquals(Lucide.Speaker, moduleVector("IR"))
     }
 

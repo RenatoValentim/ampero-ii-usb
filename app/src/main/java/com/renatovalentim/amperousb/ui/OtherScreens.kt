@@ -144,6 +144,11 @@ fun FxSelectScreen(pos: Int, s: UiState, vm: AmperoViewModel, onClose: () -> Uni
                         classes.forEach { c -> MenuItem(c) { classify = c; open = false } }
                     }
                 }
+                // decode the whole category up front so scrolling never shows blanks
+                val appCtx = androidx.compose.ui.platform.LocalContext.current.applicationContext
+                LaunchedEffect(module) {
+                    kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { ModelThumbs.preload(appCtx, inModule.map { it.code }) }
+                }
                 // grid of pictures like the pedal's own editor: tap places, long press shows the sheet
                 androidx.compose.foundation.lazy.grid.LazyVerticalGrid(
                     columns = androidx.compose.foundation.lazy.grid.GridCells.Fixed(3), modifier = Modifier.fillMaxSize(),

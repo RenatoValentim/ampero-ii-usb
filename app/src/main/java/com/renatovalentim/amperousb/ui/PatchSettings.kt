@@ -348,7 +348,7 @@ private fun ExpTab(exp: Int, s: UiState, p: PresetDump, vm: AmperoViewModel) {
     val extras = listOf(12 to "Patch Volume", 13 to "Patch Tempo")
     val pager = rememberTabPager(4, target) { target = it }
     Column(Modifier.fillMaxSize()) {
-        DevicePicture(Modifier.padding(vertical = 10.dp), selectedExp = exp) // EXP 1 = built-in pedal, 2/3 = jacks
+        DevicePicture(Modifier.padding(vertical = 10.dp), selectedExp = exp) // EXP 1/2 = built-in pedal, EXP 3 = EXP/CTRL jack
         UnderlineTabs((0 until 4).map { "Target${it + 1}" }, target, { target = it }, position = { pager.position() })
         TabPages(pager, Modifier.weight(1f)) { t ->
             Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) { ExpTargetPage(exp, t, s, p, vm, extras) }

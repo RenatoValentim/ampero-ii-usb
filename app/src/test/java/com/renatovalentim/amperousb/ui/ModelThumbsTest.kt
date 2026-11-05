@@ -33,6 +33,15 @@ class ModelThumbsTest {
         assertTrue("pictures take ${total / 1024} KB", total < 4L * 1024 * 1024)
     }
 
+    @Test fun connectorsMatchThePedal() {
+        // regression: two side/top EXP jacks were drawn; the MP-350 has 7 connectors, all on the top edge,
+        // the EXP/CTRL jack is the first from the right and the built-in pedal is EXP 1 and EXP 2
+        assertEquals(7, DeviceGeometry.JACKS.size)
+        assertEquals(DeviceGeometry.JACKS.size - 1, DeviceGeometry.EXP_CTRL_JACK)
+        assertTrue(DeviceGeometry.expIsPedal(0) && DeviceGeometry.expIsPedal(1) && !DeviceGeometry.expIsPedal(2))
+        assertEquals(DeviceGeometry.JACKS.sorted(), DeviceGeometry.JACKS)
+    }
+
     @Test fun tappingTheOutlineSelectsTheFootswitch() {
         DeviceGeometry.FS.forEachIndexed { i, c -> assertEquals(i, DeviceGeometry.fsAt(c)) }
         assertEquals(2, DeviceGeometry.fsAt(Offset(116f, 92f)))

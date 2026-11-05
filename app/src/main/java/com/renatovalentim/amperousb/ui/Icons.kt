@@ -100,12 +100,118 @@ fun ModuleIcon(module: String, color: Color, modifier: Modifier) {
         "VOL" -> VolumeGlyph(color, modifier)
         "DLY" -> DelayGlyph(color, modifier)
         "RVB" -> ReverbGlyph(color, modifier)
+        "FREQ" -> FreqGlyph(color, modifier)
+        "PRE AMP" -> PreAmpGlyph(color, modifier)
+        "CAB" -> CabGlyph(color, modifier)
+        "IR" -> IrGlyph(color, modifier)
+        "MOD" -> ModGlyph(color, modifier)
+        "FX SND" -> FxLoopGlyph(color, modifier, upDashed = false, downDashed = true)
+        "FX RTN" -> FxLoopGlyph(color, modifier, upDashed = true, downDashed = false)
+        "FX LOOP" -> FxLoopGlyph(color, modifier, upDashed = false, downDashed = false)
+        "CLONE" -> CloneGlyph(color, modifier)
+        "NAM" -> NamGlyph(color, modifier)
         else -> LineIcon(moduleVector(module), color, modifier)
     }
 }
 
 /** Modules drawn by hand (generic objects); the others come from Lucide. */
-val HAND_DRAWN_MODULES: Set<String> = setOf("WAH", "DRV", "AMP", "VOL", "DLY", "RVB")
+val HAND_DRAWN_MODULES: Set<String> = setOf("WAH", "DRV", "AMP", "VOL", "DLY", "RVB", "FREQ", "PRE AMP", "CAB", "IR", "MOD", "FX SND", "FX RTN", "FX LOOP", "CLONE", "NAM")
+
+/** Three overlapping zigzags: frequency-based effects (filters, pitch). */
+@Composable
+private fun FreqGlyph(color: Color, modifier: Modifier) = Glyph(modifier) { st ->
+    val u = size.minDimension / 24f
+    // the lower two cross each other, like stacked filter responses
+    for ((i, y) in listOf(8f, 14f, 15.5f).withIndex()) {
+        drawPath(Path().apply {
+            var x = 2.5f + if (i == 2) 1.6f else 0f
+            moveTo(x * u, y * u)
+            var up = true
+            while (x < 21f) { x = minOf(x + 3.2f, 21.5f); lineTo(x * u, (if (up) y - 3f else y) * u); up = !up }
+        }, color, style = st)
+    }
+}
+
+/** Amp head with three valves standing on top. */
+@Composable
+private fun PreAmpGlyph(color: Color, modifier: Modifier) = Glyph(modifier) { st ->
+    val u = size.minDimension / 24f
+    fun p(x: Float, y: Float) = Offset(x * u, y * u)
+    drawRoundRect(color, p(2.5f, 11f), Size(19f * u, 9.5f * u), CornerRadius(1.8f * u), style = st)
+    drawLine(color, p(5f, 13.6f), p(19f, 13.6f), st.width, StrokeCap.Round)
+    for (x in listOf(6.8f, 10.3f, 13.7f, 17.2f)) drawCircle(color, 0.8f * u, p(x, 17f), style = st)
+    for (x in listOf(7.5f, 12f, 16.5f)) drawRoundRect(color, p(x - 1.4f, 4f), Size(2.8f * u, 7f * u), CornerRadius(1.4f * u), style = st)
+}
+
+/** Speaker cabinet from the front: square box, cone and dust cap. */
+@Composable
+private fun CabGlyph(color: Color, modifier: Modifier) = Glyph(modifier) { st ->
+    val u = size.minDimension / 24f
+    drawRoundRect(color, Offset(3f * u, 3f * u), Size(18f * u, 18f * u), CornerRadius(2.5f * u), style = st)
+    drawCircle(color, 6.2f * u, Offset(12f * u, 12f * u), style = st)
+    drawCircle(color, 2.6f * u, Offset(12f * u, 12f * u), style = st)
+}
+
+/** Impulse response: axes and a spike that rings down. */
+@Composable
+private fun IrGlyph(color: Color, modifier: Modifier) = Glyph(modifier) { st ->
+    val u = size.minDimension / 24f
+    drawPath(Path().apply { moveTo(3f * u, 3f * u); lineTo(3f * u, 20f * u); lineTo(21.5f * u, 20f * u) }, color, style = st)
+    drawPath(Path().apply {
+        moveTo(3f * u, 19f * u); lineTo(4.4f * u, 19f * u); lineTo(5f * u, 5f * u); lineTo(5.8f * u, 16.5f * u)
+        val amps = listOf(13f, 17.5f, 14.5f, 18f, 16f, 18.6f, 17.2f, 18.8f, 18.2f, 19f)
+        amps.forEachIndexed { i, a -> lineTo((6.6f + i * 1.45f) * u, a * u) }
+        lineTo(21.5f * u, 19f * u)
+    }, color, style = st)
+}
+
+/** Square wave: modulation. */
+@Composable
+private fun ModGlyph(color: Color, modifier: Modifier) = Glyph(modifier) { st ->
+    val u = size.minDimension / 24f
+    drawPath(Path().apply {
+        moveTo(2.5f * u, 16f * u)
+        var x = 2.5f
+        repeat(3) { lineTo(x * u, 8f * u); lineTo((x + 3.2f) * u, 8f * u); lineTo((x + 3.2f) * u, 16f * u); lineTo((x + 6.4f) * u, 16f * u); x += 6.4f }
+    }, color, style = st)
+}
+
+/** Send goes up, return comes down; the side not used by the block is dashed. */
+@Composable
+private fun FxLoopGlyph(color: Color, modifier: Modifier, upDashed: Boolean, downDashed: Boolean) = Glyph(modifier) { st ->
+    val u = size.minDimension / 24f
+    fun p(x: Float, y: Float) = Offset(x * u, y * u)
+    val dash = Stroke(st.width, cap = StrokeCap.Butt, pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(2f * u, 1.6f * u)))
+    drawPath(Path().apply { moveTo(9f * u, 21f * u); lineTo(9f * u, 4f * u) }, color, style = if (upDashed) dash else st)
+    drawPath(Path().apply { moveTo(5.5f * u, 7.5f * u); lineTo(9f * u, 3.5f * u); lineTo(12.5f * u, 7.5f * u) }, color, style = st)
+    drawPath(Path().apply { moveTo(15f * u, 3f * u); lineTo(15f * u, 20f * u) }, color, style = if (downDashed) dash else st)
+    drawPath(Path().apply { moveTo(11.5f * u, 16.5f * u); lineTo(15f * u, 20.5f * u); lineTo(18.5f * u, 16.5f * u) }, color, style = st)
+}
+
+/** A cube: a captured (cloned) piece of gear. */
+@Composable
+private fun CloneGlyph(color: Color, modifier: Modifier) = Glyph(modifier) { st ->
+    val u = size.minDimension / 24f
+    fun p(x: Float, y: Float) = Offset(x * u, y * u)
+    drawPath(Path().apply { moveTo(12f * u, 2.5f * u); lineTo(20.5f * u, 7.2f * u); lineTo(20.5f * u, 16.8f * u); lineTo(12f * u, 21.5f * u)
+        lineTo(3.5f * u, 16.8f * u); lineTo(3.5f * u, 7.2f * u); close() }, color, style = st)
+    drawPath(Path().apply { moveTo(3.5f * u, 7.2f * u); lineTo(12f * u, 11.9f * u); lineTo(20.5f * u, 7.2f * u); moveTo(12f * u, 11.9f * u); lineTo(12f * u, 21.5f * u) }, color, style = st)
+    for (k in 1..2) { val t = k / 3f; drawLine(color, p(3.5f, 7.2f + 9.6f * t), p(12f, 11.9f + 9.6f * t), st.width * 0.8f, StrokeCap.Round) }
+}
+
+/** A box with the letters NAM. */
+@Composable
+private fun NamGlyph(color: Color, modifier: Modifier) {
+    val measurer = androidx.compose.ui.text.rememberTextMeasurer()
+    Canvas(modifier) {
+        val u = size.minDimension / 24f
+        val st = Stroke(width = size.minDimension * ICON_STROKE / 24f, cap = StrokeCap.Round, join = StrokeJoin.Round)
+        drawRoundRect(color, Offset(2.5f * u, 2.5f * u), Size(19f * u, 19f * u), CornerRadius(4f * u), style = st)
+        val t = measurer.measure("NAM", androidx.compose.ui.text.TextStyle(color = color, fontFamily = AppFont, fontSize = 40.sp))
+        val f = expNumberScale(7.2f * u, t.firstBaseline)
+        translate(12f * u - t.size.width * f / 2f, 15.2f * u - t.firstBaseline * f) { scale(f, pivot = Offset.Zero) { drawText(t) } }
+    }
+}
 
 @Composable
 private fun WahGlyph(color: Color, modifier: Modifier) = Glyph(modifier) { st ->

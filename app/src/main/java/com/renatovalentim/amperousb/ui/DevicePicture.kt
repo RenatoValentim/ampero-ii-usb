@@ -21,17 +21,22 @@ import androidx.compose.ui.unit.dp
 import kotlin.math.hypot
 
 /**
- * The Ampero II Stage (MP-350) seen from the front, from Renato's outline: screen, two knobs, the small
- * knob, four footswitches and the built-in expression pedal. The part being edited lights up in gold.
+ * The Ampero II Stage (MP-350) seen from above, from Renato's outline: 7 connectors on the top edge only
+ * (1 on the left, 4 in the middle, 2 on the right), screen, two knobs, the small knob, the footswitch strip
+ * and the built-in expression pedal. The part being edited lights up in gold.
  */
 object DeviceGeometry {
     const val W: Float = 245f
     const val H: Float = 114f
+    const val TOP: Float = 8f
     /** Footswitch centres (FS1..FS4) in outline units. */
     val FS: List<Offset> = listOf(Offset(23f, 97f), Offset(68f, 97f), Offset(113f, 97f), Offset(158f, 97f))
     const val FS_R: Float = 7.5f
-    /** EXP 2 / EXP 3 jacks on the top edge (EXP 1 is the built-in pedal). */
-    val EXP_JACKS: List<Offset> = listOf(Offset(171f, 6f), Offset(184f, 6f))
+    /** Connector centres on the top edge, left to right; the last one is the EXP/CTRL jack (EXP 3). */
+    val JACKS: List<Float> = listOf(30f, 97f, 110f, 123f, 136f, 170f, 183f)
+    const val EXP_CTRL_JACK: Int = 6
+    /** The built-in pedal works as EXP 1 and EXP 2; EXP 3 is the EXP/CTRL jack. */
+    fun expIsPedal(exp: Int): Boolean = exp == 0 || exp == 1
 
     /** Footswitch under a tap at [p] (outline units), or null. Generous radius for fingers. */
     fun fsAt(p: Offset): Int? = FS.indexOfFirst { hypot(it.x - p.x, it.y - p.y) <= FS_R * 2.2f }.takeIf { it >= 0 }
@@ -52,16 +57,27 @@ fun DevicePicture(modifier: Modifier = Modifier, selectedFs: Int? = null, select
         val c = Color(0xFF9A9AA0)
         val gold = Gold
         val glow = Gold.copy(alpha = 0.18f)
-        // top-edge jacks / buttons
-        listOf(97f, 108f, 145f, 156f).forEach { x -> drawRoundRect(c, o(x - 4f, 4f), Size(8f * k, 5f * k), CornerRadius(1.5f * k), style = thin) }
-        g.EXP_JACKS.forEachIndexed { i, p ->
-            val on = selectedExp == i + 1
-            if (on) drawCircle(glow, 5.5f * k, Offset(p.x * k, p.y * k))
-            drawCircle(if (on) gold else c, 3f * k, Offset(p.x * k, p.y * k), style = if (on) line else thin)
+        val pedalOn = selectedExp != null && g.expIsPedal(selectedExp)
+        // connectors: seen from above only the part sticking out of the top edge shows (open at the bottom)
+        g.JACKS.forEachIndexed { i, x ->
+            val on = selectedExp == 2 && i == g.EXP_CTRL_JACK
+            val bump = Path().apply {
+                moveTo((x - 4.5f) * k, g.TOP * k); lineTo((x - 4.5f) * k, (g.TOP - 2f) * k)
+                quadraticBezierTo((x - 4.5f) * k, (g.TOP - 4f) * k, (x - 2.5f) * k, (g.TOP - 4f) * k)
+                lineTo((x + 2.5f) * k, (g.TOP - 4f) * k); quadraticBezierTo((x + 4.5f) * k, (g.TOP - 4f) * k, (x + 4.5f) * k, (g.TOP - 2f) * k)
+                lineTo((x + 4.5f) * k, g.TOP * k)
+            }
+            if (on) drawCircle(glow, 7f * k, o(x, g.TOP - 2f))
+            drawPath(bump, if (on) gold else c, style = if (on) line else thin)
         }
+        // pedal area: everything right of its left edge, sharing the body's own top, right and bottom edges
+        val pedal = Path().apply { moveTo(191f * k, g.TOP * k); lineTo(235f * k, g.TOP * k); quadraticBezierTo(240f * k, g.TOP * k, 240f * k, (g.TOP + 5f) * k)
+            lineTo(240f * k, 105f * k); quadraticBezierTo(240f * k, 110f * k, 235f * k, 110f * k); lineTo(195f * k, 110f * k); close() }
+        if (pedalOn) drawPath(pedal, glow)
         // body
-        drawRoundRect(c, o(3f, 8f), Size(237f * k, 102f * k), CornerRadius(5f * k), style = line)
-        drawRoundRect(c, o(0.5f, 28f), Size(3f * k, 14f * k), CornerRadius(1f * k), style = thin) // side jack
+        drawRoundRect(c, o(3f, g.TOP), Size(237f * k, 102f * k), CornerRadius(5f * k), style = line)
+        // footswitch strip
+        drawLine(c, o(3f, 80f), o(191f + 4f * (80f - g.TOP) / 102f, 80f), thin.width)
         // screen and knobs
         drawRoundRect(c, o(50f, 14f), Size(83f * k, 50f * k), CornerRadius(3f * k), style = line)
         drawCircle(c, 9f * k, o(26f, 36f), style = line)
@@ -74,14 +90,15 @@ fun DevicePicture(modifier: Modifier = Modifier, selectedFs: Int? = null, select
             drawCircle(if (on) gold else c, g.FS_R * k, o(p.x, p.y), style = line)
             drawCircle(if (on) gold else c, g.FS_R * 0.55f * k, o(p.x, p.y), style = thin)
         }
-        // built-in expression pedal (EXP 1): frame and the faceted treadle
-        val on = selectedExp == 0
-        val pedal = Path().apply { moveTo(190f * k, 10f * k); lineTo(238f * k, 10f * k); lineTo(238f * k, 108f * k); lineTo(194f * k, 108f * k); close() }
-        if (on) drawPath(pedal, glow)
-        drawPath(pedal, if (on) gold else c, style = line)
-        val facets = listOf(190f to 10f, 206f to 34f, 238f to 22f, 206f to 34f, 200f to 62f, 238f to 58f, 200f to 62f, 210f to 88f, 238f to 96f, 210f to 88f, 194f to 108f,
-            206f to 34f, 222f to 50f, 200f to 62f, 222f to 50f, 238f to 58f, 210f to 88f, 226f to 76f, 238f to 96f)
-        val fp = Path().apply { facets.forEachIndexed { i, (x, y) -> if (i == 0) moveTo(x * k, y * k) else lineTo(x * k, y * k) } }
-        drawPath(fp, if (on) gold else c, style = thin)
+        // built-in expression pedal: its left edge and the faceted treadle (from the outline)
+        val pc = if (pedalOn) gold else c
+        drawLine(pc, o(191f, g.TOP), o(195f, 110f), line.width, StrokeCap.Round)
+        val pts = mapOf('A' to (191f to 8f), 'B' to (207f to 33f), 'C' to (240f to 20f), 'D' to (219f to 45f), 'E' to (203f to 58f), 'F' to (240f to 52f),
+            'G' to (210f to 82f), 'H' to (229f to 72f), 'I' to (240f to 98f), 'J' to (196f to 110f))
+        for (e in listOf("AB", "BC", "BD", "BE", "DE", "EF", "EG", "GF", "GH", "HI", "GI", "GJ")) {
+            val (x1, y1) = pts.getValue(e[0]); val (x2, y2) = pts.getValue(e[1])
+            drawLine(pc, o(x1, y1), o(x2, y2), thin.width, StrokeCap.Round)
+        }
+        if (pedalOn) drawPath(pedal, gold, style = line)
     }
 }

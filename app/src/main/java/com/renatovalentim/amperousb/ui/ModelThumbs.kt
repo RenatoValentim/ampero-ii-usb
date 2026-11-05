@@ -31,13 +31,24 @@ object ModelThumbs {
     }
 
     @Volatile private var files: Set<String>? = null
-    // ~200 px pictures are ~160 KB decoded; 6 MB keeps a whole category on screen without re-decoding
-    private val cache = object : LruCache<String, ImageBitmap>(6 * 1024 * 1024) {
+    // ~200 px pictures are ~160 KB decoded; the largest category (~100 amps) needs ~16 MB to stay decoded.
+    // Bounded by 1/8 of the heap so it never pressures the app.
+    val CACHE_BYTES: Int = minOf(Runtime.getRuntime().maxMemory() / 8, 20L * 1024 * 1024).toInt()
+    private val cache = object : LruCache<String, ImageBitmap>(CACHE_BYTES) {
         override fun sizeOf(key: String, value: ImageBitmap): Int = value.width * value.height * 4
     }
 
     fun available(context: Context): Set<String> =
         files ?: (context.assets.list(DIR)?.toSet() ?: emptySet()).also { files = it }
+
+    /** True when [code] has a picture (cheap, safe on the main thread once the asset list is known). */
+    fun has(context: Context, code: Int): Boolean = path(code, available(context)) != null
+
+    /** Picture already decoded, without touching the disk (for the first frame). */
+    fun cached(context: Context, code: Int): ImageBitmap? = path(code, available(context))?.let { cache.get(it) }
+
+    /** Decodes a whole list ahead of time (e.g. a category of FX Select) so the grid never shows a blank. */
+    fun preload(context: Context, codes: List<Int>) { codes.forEach { load(context, it) } }
 
     /** Decoded picture (cached); null when there is none or it cannot be read. Call off the main thread. */
     fun load(context: Context, code: Int): ImageBitmap? {
@@ -49,12 +60,19 @@ object ModelThumbs {
     }
 }
 
-/** Picture of an effect model, or [fallback] while loading / when it has none. */
+/**
+ * Picture of an effect model. A model that has a picture never shows anything else while it loads (no
+ * flash of the old tile: regression), and an already decoded one is there from the first frame;
+ * [fallback] is only for models without a picture (Clone, NAM, FX loop…).
+ */
 @Composable
 fun ModelThumb(code: Int, modifier: Modifier, alpha: Float = 1f, fallback: @Composable () -> Unit = {}) {
     val ctx = LocalContext.current.applicationContext // never hold the Activity in the cache path
-    val img by produceState<ImageBitmap?>(null, code) { value = withContext(Dispatchers.IO) { ModelThumbs.load(ctx, code) } }
+    if (!ModelThumbs.has(ctx, code)) { fallback(); return }
+    val img by produceState(ModelThumbs.cached(ctx, code), code) {
+        if (value == null) value = withContext(Dispatchers.IO) { ModelThumbs.load(ctx, code) }
+    }
     val bmp = img
     if (bmp != null) Image(bmp, contentDescription = null, modifier = modifier, contentScale = ContentScale.Fit, alpha = alpha)
-    else fallback()
+    else androidx.compose.foundation.layout.Box(modifier) // same size, empty until decoded
 }
