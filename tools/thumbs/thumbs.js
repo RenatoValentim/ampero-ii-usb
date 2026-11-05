@@ -90,10 +90,10 @@ function special(m,b){const id='s'+h(m.n);const nm=m.n.split(' ').slice(0,2).joi
  if(b=='engl') return headShell(m,id,`<rect x="9" y="28" width="82" height="22" rx="1.5" fill="#c9ccd0"/><rect x="9" y="28" width="82" height="22" rx="1.5" fill="#fff" filter="url(#brushed)"/><rect x="9" y="28" width="82" height="8" fill="#fff" opacity=".18"/>${chromeKnobs(7,15,85,40,2.5,'url(#knobTop)')}${[18,30,42].map(x=>`<circle cx="${x}" cy="31.5" r="1" fill="#3aa0ff" filter="url(#glow)"/>`).join('')}
   <rect x="9" y="53" width="82" height="23" rx="1.5" fill="url(#${id}g)"/>${label(nm.toUpperCase(),50,68,50,9,'#d9dcdf','Roboto:900')}`);
  if(b=='diezel'){const blue=/blue/.test(m.r.toLowerCase());const pc=blue?'#2b55b8':'#e9eaec';
-  let rows='';for(let r=0;r<3;r++){const x0=15+r*4,y0=53+r*8,x1=58+r*4,y1=46+r*8;rows+=`<line x1="${x0}" y1="${y0}" x2="${x1}" y2="${y1}" stroke="#111" stroke-width="3.2" stroke-linecap="round"/>`;
-   for(let i=0;i<5;i++){const t=i/4,x=x0+(x1-x0)*t,y=y0+(y1-y0)*t;rows+=`<circle cx="${x}" cy="${y+.6}" r="2.6" fill="#000" opacity=".5"/><circle cx="${x}" cy="${y}" r="2.3" fill="url(#knobTop)"/>`}
-   rows+=`<circle cx="${x1+5}" cy="${y1-.5}" r=".9" fill="#ff3a2a" filter="url(#glow)"/>`}
-  const right=[0,1,2].map(i=>`<line x1="70" y1="${52+i*7}" x2="84" y2="${50+i*7}" stroke="#111" stroke-width="2.4" stroke-linecap="round"/><circle cx="${84}" cy="${50+i*7}" r="1.8" fill="url(#knobTop)"/>`).join('');
+  let rows='';for(let r=0;r<4;r++){const y=48+r*6.6,x0=26-r*4,x1=x0+38;rows+=`<line x1="${x0}" y1="${y}" x2="${x1}" y2="${y}" stroke="#111" stroke-width="3" stroke-linecap="round"/>`;
+   for(let i=0;i<5;i++){const x=x0+(x1-x0)*i/4;rows+=`<circle cx="${x}" cy="${y+.6}" r="2.4" fill="#000" opacity=".5"/><circle cx="${x}" cy="${y}" r="2.1" fill="url(#knobTop)"/>`}
+   rows+=`<circle cx="${x1+5}" cy="${y}" r=".9" fill="#ff3a2a" filter="url(#glow)"/>`}
+  const right=[0,1,2].map(i=>`<line x1="72" y1="${52+i*7}" x2="84" y2="${52+i*7}" stroke="#111" stroke-width="2.6" stroke-linecap="round"/><circle cx="84" cy="${52+i*7}" r="2" fill="url(#knobTop)"/>`).join('');
   return headShell(m,id,`<rect x="9" y="28" width="82" height="13" rx="1.5" fill="url(#${id}g)"/>${label('DIZZLE',50,38,30,8,'#f2f2f2','Pacifico')}
   <rect x="9" y="42" width="82" height="34" rx="1.5" fill="${pc}"/><rect x="9" y="42" width="82" height="34" rx="1.5" fill="#fff" filter="url(#brushed)" opacity="${blue?.4:.8}"/>${rows}${right}
   <text x="88" y="73" fill="${blue?'#cfe0ff':'#333'}" font-size="4.5" font-family="Roboto" font-weight="900" text-anchor="end">${/\+/.test(m.n)?'VH+':'VH'}</text>`)}
