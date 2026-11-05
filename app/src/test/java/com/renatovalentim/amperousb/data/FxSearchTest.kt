@@ -22,7 +22,7 @@ class FxSearchTest {
     @Test fun everyWordMustMatchAndAccentsAndCaseAreIgnored() {
         val r = names("BOGNER   ecstasy")
         assertTrue(r.isNotEmpty() && r.all { it.startsWith("Boger XT") })
-        assertTrue(FxSearch.matches(all.first { it.name == "Comprosso" }, "Comprosso", "compressão ross"))
+        assertTrue(FxSearch.matches(all.first { it.name == "Comprosso" }, "Comprosso", "COMPRÉSSOR  ross"))
         assertFalse(FxSearch.matches(all.first { it.name == "Comprosso" }, "Comprosso", "ross delay"))
     }
 
