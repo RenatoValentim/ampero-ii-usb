@@ -71,7 +71,7 @@ fun ModelThumb(code: Int, modifier: Modifier, alpha: Float = 1f, fallback: @Comp
     val ctx = LocalContext.current.applicationContext // never hold the Activity in the cache path
     if (!ModelThumbs.has(ctx, code)) { fallback(); return }
     // state keyed by the code: when the selected block changes, the old picture must not stay
-    // (regression: produceState kept the previous model's picture, so a new block showed the old one)
+    // (regression: the old state kept the previous model's picture, so a new block showed the old one)
     val state = remember(code) { mutableStateOf(ModelThumbs.cached(ctx, code)) }
     LaunchedEffect(code) {
         if (state.value == null) state.value = withContext(Dispatchers.IO) { ModelThumbs.load(ctx, code) }
