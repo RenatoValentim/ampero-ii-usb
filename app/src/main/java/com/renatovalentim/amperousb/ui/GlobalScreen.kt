@@ -493,6 +493,9 @@ fun GlobalMenu(onPage: (Int) -> Unit) {
 }
 
 
+/** Patch number in the previews; Orbitron's zero is slashed, its round O reads like the pedal's 0. */
+private const val PREVIEW_NUMBER: String = "AO1-1"
+
 /** Wide geometric digits for the patch number in the display previews (Orbitron, SIL OFL). */
 private val PreviewDigits = androidx.compose.ui.text.font.FontFamily(androidx.compose.ui.text.font.Font(com.renatovalentim.amperousb.R.font.orbitron_semibold))
 
@@ -538,7 +541,7 @@ fun DisplayPreview(kind: Int, accent: Color, modifier: Modifier) {
                     Text("<", color = accent, fontSize = sz(0.07f))
                     Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
                         if (kind == 0) {
-                            Text("A01-1", color = TextMain, fontSize = sz(0.15f), fontFamily = PreviewDigits, lineHeight = sz(0.16f), maxLines = 1)
+                            Text(PREVIEW_NUMBER, color = TextMain, fontSize = sz(0.15f), fontFamily = PreviewDigits, lineHeight = sz(0.16f), maxLines = 1)
                             Text("Ampero To Stage", color = dim, fontSize = sz(0.045f), lineHeight = sz(0.05f), maxLines = 1)
                         } else {
                             Text("Ampero To Stage", color = TextMain, fontSize = sz(0.075f), fontWeight = FontWeight.SemiBold, lineHeight = sz(0.085f), maxLines = 1)
@@ -554,7 +557,7 @@ fun DisplayPreview(kind: Int, accent: Color, modifier: Modifier) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text("<", color = accent, fontSize = sz(0.05f))
                             Column(Modifier.padding(horizontal = w * 0.03f), horizontalAlignment = Alignment.CenterHorizontally) {
-                                Text("A01-1", color = TextMain, fontSize = sz(0.065f), fontFamily = PreviewDigits, lineHeight = sz(0.07f))
+                                Text(PREVIEW_NUMBER, color = TextMain, fontSize = sz(0.065f), fontFamily = PreviewDigits, lineHeight = sz(0.07f))
                                 Text("Ampero To Stage", color = dim, fontSize = sz(0.028f), lineHeight = sz(0.03f))
                             }
                             Text(">", color = accent, fontSize = sz(0.05f))
