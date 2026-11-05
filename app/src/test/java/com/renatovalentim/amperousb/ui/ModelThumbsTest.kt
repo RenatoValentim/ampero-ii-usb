@@ -42,6 +42,12 @@ class ModelThumbsTest {
         assertEquals(DeviceGeometry.JACKS.sorted(), DeviceGeometry.JACKS)
     }
 
+    @Test fun expPedalBottomIsAsWideAsItsTop() {
+        // regression: the pedal narrowed towards the bottom; in Renato's outline both ends line up
+        assertEquals(DeviceGeometry.PEDAL_TOP_X, DeviceGeometry.PEDAL_BOTTOM_X, 0f)
+        assertTrue(DeviceGeometry.PEDAL_BEVEL_X < DeviceGeometry.PEDAL_TOP_X)
+    }
+
     @Test fun tappingTheOutlineSelectsTheFootswitch() {
         DeviceGeometry.FS.forEachIndexed { i, c -> assertEquals(i, DeviceGeometry.fsAt(c)) }
         assertEquals(2, DeviceGeometry.fsAt(Offset(116f, 92f)))
