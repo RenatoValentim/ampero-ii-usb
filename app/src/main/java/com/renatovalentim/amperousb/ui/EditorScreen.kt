@@ -666,9 +666,10 @@ private fun BlockControls(s: UiState, slot: SlotView, vm: EditorHost, openFxSele
         Row(
             Modifier.weight(1f).height(42.dp).clip(RoundedCornerShape(4.dp)).background(Panel)
                 .clickable { if (s.scene == 0) openFxSelect(slot.pos) else vm.toast(tr("Troque de efeito na Cena 1")) }
-                .padding(horizontal = 14.dp),
+                .padding(start = 6.dp, end = 14.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
+            ModelThumb(slot.code, Modifier.padding(end = 10.dp).size(UiSpec.THUMB_IN_BLOCK))
             Text(vm.nameOf(s, slot.code), color = TextMain, fontSize = 17.sp,
                 maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
             DoubleChevronIcon(Gold, Modifier.size(22.dp))

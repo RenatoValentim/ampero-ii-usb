@@ -144,30 +144,30 @@ fun FxSelectScreen(pos: Int, s: UiState, vm: AmperoViewModel, onClose: () -> Uni
                         classes.forEach { c -> MenuItem(c) { classify = c; open = false } }
                     }
                 }
-                LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 16.dp)) {
-                    items(list, key = { it.code }) { a ->
+                // grid of pictures like the pedal's own editor: tap places, long press shows the sheet
+                androidx.compose.foundation.lazy.grid.LazyVerticalGrid(
+                    columns = androidx.compose.foundation.lazy.grid.GridCells.Fixed(3), modifier = Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(start = 6.dp, end = 6.dp, bottom = 16.dp),
+                ) {
+                    items(list.size, key = { list[it].code }) { i ->
+                        val a = list[i]
                         val sel = a.code == nowCode
                         val allowed = vm.canPlace(pos, Modules.byteFor(a.module, a.code)) || sel
-                        Row(
+                        Column(
                             Modifier.fillMaxWidth().pointerInput(a.code, allowed) {
                                 detectTapGestures(onTap = {
                                     if (allowed && !sel) { vm.placeAlg(pos, a); changed = true }
                                     else if (!allowed) vm.toast(tr("Máximo de 2 blocos IR/Clone por patch"))
                                 }, onLongPress = { detail = a })
-                            }.padding(horizontal = 8.dp, vertical = 8.dp),
-                            verticalAlignment = Alignment.CenterVertically,
+                            }.padding(vertical = 6.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
                         ) {
-                            Box(Modifier.size(70.dp), contentAlignment = Alignment.Center) {
-                                PedalTile(a, Modifier.size(58.dp), dim = !allowed)
+                            Box(Modifier.size(UiSpec.THUMB_TILE), contentAlignment = Alignment.Center) {
+                                PedalTile(a, Modifier.size(UiSpec.THUMB_SIZE), dim = !allowed)
                                 if (sel) GoldBrackets(Modifier.matchParentSize(), len = 9f)
                             }
-                            Spacer(Modifier.width(10.dp))
-                            Column(Modifier.weight(1f)) {
-                                Text(vm.nameOf(s, a.code), color = if (sel) Gold else if (allowed) TextMain else Dim, fontSize = 17.sp, maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis)
-                                Text(a.reference.ifBlank { a.classify.ifBlank { a.module } }, color = Color(0xFFBDBDC2), fontSize = 13.sp,
-                                    maxLines = 2, overflow = TextOverflow.Ellipsis, lineHeight = 16.sp)
-                            }
+                            Text(vm.nameOf(s, a.code), color = if (sel) Gold else if (allowed) TextMain else Dim, fontSize = 13.sp, maxLines = 1,
+                                overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center, modifier = Modifier.padding(horizontal = 2.dp))
                         }
                     }
                 }
@@ -212,9 +212,15 @@ fun EffectInfoDialog(a: Alg, onDismiss: () -> Unit) {
     )
 }
 
-/** Generic pedal tile drawn in the category colour (original drawing, no third-party artwork). */
+/** Picture of the model (pedal, amp, cabinet…); models without one get the plain tile in the category colour. */
 @Composable
 fun PedalTile(a: Alg, modifier: Modifier, dim: Boolean = false) {
+    ModelThumb(a.code, modifier, alpha = if (dim) 0.35f else 1f) { PlainTile(a, modifier, dim) }
+}
+
+/** Generic pedal tile drawn in the category colour (original drawing, no third-party artwork). */
+@Composable
+private fun PlainTile(a: Alg, modifier: Modifier, dim: Boolean) {
     val c = moduleColor(a.module).let { if (dim) it.copy(alpha = 0.35f) else it }
     Box(modifier.clip(RoundedCornerShape(5.dp)).background(Brush.verticalGradient(listOf(c.copy(alpha = c.alpha * 0.95f), c.copy(alpha = c.alpha * 0.55f)))),
         contentAlignment = Alignment.TopCenter) {

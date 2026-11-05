@@ -1,0 +1,41 @@
+package com.renatovalentim.amperousb.ui
+
+import androidx.compose.ui.geometry.Offset
+import com.renatovalentim.amperousb.data.AlgCatalog
+import com.renatovalentim.amperousb.data.UserModels
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.io.File
+
+/** Every effect model has its picture; the device outline maps taps to footswitches. */
+class ModelThumbsTest {
+    private fun dir(name: String) = listOf(File("src/main/assets/$name"), File("app/src/main/assets/$name")).first { it.exists() }
+    private val files: Set<String> by lazy { dir("thumbs").list()!!.toSet() }
+    private val catalog: AlgCatalog by lazy { AlgCatalog.parse(dir("alg.json").readText()) }
+    private val withPictures = setOf("DYN", "FREQ", "WAH", "DRV", "AMP", "PRE AMP", "CAB", "IR", "EQ", "MOD", "DLY", "RVB", "VOL")
+
+    @Test fun everyModelHasAPicture() {
+        // regression guard: a model added to alg.json must get its picture (run tools/thumbs)
+        val missing = catalog.all().filter { it.module in withPictures && ModelThumbs.path(it.code, files) == null }.map { it.name }
+        assertTrue("no picture: $missing", missing.isEmpty())
+    }
+
+    @Test fun userIrsShareOnePictureAndOthersHaveNone() {
+        assertEquals("thumbs/user_ir.webp", ModelThumbs.path(UserModels.IR_USER_BASE + 7, files))
+        assertNull(ModelThumbs.path(UserModels.NAM_BASE + 1, files))
+        assertNull(ModelThumbs.path(UserModels.CLONE_BASE, files))
+    }
+
+    @Test fun picturesAreSmallEnough() {
+        val total = dir("thumbs").listFiles()!!.sumOf { it.length() }
+        assertTrue("pictures take ${total / 1024} KB", total < 4L * 1024 * 1024)
+    }
+
+    @Test fun tappingTheOutlineSelectsTheFootswitch() {
+        DeviceGeometry.FS.forEachIndexed { i, c -> assertEquals(i, DeviceGeometry.fsAt(c)) }
+        assertEquals(2, DeviceGeometry.fsAt(Offset(116f, 92f)))
+        assertNull(DeviceGeometry.fsAt(Offset(90f, 40f))) // the screen is not a footswitch
+    }
+}

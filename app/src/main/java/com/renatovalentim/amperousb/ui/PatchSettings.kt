@@ -178,6 +178,8 @@ private fun FootswitchTab(s: UiState, p: PresetDump, vm: AmperoViewModel) {
 fun FootswitchContent(p: PresetDump, selected: Int, onFs: (Int) -> Unit, slotName: (Int) -> String?, onToggleSlot: (Int, Int) -> Unit,
                       onFunction: (Int, Int) -> Unit, onMidi: (Int, Int, MidiMsg) -> Unit = { _, _, _ -> }) = Column(Modifier.fillMaxSize()) {
     val pager = rememberTabPager(PresetDump.FOOTSWITCHES, selected, onFs)
+    // the pedal with the footswitch being edited lit; tapping a footswitch on it selects that one
+    DevicePicture(Modifier.padding(vertical = 10.dp), selectedFs = selected, onFs = onFs)
     UnderlineTabs((0 until PresetDump.FOOTSWITCHES).map { "FS ${it + 1}" }, selected, onFs, position = { pager.position() })
     TabPages(pager, Modifier.weight(1f)) { fs ->
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(top = 18.dp, bottom = 24.dp)) {
@@ -346,6 +348,7 @@ private fun ExpTab(exp: Int, s: UiState, p: PresetDump, vm: AmperoViewModel) {
     val extras = listOf(12 to "Patch Volume", 13 to "Patch Tempo")
     val pager = rememberTabPager(4, target) { target = it }
     Column(Modifier.fillMaxSize()) {
+        DevicePicture(Modifier.padding(vertical = 10.dp), selectedExp = exp) // EXP 1 = built-in pedal, 2/3 = jacks
         UnderlineTabs((0 until 4).map { "Target${it + 1}" }, target, { target = it }, position = { pager.position() })
         TabPages(pager, Modifier.weight(1f)) { t ->
             Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) { ExpTargetPage(exp, t, s, p, vm, extras) }

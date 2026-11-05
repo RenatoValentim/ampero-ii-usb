@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.darkColorScheme
+import androidx.compose.ui.graphics.Color
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
@@ -91,6 +92,15 @@ class ScreenshotTest {
 
     @Test fun bottomBar() = paparazzi.snapshot {
         App { Column(Modifier.fillMaxSize()) { Spacer(Modifier.weight(1f)); BottomBar(0) {} } }
+    }
+
+    @Test fun deviceAndDisplayPreviews() = paparazzi.snapshot {
+        App { Column(Modifier.padding(16.dp)) {
+            DevicePicture(selectedFs = 1); Spacer(Modifier.height(12.dp))
+            DevicePicture(selectedExp = 0); Spacer(Modifier.height(12.dp))
+            DevicePicture(selectedExp = 2); Spacer(Modifier.height(16.dp))
+            Row { (0..3).forEach { k -> Box(Modifier.padding(end = 6.dp).size(88.dp, 60.dp)) { DisplayPreview(k, Color(0xFF4FD3FF), Modifier.matchParentSize()) } } }
+        } }
     }
 
     @Test fun iconSheet() = paparazzi.snapshot {

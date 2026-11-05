@@ -42,6 +42,11 @@ object UiSpec {
     val CELL_BORDER = Color(0xFF3A3A40)
     val SLOT_CELL_HEIGHT = 38.dp
 
+    // model pictures: FX Select grid tile and the picture beside the selected block's name
+    val THUMB_SIZE = 64.dp
+    val THUMB_TILE = 72.dp
+    val THUMB_IN_BLOCK = 34.dp
+
     // free positions in the chain stay visible (Renato's choice over the Stage's invisible ones)
     val EMPTY_SLOT_SIZE = 24.dp
     const val EMPTY_SLOT_FILL = 0xFF111113
