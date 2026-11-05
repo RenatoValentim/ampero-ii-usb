@@ -332,6 +332,9 @@ fun MidiInIcon(color: Color, modifier: Modifier) = Glyph(modifier) { st ->
         drawCircle(color, 0.9f * u, p(x, y), style = st)
 }
 
+/** Height of the EXP number in icon units (of 24); 12.5 looked too big on the phone. */
+const val EXP_NUMBER_SIZE: Float = 9f
+
 /** Expression pedal from the side: tilted plate over a heel pivot, a link to the number, flat base with a raised toe end. */
 @Composable
 fun ExpPedalIcon(n: Int, color: Color, modifier: Modifier) {
@@ -348,7 +351,8 @@ fun ExpPedalIcon(n: Int, color: Color, modifier: Modifier) {
             cubicTo(20.7f * u, 19.6f * u, 21.2f * u, 19f * u, 21f * u, 18f * u)
         }, color, style = st)
         // the number stands on the base, right of the link (baseline at 19, centred at x 16)
-        val t = measurer.measure(n.toString(), androidx.compose.ui.text.TextStyle(color = color, fontFamily = AppFont, fontSize = (12.5f * u).toSp()))
-        drawText(t, topLeft = Offset(16.3f * u - t.size.width / 2f, 19f * u - t.firstBaseline))
+        val t = measurer.measure(n.toString(), androidx.compose.ui.text.TextStyle(color = color, fontFamily = AppFont, fontSize = (EXP_NUMBER_SIZE * u).toSp()))
+        // sits on the base without touching it
+        drawText(t, topLeft = Offset(15.8f * u - t.size.width / 2f, 18.4f * u - t.firstBaseline))
     }
 }

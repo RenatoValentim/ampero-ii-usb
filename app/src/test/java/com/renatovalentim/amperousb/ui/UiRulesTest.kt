@@ -36,6 +36,11 @@ class UiRulesTest {
         assertEquals(UiSpec.ICON_STROKE, ICON_STROKE, 0f)
     }
 
+    @Test fun expNumberStaysSmall() {
+        // regression: the 1/2/3 was too big and ran over the pedal's base
+        assertTrue(EXP_NUMBER_SIZE <= 9f)
+    }
+
     @Test fun moduleIconsFollowThePedalScreen() {
         // hand-drawn look agreed with Renato; IR is a speaker cabinet like on the pedal
         assertEquals(setOf("WAH", "DRV", "AMP", "VOL", "DLY", "RVB"), HAND_DRAWN_MODULES)
