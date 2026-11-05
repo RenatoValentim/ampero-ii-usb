@@ -9,6 +9,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import com.composables.icons.lucide.Lucide
 import com.composables.icons.lucide.LibraryBig
+import com.composables.icons.lucide.Speaker
 import org.junit.Test
 import java.io.File
 
@@ -33,6 +34,12 @@ class UiRulesTest {
         // the app really uses them
         assertEquals(UiSpec.FONT_SCALE, APP_FONT_SCALE, 0f)
         assertEquals(UiSpec.ICON_STROKE, ICON_STROKE, 0f)
+    }
+
+    @Test fun moduleIconsFollowThePedalScreen() {
+        // hand-drawn look agreed with Renato; IR is a speaker cabinet like on the pedal
+        assertEquals(setOf("WAH", "DRV", "AMP", "VOL", "DLY", "RVB"), HAND_DRAWN_MODULES)
+        assertEquals(Lucide.Speaker, moduleVector("IR"))
     }
 
     @Test fun presetsTabIsALibraryNotACloud() {

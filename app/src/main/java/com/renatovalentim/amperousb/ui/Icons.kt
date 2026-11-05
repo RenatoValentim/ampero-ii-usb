@@ -76,7 +76,7 @@ fun moduleVector(module: String): ImageVector = when (module.uppercase()) {
     "AMP" -> Lucide.Radio
     "PRE AMP" -> Lucide.Gauge
     "CAB" -> Lucide.Speaker
-    "IR" -> Lucide.Activity
+    "IR" -> Lucide.Speaker
     "EQ" -> Lucide.SlidersVertical
     "MOD" -> Lucide.Infinity
     "DLY" -> Lucide.Repeat
@@ -89,7 +89,98 @@ fun moduleVector(module: String): ImageVector = when (module.uppercase()) {
 }
 
 @Composable
-fun ModuleIcon(module: String, color: Color, modifier: Modifier) = LineIcon(moduleVector(module), color, modifier)
+fun ModuleIcon(module: String, color: Color, modifier: Modifier) {
+    // pedal-screen look: wah bucket, clipped wave, amp head, volume pedal, echoes, room; the rest from Lucide
+    when (module.uppercase()) {
+        "WAH" -> WahGlyph(color, modifier)
+        "DRV" -> DriveGlyph(color, modifier)
+        "AMP" -> AmpGlyph(color, modifier)
+        "VOL" -> VolumeGlyph(color, modifier)
+        "DLY" -> DelayGlyph(color, modifier)
+        "RVB" -> ReverbGlyph(color, modifier)
+        else -> LineIcon(moduleVector(module), color, modifier)
+    }
+}
+
+/** Modules drawn by hand (generic objects); the others come from Lucide. */
+val HAND_DRAWN_MODULES: Set<String> = setOf("WAH", "DRV", "AMP", "VOL", "DLY", "RVB")
+
+@Composable
+private fun WahGlyph(color: Color, modifier: Modifier) = Glyph(modifier) { st ->
+    val u = size.minDimension / 24f
+    fun p(x: Float, y: Float) = Offset(x * u, y * u)
+    drawLine(color, p(5f, 5.5f), p(19f, 5.5f), st.width, StrokeCap.Round)
+    drawPath(Path().apply {
+        moveTo(6.4f * u, 5.5f * u); lineTo(7.7f * u, 19.7f * u); quadraticBezierTo(7.8f * u, 21f * u, 9.2f * u, 21f * u)
+        lineTo(14.8f * u, 21f * u); quadraticBezierTo(16.2f * u, 21f * u, 16.3f * u, 19.7f * u); lineTo(17.6f * u, 5.5f * u)
+    }, color, style = st)
+    drawLine(color, p(10.2f, 9f), p(10.2f, 17.5f), st.width, StrokeCap.Round)
+    drawLine(color, p(13.8f, 9f), p(13.8f, 17.5f), st.width, StrokeCap.Round)
+}
+
+/** Clipped (soft square) wave: two flat-topped pulses. */
+@Composable
+private fun DriveGlyph(color: Color, modifier: Modifier) = Glyph(modifier) { st ->
+    val u = size.minDimension / 24f
+    drawPath(Path().apply {
+        moveTo(2.5f * u, 16.5f * u)
+        var x = 2.5f
+        repeat(2) {
+            lineTo((x + 1.6f) * u, 16.5f * u)
+            cubicTo((x + 2.4f) * u, 16.5f * u, (x + 2.8f) * u, 16.1f * u, (x + 3f) * u, 15.3f * u)
+            lineTo((x + 4.2f) * u, 8.7f * u)
+            cubicTo((x + 4.4f) * u, 7.9f * u, (x + 4.8f) * u, 7.5f * u, (x + 5.6f) * u, 7.5f * u)
+            lineTo((x + 7f) * u, 7.5f * u)
+            cubicTo((x + 7.8f) * u, 7.5f * u, (x + 8.2f) * u, 7.9f * u, (x + 8.4f) * u, 8.7f * u)
+            lineTo((x + 9.6f) * u, 15.3f * u)
+            cubicTo((x + 9.8f) * u, 16.1f * u, (x + 10.2f) * u, 16.5f * u, (x + 11f) * u, 16.5f * u)
+            x += 9.5f
+        }
+    }, color, style = st)
+}
+
+/** Amp head: cabinet with a top panel line and four knobs. */
+@Composable
+private fun AmpGlyph(color: Color, modifier: Modifier) = Glyph(modifier) { st ->
+    val u = size.minDimension / 24f
+    fun p(x: Float, y: Float) = Offset(x * u, y * u)
+    drawRoundRect(color, p(2.5f, 7f), Size(19f * u, 11f * u), CornerRadius(2f * u), style = st)
+    drawLine(color, p(5f, 9.8f), p(19f, 9.8f), st.width, StrokeCap.Round)
+    for (x in listOf(6.8f, 10.3f, 13.7f, 17.2f)) drawCircle(color, 0.9f * u, p(x, 14.2f), style = st)
+}
+
+/** Volume pedal: short tilted plate on a pivot, base, rising level bars. */
+@Composable
+private fun VolumeGlyph(color: Color, modifier: Modifier) = Glyph(modifier) { st ->
+    val u = size.minDimension / 24f
+    fun p(x: Float, y: Float) = Offset(x * u, y * u)
+    rotate(-16f, pivot = p(9f, 12f)) { drawRoundRect(color, p(3f, 10.4f), Size(12f * u, 2.6f * u), CornerRadius(1.3f * u), style = st) }
+    drawCircle(color, 1.2f * u, p(5f, 15.2f), style = st)
+    drawPath(Path().apply { moveTo(3f * u, 16.6f * u); lineTo(3f * u, 20f * u); lineTo(21f * u, 20f * u) }, color, style = st)
+    drawLine(color, p(15.5f, 18f), p(15.5f, 16.8f), st.width, StrokeCap.Round)
+    drawLine(color, p(17.5f, 18f), p(17.5f, 15.4f), st.width, StrokeCap.Round)
+    drawLine(color, p(19.5f, 18f), p(19.5f, 14f), st.width, StrokeCap.Round)
+}
+
+/** Echoes: three overlapping circles getting smaller. */
+@Composable
+private fun DelayGlyph(color: Color, modifier: Modifier) = Glyph(modifier) { st ->
+    val u = size.minDimension / 24f
+    drawCircle(color, 6.3f * u, Offset(9f * u, 12f * u), style = st)
+    drawCircle(color, 4.4f * u, Offset(13.6f * u, 12f * u), style = st)
+    drawCircle(color, 2.9f * u, Offset(17f * u, 12f * u), style = st)
+}
+
+/** Room: wireframe cube in perspective. */
+@Composable
+private fun ReverbGlyph(color: Color, modifier: Modifier) = Glyph(modifier) { st ->
+    val u = size.minDimension / 24f
+    fun p(x: Float, y: Float) = Offset(x * u, y * u)
+    drawRect(color, p(3.5f, 7.5f), Size(11f * u, 11f * u), style = st)
+    drawPath(Path().apply { moveTo(8.5f * u, 15.5f * u); lineTo(8.5f * u, 4.5f * u); lineTo(19.5f * u, 4.5f * u); lineTo(19.5f * u, 15.5f * u); close() }, color, style = st)
+    for ((a, b) in listOf(p(3.5f, 7.5f) to p(8.5f, 4.5f), p(14.5f, 7.5f) to p(19.5f, 4.5f), p(14.5f, 18.5f) to p(19.5f, 15.5f), p(3.5f, 18.5f) to p(8.5f, 15.5f)))
+        drawLine(color, a, b, st.width, StrokeCap.Round)
+}
 
 @Composable
 fun PowerIcon(color: Color, modifier: Modifier) = LineIcon(Lucide.Power, color, modifier)
@@ -257,7 +348,7 @@ fun ExpPedalIcon(n: Int, color: Color, modifier: Modifier) {
             cubicTo(20.7f * u, 19.6f * u, 21.2f * u, 19f * u, 21f * u, 18f * u)
         }, color, style = st)
         // the number stands on the base, right of the link (baseline at 19, centred at x 16)
-        val t = measurer.measure(n.toString(), androidx.compose.ui.text.TextStyle(color = color, fontFamily = AppFont, fontSize = (11f * u).toSp()))
-        drawText(t, topLeft = Offset(16f * u - t.size.width / 2f, 19f * u - t.firstBaseline))
+        val t = measurer.measure(n.toString(), androidx.compose.ui.text.TextStyle(color = color, fontFamily = AppFont, fontSize = (12.5f * u).toSp()))
+        drawText(t, topLeft = Offset(16.3f * u - t.size.width / 2f, 19f * u - t.firstBaseline))
     }
 }
