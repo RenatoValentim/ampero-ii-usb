@@ -153,7 +153,7 @@ fun FxSelectScreen(pos: Int, s: UiState, vm: AmperoViewModel, onClose: () -> Uni
                         if (byName) GridViewIcon(TextMain, Modifier.size(20.dp)) else ListViewIcon(TextMain, Modifier.size(20.dp))
                     }
                 }
-                if (!searching) {
+                run {
                     var open by remember { mutableStateOf(false) }
                     Box(Modifier.padding(10.dp)) {
                         Row(
@@ -167,10 +167,9 @@ fun FxSelectScreen(pos: Int, s: UiState, vm: AmperoViewModel, onClose: () -> Uni
                             classes.forEach { c -> MenuItem(c) { classify = c; open = false } }
                         }
                     }
-                } else {
-                    Text(if (list.isEmpty()) tr("Nada encontrado") else trf("%d resultado(s) em todos os módulos", list.size), color = Dim, fontSize = 13.sp,
-                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp))
                 }
+                if (searching && list.isEmpty()) Text(tr("Nada encontrado neste módulo"), color = Dim, fontSize = 13.sp,
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp))
                 // decode what is listed up front so scrolling never shows blanks
                 val appCtx = androidx.compose.ui.platform.LocalContext.current.applicationContext
                 LaunchedEffect(module, query) {
@@ -196,7 +195,7 @@ fun FxSelectScreen(pos: Int, s: UiState, vm: AmperoViewModel, onClose: () -> Uni
                                 Spacer(Modifier.width(10.dp))
                                 Column(Modifier.weight(1f)) {
                                     Text(vm.nameOf(s, a.code), color = if (sel) Gold else if (allowed) TextMain else Dim, fontSize = 16.sp)
-                                    val sub = listOfNotNull(a.module.takeIf { searching }, a.reference.ifBlank { a.classify }.takeIf { it.isNotBlank() }).joinToString(" · ")
+                                    val sub = a.reference.ifBlank { a.classify }
                                     if (sub.isNotEmpty()) Text(sub, color = Color(0xFFBDBDC2), fontSize = 12.sp, maxLines = 2, overflow = TextOverflow.Ellipsis, lineHeight = 15.sp)
                                 }
                             }

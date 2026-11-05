@@ -11,12 +11,12 @@ class FxSearchTest {
         AlgCatalog.parse(listOf(File("src/main/assets/alg.json"), File("app/src/main/assets/alg.json")).first { it.exists() }.readText())
     }
     private val all get() = catalog.all()
-    private fun names(q: String) = FxSearch.results(all, "DYN", "All", q, byName = false) { it.name }.map { it.name }
+    private fun names(q: String, module: String = "AMP") = FxSearch.results(all, module, "All", q, byName = false) { it.name }.map { it.name }
 
     @Test fun findsByTheRealGearInTheDescription() {
         assertTrue(names("shiva").containsAll(listOf("Glacian Clean", "Glacian Drive"))) // Bogner Shiva
-        assertTrue("Green 9" in names("TS9")); assertTrue("Marshell 800" in names("jcm 800"))
-        assertTrue("Black Tail" in names("rat"))
+        assertTrue("Green 9" in names("TS9", "DRV")); assertTrue("Marshell 800" in names("jcm 800"))
+        assertTrue("Black Tail" in names("rat", "DRV"))
     }
 
     @Test fun everyWordMustMatchAndAccentsAndCaseAreIgnored() {
@@ -26,10 +26,13 @@ class FxSearchTest {
         assertFalse(FxSearch.matches(all.first { it.name == "Comprosso" }, "Comprosso", "ross delay"))
     }
 
-    @Test fun searchCoversAllModulesButNotRoutingNodes() {
-        val r = FxSearch.results(all, "DYN", "All", "bass", false) { it.name }
-        assertTrue(r.none { it.module in FxSearch.NOT_PICKABLE })
-        assertTrue(r.map { it.module }.toSet().size > 1)
+    @Test fun searchStaysInTheChosenModuleAndType() {
+        // Renato: "Fender" in AMP must not bring pedals or pre amps, and Clean/Drive stay apart by the type filter
+        val r = FxSearch.results(all, "AMP", "All", "fender", false) { it.name }
+        assertTrue(r.isNotEmpty() && r.all { it.module == "AMP" })
+        val cls = r.first().classify
+        if (cls.isNotBlank()) assertTrue(FxSearch.results(all, "AMP", cls, "fender", false) { it.name }.all { it.classify == cls })
+        assertTrue(FxSearch.results(all, "DRV", "All", "shiva", false) { it.name }.isEmpty())
     }
 
     @Test fun withoutSearchItIsTheModuleAndTypeAndNameViewIsSorted() {

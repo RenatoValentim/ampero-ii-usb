@@ -4,8 +4,9 @@ import java.text.Normalizer
 
 /**
  * FX Select search: every word typed must appear in the model's name (as shown), the real gear it is based
- * on ("Bogner Shiva"), its type or its module; accents and case are ignored. A search looks in every
- * module; without one, the list is the chosen module and type. The name view is sorted A–Z.
+ * on ("Bogner Shiva"), its type or its module; accents and case are ignored. A search only looks inside the
+ * module chosen in the sidebar and the chosen type (Renato: searching "Fender" in AMP must not bring
+ * pedals, and Clean/Drive stay apart through the type filter). The name view is sorted A–Z.
  */
 object FxSearch {
     fun normalize(s: String): String = Normalizer.normalize(s, Normalizer.Form.NFD)
@@ -20,8 +21,7 @@ object FxSearch {
     }
 
     fun results(all: List<Alg>, module: String, classify: String, query: String, byName: Boolean, shownName: (Alg) -> String): List<Alg> {
-        val base = if (query.isBlank()) all.filter { it.module == module && (classify == "All" || it.classify == classify) }
-        else all.filter { it.module !in NOT_PICKABLE && matches(it, shownName(it), query) }
+        val base = all.filter { it.module == module && (classify == "All" || it.classify == classify) && matches(it, shownName(it), query) }
         return if (byName) base.sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { shownName(it) }) else base
     }
 
