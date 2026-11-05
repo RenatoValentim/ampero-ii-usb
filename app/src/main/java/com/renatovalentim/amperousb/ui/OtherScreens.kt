@@ -217,28 +217,9 @@ fun EffectInfoDialog(a: Alg, onDismiss: () -> Unit) {
     )
 }
 
-/** Picture of the model (pedal, amp, cabinet…); models without one get the plain tile in the category colour. */
+/** Picture of the model (pedal, amp, cabinet, FX loop…); Clone and NAM show their module icon. */
 @Composable
-fun PedalTile(a: Alg, modifier: Modifier, dim: Boolean = false) {
-    ModelThumb(a.code, modifier, alpha = if (dim) 0.35f else 1f) { PlainTile(a, modifier, dim) }
-}
-
-/** Generic pedal tile drawn in the category colour (original drawing, no third-party artwork). */
-@Composable
-private fun PlainTile(a: Alg, modifier: Modifier, dim: Boolean) {
-    val c = moduleColor(a.module).let { if (dim) it.copy(alpha = 0.35f) else it }
-    Box(modifier.clip(RoundedCornerShape(5.dp)).background(Brush.verticalGradient(listOf(c.copy(alpha = c.alpha * 0.95f), c.copy(alpha = c.alpha * 0.55f)))),
-        contentAlignment = Alignment.TopCenter) {
-        Text(
-            a.name.split(' ').take(2).joinToString("\n"), color = Color(0xFF111111), fontSize = 8.sp, fontWeight = FontWeight.Medium,
-            textAlign = TextAlign.Center, lineHeight = 9.sp, maxLines = 2, modifier = Modifier.padding(top = 5.dp, start = 3.dp, end = 3.dp),
-        )
-        Box(
-            Modifier.align(Alignment.BottomCenter).padding(bottom = 6.dp).size(17.dp).clip(CircleShape)
-                .background(Brush.radialGradient(listOf(Color(0xFFF2F2F2), Color(0xFF8A8A8A)))),
-        )
-    }
-}
+fun PedalTile(a: Alg, modifier: Modifier, dim: Boolean = false) = ModelPicture(a.code, a.module, modifier, if (dim) 0.35f else 1f)
 
 // ----------------------------------------------------------------------------------- patches
 

@@ -9,6 +9,12 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
@@ -79,4 +85,28 @@ fun ModelThumb(code: Int, modifier: Modifier, alpha: Float = 1f, fallback: @Comp
     val bmp = state.value
     if (bmp != null) Image(bmp, contentDescription = null, modifier = modifier, contentScale = ContentScale.Fit, alpha = alpha)
     else androidx.compose.foundation.layout.Box(modifier) // same size, empty until decoded
+}
+
+/**
+ * What a model shows wherever a picture goes (FX Select grid, selected block): its rendered picture, or for
+ * modules drawn only as icons (Clone, NAM) the module icon on a dark tile. Nothing else is ever shown first
+ * (regression: an old coloured tile flashed before the picture, and Clone/NAM/FX blocks showed nothing).
+ */
+@Composable
+fun ModelPicture(code: Int, module: String, modifier: Modifier, alpha: Float = 1f) {
+    ModelThumb(code, modifier, alpha) { ModuleIconTile(module, modifier, alpha) }
+}
+
+/** Modules that have no rendered picture and use their line icon instead. */
+val ICON_TILE_MODULES: Set<String> = setOf("CLONE", "NAM")
+
+@Composable
+fun ModuleIconTile(module: String, modifier: Modifier, alpha: Float = 1f) {
+    androidx.compose.foundation.layout.BoxWithConstraints(
+        modifier.clip(androidx.compose.foundation.shape.RoundedCornerShape(6.dp)).background(Color(0xFF151518).copy(alpha = alpha))
+            .border(1.dp, Color(0xFF2E2E33).copy(alpha = alpha), androidx.compose.foundation.shape.RoundedCornerShape(6.dp)),
+        contentAlignment = androidx.compose.ui.Alignment.Center,
+    ) {
+        ModuleIcon(module, moduleColor(module).copy(alpha = alpha), Modifier.size(maxWidth * 0.62f))
+    }
 }

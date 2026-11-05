@@ -99,7 +99,47 @@ function special(m,b){const id='s'+h(m.n);const nm=m.n.split(' ').slice(0,2).joi
   <rect x="9" y="42" width="82" height="34" rx="1.5" fill="${pc}"/><rect x="9" y="42" width="82" height="34" rx="1.5" fill="#fff" filter="url(#brushed)" opacity="${blue?.4:.8}"/>${rows}${right}
   <text x="88" y="73" fill="${blue?'#cfe0ff':'#333'}" font-size="4.5" font-family="Roboto" font-weight="900" text-anchor="end">${/\+/.test(m.n)?'VH+':'VH'}</text>`)}
  return null}
-function amp(m){const sb=brand(m);if(sb){const r=special(m,sb);if(r)return r}const f=family(m);const id='a'+h(m.n);const panel=f=='mesa'?'#262626':f=='marshall'?'#c9a227':f=='orange'?'#e07a1f':f=='black'||f=='silver'?'#c9ccd0':f=='vox'?'#7a1f1f':'#1a1a1a';
+// ---- heads (cabeçotes): amps best known as heads are drawn as heads, in each maker's own look
+const HEAD_REFS=/amp head|bass amp head| head \(| head$|trainwreck|peavey 5150|route 66|bandmaster/i;
+const COMBO_REFS=/combo|b-15/i;
+function isHead(m){const r=m.r||'';if(/power amp/i.test(m.n))return true;if(COMBO_REFS.test(r))return false;return HEAD_REFS.test(r+' ')}
+function makerLook(m){const s=(m.n+' '+m.r).toLowerCase();
+ if(/marshall/.test(s))return{tol:'#151515',grille:'basket',logo:'#f2f2f2',font:'Pacifico',panel:'#c9a227',brushed:1,knob:'black',n:6,pipe:'#f2f2f2'};
+ if(/soldano/.test(s))return{tol:'#121212',grille:'black',logo:'#d8d8d8',font:'Black Ops One',plate:'url(#chromeBar)',plateText:'#111',panel:'url(#chromeBar)',knob:'black',n:7,jewel:'#ff3a2a'};
+ if(/bogner/.test(s))return{tol:'#121212',grille:'basket',logo:'#e6e6e6',font:'Pacifico',panel:'#c9ccd0',brushed:1,knob:'black',n:8,led:'#3aa0ff'};
+ if(/uk-style boutique|friedman/.test(s))return{tol:'#141414',grille:'salt',logo:'#d4a64a',font:'Pacifico',panel:'#1a1a1a',knob:'chrome',n:7,pipe:'#d4a64a'};
+ if(/orange/.test(s))return{tol:'#e07a1f',grille:'beige',logo:'#111',font:'Bungee',panel:'#efe9dc',knob:'black',n:6};
+ if(/hiwatt/.test(s))return{tol:'#141414',grille:'black',logo:'#111',font:'Roboto:900',plate:'#efefef',plateText:'#111',panel:'#bfc2c4',knob:'black',n:6};
+ if(/peavey|5150/.test(s))return{tol:'#121212',grille:'black',logo:'#f2f2f2',font:'Black Ops One',panel:'#2a2a2c',knob:'black',n:8,jewel:'#ff3a2a',pipe:'#9a9a9a'};
+ if(/dumble/.test(s))return{tol:'#151515',grille:'salt',logo:'#d8d8d8',font:'Pacifico',panel:'#c9ccd0',brushed:1,knob:'chicken',n:6};
+ if(/trainwreck/.test(s))return{tol:'#5a3a22',wood:1,grille:'beige',logo:'#f2e6c8',font:'Pacifico',panel:'#161616',knob:'chicken',n:5};
+ if(/fender/.test(s))return{tol:'#161617',grille:'silverweave',logo:'#f2f2f2',font:'Pacifico',panel:'#c9ccd0',brushed:1,knob:'black',n:6,jewel:'#ff3a2a',pipe:'#c9ccd0'};
+ if(/dr\. z|route 66/.test(s))return{tol:'#151515',grille:'basket',logo:'#e04040',font:'Pacifico',panel:'#1c1c1c',knob:'chrome',n:5};
+ if(/ampeg|svt/.test(s))return{tol:'#121212',grille:'black',logo:'#f2f2f2',font:'Pacifico',panel:'#c9ccd0',brushed:1,knob:'black',n:8,stripe:'#2b6fd6'};
+ if(/vox/.test(s))return{tol:'#1a1a1a',grille:'diamond',logo:'#e8d9b0',font:'Righteous',panel:'#8a4b2a',knob:'cream',n:6};
+ return{tol:'#161617',grille:'basket',logo:'#e8e8e8',font:'Roboto:900',panel:'#2a2a2c',knob:'chrome',n:6}}
+function headGrille(id,kind){const p={basket:`<rect width="4" height="4" fill="#1d1d1d"/><path d="M0 2H4M2 0V4" stroke="#3a3a3a" stroke-width="1.1"/>`,
+ black:`<rect width="2.4" height="2.4" fill="#121212"/><circle cx="1.2" cy="1.2" r=".5" fill="#262628"/>`,
+ salt:`<rect width="3" height="3" fill="#3a3a3a"/><circle cx=".7" cy=".8" r=".45" fill="#bdbdbd"/><circle cx="2.2" cy="2.1" r=".4" fill="#8a8a8a"/>`,
+ beige:`<rect width="4" height="4" fill="#cdbb95"/><path d="M0 2H4M2 0V4" stroke="#a9966f" stroke-width="1"/>`,
+ diamond:`<rect width="6" height="6" fill="#4a3426"/><path d="M0 3L3 0L6 3L3 6Z" fill="none" stroke="#9a7a52" stroke-width=".8"/>`,
+ silverweave:`<rect width="2.6" height="2.6" fill="#2e2e30"/><path d="M0 1.3H2.6M1.3 0V2.6" stroke="#a8a8aa" stroke-width=".55"/>`}[kind];
+ return `<pattern id="${id}" width="${kind=='diamond'?6:kind=='salt'?3:kind=='black'?2.4:kind=='silverweave'?2.6:4}" height="${kind=='diamond'?6:kind=='salt'?3:kind=='black'?2.4:kind=='silverweave'?2.6:4}" patternUnits="userSpaceOnUse">${p}</pattern>`}
+function headKnob(x,y,r,k){if(k=='chicken')return `<circle cx="${x}" cy="${y+.6}" r="${r+.3}" fill="#000" opacity=".5"/><circle cx="${x}" cy="${y}" r="${r*.8}" fill="#1a1a1a"/><path d="M${x} ${y-r*1.25} L${x+r*.45} ${y+r*.6} L${x-r*.45} ${y+r*.6} Z" fill="#1a1a1a" stroke="#000" stroke-width=".3"/><line x1="${x}" y1="${y-r*1.1}" x2="${x}" y2="${y-r*.2}" stroke="#eee" stroke-width=".5"/>`;
+ const top=k=='black'?'url(#knobTop)':k=='cream'?'#efe6cf':'url(#chrome)';return `<circle cx="${x}" cy="${y+.6}" r="${r+.3}" fill="#000" opacity=".5"/><circle cx="${x}" cy="${y}" r="${r}" fill="${top}"/>${k=='black'?`<circle cx="${x}" cy="${y}" r="${r*.45}" fill="url(#chrome)" opacity=".8"/>`:''}`}
+function genericHead(m){const L=makerLook(m);const id='hd'+h(m.n);const nm=m.n.split(' ').slice(0,2).join(' ');
+ if(/power amp/i.test(m.n)) return `<defs>${headGrille(id,'black')}</defs><g filter="url(#drop)"><rect x="3" y="30" width="94" height="40" rx="2" fill="#141414"/></g><rect x="3" y="30" width="94" height="40" rx="2" fill="#fff" filter="url(#brushed)" opacity=".3"/>
+  <rect x="3" y="30" width="7" height="40" fill="url(#chromeBar)"/><rect x="90" y="30" width="7" height="40" fill="url(#chromeBar)"/><rect x="14" y="36" width="44" height="28" rx="1" fill="url(#${id})"/>${headKnob(68,44,3.4,'chrome')}${headKnob(80,44,3.4,'chrome')}${label('POWER AMP',73,60,26,5.5,'#ddd','Roboto:900')}<circle cx="86" cy="58" r="1" fill="#3aa0ff" filter="url(#glow)"/>`;
+ const shell=`<defs>${headGrille(id,L.grille)}</defs><g filter="url(#drop)"><rect x="5" y="24" width="90" height="56" rx="4" fill="${L.tol}"/></g>
+  <rect x="5" y="24" width="90" height="56" rx="4" fill="#fff" filter="url(#${L.wood?'grain':'tolex'})" opacity="${L.wood?1:.9}"/><rect x="5" y="24" width="90" height="56" rx="4" fill="url(#gloss)" opacity=".6"/>
+  <rect x="5.7" y="24.7" width="88.6" height="54.6" rx="3.5" fill="none" stroke="${L.pipe||'#fff'}" stroke-opacity="${L.pipe?.55:.2}" stroke-width=".8"/>
+  <rect x="38" y="17" width="24" height="7" rx="3" fill="#0e0e0e"/><rect x="38" y="17" width="24" height="2" rx="1" fill="#555"/>`;
+ const grille=`<rect x="9" y="28" width="82" height="24" rx="1.5" fill="url(#${id})"/>`+(L.plate?`<rect x="30" y="33" width="40" height="13" rx="2" fill="${L.plate}"/>${label(nm.toUpperCase(),50,42.5,34,7.5,L.plateText,L.font)}`:label(nm,50,44,62,10,L.logo,L.font));
+ const panel=`<rect x="9" y="54" width="82" height="22" rx="1.5" fill="${L.panel}"/>${L.brushed?`<rect x="9" y="54" width="82" height="22" rx="1.5" fill="#fff" filter="url(#brushed)"/>`:''}<rect x="9" y="54" width="82" height="7" fill="#fff" opacity=".12"/>${L.stripe?`<rect x="9" y="72" width="82" height="2" fill="${L.stripe}"/>`:''}${L.pipe?`<rect x="9" y="53.4" width="82" height=".8" fill="${L.pipe}" opacity=".7"/>`:''}`;
+ let k='';for(let i=0;i<L.n;i++){const x=16+(66)*i/(L.n-1);k+=headKnob(x,65,L.n>7?2.3:2.7,L.knob)}
+ const lamp=L.jewel?`<circle cx="87" cy="58" r="1.4" fill="${L.jewel}" filter="url(#glow)"/>`:L.led?`<circle cx="87" cy="58" r="1" fill="${L.led}" filter="url(#glow)"/>`:'';
+ return shell+grille+panel+k+lamp}
+function amp(m){const sb=brand(m);if(sb){const r=special(m,sb);if(r)return r}if(isHead(m))return genericHead(m);const f=family(m);const id='a'+h(m.n);const panel=f=='mesa'?'#262626':f=='marshall'?'#c9a227':f=='orange'?'#e07a1f':f=='black'||f=='silver'?'#c9ccd0':f=='vox'?'#7a1f1f':'#1a1a1a';
  const scr=['tweed','black','brown','silver','marshall'].includes(f);const kc=f=='marshall'||f=='silver'||f=='black'?'#111':'#eee';
  const knobs=[...Array(6)].map((_,i)=>`<circle cx="${24+i*10.4}" cy="${30.6}" r="2.5" fill="#000" opacity=".5"/><circle cx="${24+i*10.4}" cy="30" r="2.3" fill="${f=='tweed'||f=='brown'?'url(#knobTop)':kc=='#111'?'url(#knobTop)':'url(#chrome)'}"/>`).join('');
  const spk=`<circle cx="50" cy="62" r="17" fill="#000" opacity=".22"/>`;
@@ -135,6 +175,18 @@ function userIr(m){const id='uir';return cabinet(m,'def',id,11,9,78,82,`${grille
 function ir(m){if(/^User IR/.test(m.n))return userIr(m);if(!/\dx1[02]/.test(m.n))return guitar(m);const n=speakers(m.n);const col=/blue/i.test(m.n)?'#3a5fc8':/green/i.test(m.n)?'#7f9a5e':/v30/i.test(m.n)?'#cbc4b0':/65/.test(m.n)?'#b8b8b8':'#dccb98';
  const pos=n==1?[[50,50,34]]:n==2?[[28,50,21]].concat([[72,50,21]]):[[29,29,19],[71,29,19],[29,71,19],[71,71,19]];return pos.map(([x,y,r],i)=>cone(x,y,r,col,'cn'+h(m.n)+i)).join('')}
 function vol(m){return `<g filter="url(#drop)"><path d="M20 88 L26 22 Q28 16 34 16 H66 Q72 16 74 22 L80 88 Z" fill="#c8961e"/></g><path d="M20 88 L26 22 Q28 16 34 16 H66 Q72 16 74 22 L80 88 Z" fill="#fff" filter="url(#brushed)" opacity=".6"/><path d="M20 88 L26 22 Q28 16 34 16 H66 Q72 16 74 22 L80 88 Z" fill="url(#side)"/><path d="M30 22 H70 L73 58 H27 Z" fill="#141416"/>${[...Array(8)].map((_,i)=>`<rect x="31" y="${25+i*4.2}" width="38" height="2.2" rx="1" fill="#2c2c30"/><rect x="31" y="${25+i*4.2}" width="38" height=".7" fill="#4a4a50"/>`).join('')}<rect x="31" y="63" width="38" height="13" rx="1.5" fill="#141414"/>${label('VOLUME',50,72.5,32,8.5,'#e8c34a','Righteous','filter="url(#glow)"')}`}
-function render(m){const b={DRV:stompFor,DYN:stompFor,MOD:stompFor,DLY:stompFor,RVB:stompFor,EQ:stompFor,FREQ:stompFor,WAH:wah,AMP:amp,'PRE AMP':amp,CAB:cab,IR:ir,VOL:vol}[m.m](m);return `<svg viewBox="0 0 100 100" width="84" height="84">${DEFS}${b}</svg>`}
+// FX loop modules: a metal plate with the loop jacks and the signal direction
+function jack(x,y,r){const pts=[...Array(6)].map((_,i)=>{const a=i*Math.PI/3;return `${x+Math.cos(a)*r*1.25},${y+Math.sin(a)*r*1.25}`}).join(' ');
+ return `<polygon points="${pts}" fill="url(#chrome)" stroke="#333" stroke-width=".5"/><circle cx="${x}" cy="${y}" r="${r}" fill="url(#chromeBar)"/><circle cx="${x}" cy="${y}" r="${r*.55}" fill="#050505"/><circle cx="${x}" cy="${y}" r="${r*.55}" fill="none" stroke="#666" stroke-width=".5"/>`}
+function arrowHead(x,y,ang){const a=ang*Math.PI/180,l=5,w=3.2;const bx=x-Math.cos(a)*l,by=y-Math.sin(a)*l;return `<path d="M${x} ${y} L${bx+Math.sin(a)*w} ${by-Math.cos(a)*w} L${bx-Math.sin(a)*w} ${by+Math.cos(a)*w} Z" fill="#f08a2a"/>`}
+function fxLoop(m){const plate=`<g filter="url(#drop)"><rect x="10" y="10" width="80" height="80" rx="6" fill="#1b1b1d"/></g><rect x="10" y="10" width="80" height="80" rx="6" fill="#fff" filter="url(#brushed)" opacity=".35"/><rect x="10" y="10" width="80" height="80" rx="6" fill="url(#gloss)"/>${screws(15,15,85,85)}`;
+ const tag=(t)=>`<rect x="24" y="72" width="52" height="11" rx="1.5" fill="#0c0c0c" stroke="#555" stroke-width=".5"/>${label(t,50,80.3,46,7,'#f08a2a','Roboto:900')}`;
+ const st='stroke="#f08a2a" stroke-width="2.4" fill="none" stroke-linecap="round"';
+ if(m.m=='FX SND') return plate+jack(42,48,11)+`<path d="M52 38 Q62 28 72 26" ${st}/>`+arrowHead(74,25.6,-12)+tag('FX SEND');
+ if(m.m=='FX RTN') return plate+jack(58,48,11)+`<path d="M26 26 Q38 28 48 38" ${st}/>`+arrowHead(49.5,39.5,45)+tag('FX RETURN');
+ return plate+jack(32,50,10)+jack(68,50,10)+`<path d="M32 36 Q50 14 68 36" ${st}/>`+arrowHead(68.6,37.4,62)+tag('FX LOOP')}
+function render(m){const b={'FX SND':fxLoop,'FX RTN':fxLoop,'FX LOOP':fxLoop,DRV:stompFor,DYN:stompFor,MOD:stompFor,DLY:stompFor,RVB:stompFor,EQ:stompFor,FREQ:stompFor,WAH:wah,AMP:amp,'PRE AMP':amp,CAB:cab,IR:ir,VOL:vol}[m.m](m);return `<svg viewBox="0 0 100 100" width="84" height="84">${DEFS}${b}</svg>`}
 
 if(typeof module!=='undefined')module.exports={render};
+
+if(typeof module!=='undefined')module.exports.isHead=isHead;

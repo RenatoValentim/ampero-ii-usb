@@ -7,6 +7,8 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.ui.text.drawText
@@ -424,7 +426,7 @@ private fun DisplayPage(s: UiState, vm: AmperoViewModel) {
 @Composable
 private fun DisplayChoice(name: String, preview: Int, accent: Color, selected: Boolean, enabled: Boolean, modifier: Modifier, onClick: () -> Unit) {
     Column(modifier.clickable(enabled = enabled, onClick = onClick), horizontalAlignment = Alignment.CenterHorizontally) {
-        Box(Modifier.fillMaxWidth().height(80.dp).clip(RoundedCornerShape(4.dp)).background(Color(0xFF111114))
+        Box(Modifier.fillMaxWidth().aspectRatio(1.6f).clip(RoundedCornerShape(4.dp)).background(Color(0xFF111114))
             .border(1.5.dp, if (selected) Gold else Color(0xFF3A3A40), RoundedCornerShape(4.dp))) {
             DisplayPreview(preview, accent, Modifier.matchParentSize())
         }
@@ -491,69 +493,127 @@ fun GlobalMenu(onPage: (Int) -> Unit) {
 }
 
 
+/** Wide geometric digits for the patch number in the display previews (Orbitron, SIL OFL). */
+private val PreviewDigits = androidx.compose.ui.text.font.FontFamily(androidx.compose.ui.text.font.Font(com.renatovalentim.amperousb.R.font.orbitron_semibold))
+
 /**
- * What the pedal's screen looks like in each display mode, drawn for this app (theme colour as accent):
- * 0 Patch Mode 1 (big number), 1 Patch Mode 2 (big name), 2 Stomp Footswitch (4 boxes), 3 Stomp Effect Chain.
+ * What the pedal's screen looks like in each display mode, drawn for this app in the style of the pedal's
+ * own screen (theme colour as accent): 0 Patch Mode 1 (big number), 1 Patch Mode 2 (big name),
+ * 2 Stomp Footswitch view, 3 Stomp FX Chain view. Top and bottom bars are hinted, as on the pedal.
  */
 @Composable
 fun DisplayPreview(kind: Int, accent: Color, modifier: Modifier) {
-    val dim = Color(0xFF6E6E74)
-    Box(modifier.background(Color(0xFF060607)).padding(6.dp)) {
+    androidx.compose.foundation.layout.BoxWithConstraints(modifier.background(Color(0xFF070708))) {
+        val w = maxWidth
+        val d = androidx.compose.ui.platform.LocalDensity.current
+        fun sz(f: Float) = with(d) { (w * f).toSp() }
+        val dim = Color(0xFF8A8A90)
+        val line = Color(0xFF3A3A40)
+        // hinted status bar (meters) and bottom parameter bar, like the soft-focus edges of the pedal's screen
+        androidx.compose.foundation.Canvas(Modifier.matchParentSize()) {
+            val u = size.width / 100f
+            listOf(6f to 0xFF2E7DB8, 12f to 0xFFB8562E, 70f to 0xFF3A3A3E, 80f to 0xFF3A3A3E, 90f to 0xFF3A3A3E).forEach { (x, c) ->
+                drawRoundRect(Color(c).copy(alpha = 0.35f), Offset(x * u, 2.5f * u), Size(5f * u, 2.6f * u), androidx.compose.ui.geometry.CornerRadius(1.3f * u))
+            }
+            if (kind != 3) {
+                // tick ruler
+                val y = size.height * 0.70f
+                drawLine(line, Offset(8 * u, y), Offset(92 * u, y), 0.6f * u)
+                for (i in 0..42) { val x = 8 * u + i * 2f * u; drawLine(line, Offset(x, y - (if (i % 7 == 0) 1.6f else 0.9f) * u), Offset(x, y), 0.4f * u) }
+                listOf(22f, 50f, 78f).forEach { x -> drawRoundRect(Color(0xFF2A2A2E).copy(alpha = 0.6f), Offset((x - 7) * u, size.height - 7f * u), Size(14f * u, 2.4f * u), androidx.compose.ui.geometry.CornerRadius(1.2f * u)) }
+            }
+            if (kind == 0 || kind == 1) {
+                // angular frame around the patch area
+                val t = size.height * 0.22f; val b = size.height * 0.62f; val c = 3f * u
+                val path = androidx.compose.ui.graphics.Path().apply {
+                    moveTo(6 * u, t + c); lineTo(6 * u + c, t); lineTo(94 * u - c, t); lineTo(94 * u, t + c)
+                    moveTo(6 * u, b - c); lineTo(6 * u + c, b); lineTo(94 * u - c, b); lineTo(94 * u, b - c)
+                }
+                drawPath(path, line, style = Stroke(0.6f * u))
+            }
+        }
         when (kind) {
             0, 1 -> {
-                Row(Modifier.fillMaxWidth().align(Alignment.Center), verticalAlignment = Alignment.CenterVertically) {
-                    Text("<", color = accent, fontSize = 14.sp)
+                Row(Modifier.fillMaxWidth().fillMaxHeight(0.84f).padding(horizontal = w * 0.04f), verticalAlignment = Alignment.CenterVertically) {
+                    Text("<", color = accent, fontSize = sz(0.07f))
                     Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
                         if (kind == 0) {
-                            Text("A01-1", color = TextMain, fontSize = 22.sp, fontWeight = FontWeight.SemiBold, lineHeight = 22.sp)
-                            Text("Ampero II", color = dim, fontSize = 8.sp, lineHeight = 9.sp)
+                            Text("A01-1", color = TextMain, fontSize = sz(0.15f), fontFamily = PreviewDigits, lineHeight = sz(0.16f), maxLines = 1)
+                            Text("Ampero To Stage", color = dim, fontSize = sz(0.045f), lineHeight = sz(0.05f), maxLines = 1)
                         } else {
-                            Text("Ampero II", color = TextMain, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, lineHeight = 14.sp)
-                            Text("A01-1", color = dim, fontSize = 8.sp, lineHeight = 9.sp)
+                            Text("Ampero To Stage", color = TextMain, fontSize = sz(0.075f), fontWeight = FontWeight.SemiBold, lineHeight = sz(0.085f), maxLines = 1)
+                            Text("A01-1", color = dim, fontSize = sz(0.045f), lineHeight = sz(0.05f), maxLines = 1)
                         }
                     }
-                    Text(">", color = accent, fontSize = 14.sp)
-                }
-                // level strip along the bottom
-                Row(Modifier.fillMaxWidth().align(Alignment.BottomCenter), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                    repeat(18) { i -> Box(Modifier.weight(1f).height(2.dp).background(if (i < 7) accent.copy(alpha = 0.7f) else Color(0xFF2A2A2E))) }
+                    Text(">", color = accent, fontSize = sz(0.07f))
                 }
             }
-            2 -> Column(Modifier.fillMaxSize()) {
-                Row(Modifier.fillMaxWidth().weight(1f), verticalAlignment = Alignment.CenterVertically) {
-                    Text("A01-1", color = TextMain, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-                    Box(Modifier.size(12.dp, 7.dp).background(accent))
-                }
-                Row(Modifier.fillMaxWidth().height(26.dp), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-                    listOf("Scene 1", "Scene 2", "Scene 3", "DRV").forEachIndexed { i, t ->
-                        Box(Modifier.weight(1f).fillMaxHeight().border(0.8.dp, if (i == 0) accent else Color(0xFF3A3A40)), contentAlignment = Alignment.Center) {
-                            Text(t, color = if (i == 0) accent else dim, fontSize = 6.sp, maxLines = 1)
+            2 -> Column(Modifier.fillMaxWidth().padding(start = w * 0.04f, end = w * 0.04f, top = w * 0.07f), verticalArrangement = Arrangement.spacedBy(w * 0.015f)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(w * 0.015f)) {
+                    Box(Modifier.weight(2f).height(w * 0.15f).border(0.5.dp, line), contentAlignment = Alignment.Center) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text("<", color = accent, fontSize = sz(0.05f))
+                            Column(Modifier.padding(horizontal = w * 0.03f), horizontalAlignment = Alignment.CenterHorizontally) {
+                                Text("A01-1", color = TextMain, fontSize = sz(0.065f), fontFamily = PreviewDigits, lineHeight = sz(0.07f))
+                                Text("Ampero To Stage", color = dim, fontSize = sz(0.028f), lineHeight = sz(0.03f))
+                            }
+                            Text(">", color = accent, fontSize = sz(0.05f))
                         }
+                    }
+                    listOf("6" to "BANK -", "7" to "BANK +").forEach { (n, t) -> FsBox(n, t, Modifier.weight(1f).height(w * 0.15f), false, accent, ::sz) }
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(w * 0.015f)) {
+                    listOf("1" to "Scene 1", "2" to "Scene 2", "3" to "Scene 3", "4" to "B2\nDLY", "5" to "Tap\nTempo").forEachIndexed { i, (n, t) ->
+                        FsBox(n, t, Modifier.weight(1f).height(w * 0.15f), i == 0, accent, ::sz, numberColor = if (i == 3) Color(0xFFE5484D) else null)
                     }
                 }
             }
-            else -> androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
-                val w = size.width; val h = size.height
-                val wire = Color(0xFF7A6640)
-                val y1 = h * 0.33f; val y2 = h * 0.72f
-                drawLine(wire, Offset(w * 0.04f, y1), Offset(w * 0.96f, y1), 1.dp.toPx())
-                drawLine(wire, Offset(w * 0.96f, y1), Offset(w * 0.96f, (y1 + y2) / 2), 1.dp.toPx())
-                drawLine(wire, Offset(w * 0.04f, (y1 + y2) / 2), Offset(w * 0.96f, (y1 + y2) / 2), 1.dp.toPx())
-                drawLine(wire, Offset(w * 0.04f, (y1 + y2) / 2), Offset(w * 0.04f, y2), 1.dp.toPx())
-                drawLine(wire, Offset(w * 0.04f, y2), Offset(w * 0.96f, y2), 1.dp.toPx())
-                val cols = listOf(0xFF35B6F0, 0xFF9A9AA0, 0xFFE5484D, 0xFF4F8CF0, 0xFFF0F0F0, 0xFF4FD6D6, 0xFFC35AD6, 0xFFE8507A, 0xFFE8D24F)
-                val bw = w / 9.5f
-                for (i in 0 until 6) {
-                    val c = if (i < cols.size) Color(cols[i]) else dim
-                    drawRect(Color(0xFF060607), Offset(w * 0.1f + i * bw * 1.3f, y1 - bw * 0.5f), Size(bw, bw))
-                    drawRect(c, Offset(w * 0.1f + i * bw * 1.3f, y1 - bw * 0.5f), Size(bw, bw), style = androidx.compose.ui.graphics.drawscope.Stroke(1.dp.toPx()))
+            else -> FxChainPreview(accent, Modifier.matchParentSize())
+        }
+    }
+}
+
+@Composable
+private fun FsBox(n: String, t: String, modifier: Modifier, on: Boolean, accent: Color, sz: (Float) -> androidx.compose.ui.unit.TextUnit, numberColor: Color? = null) {
+    Box(modifier.border(0.5.dp, if (on) accent else Color(0xFF3A3A40))) {
+        Text(n, color = numberColor ?: if (on) TextMain else Color(0xFF8A8A90), fontSize = sz(0.025f), lineHeight = sz(0.03f),
+            modifier = Modifier.padding(start = 2.dp))
+        Text(t, color = if (on) TextMain else Color(0xFF8A8A90), fontSize = sz(0.03f), lineHeight = sz(0.034f), textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+            fontWeight = if (on) FontWeight.SemiBold else null, modifier = Modifier.align(Alignment.Center))
+    }
+}
+
+/** FX chain view: IN, two rows of coloured blocks with our module icons, the loop back and OUT. */
+@Composable
+private fun FxChainPreview(accent: Color, modifier: Modifier) {
+    androidx.compose.foundation.layout.BoxWithConstraints(modifier) {
+        val w = maxWidth; val h = maxHeight
+        val top = listOf("DYN", "WAH", "DRV", "AMP", "IR", "EQ"); val bottom = listOf("VOL", "DLY", "RVB", null, null, null)
+        val bw = w * 0.085f
+        val x0 = w * 0.15f; val step = w * 0.115f
+        val y1 = h * 0.38f; val y2 = h * 0.72f
+        val wire = Color(0xFF7A6640)
+        androidx.compose.foundation.Canvas(Modifier.matchParentSize()) {
+            val sw = 0.6.dp.toPx()
+            drawLine(wire, Offset(w.toPx() * 0.07f, y1.toPx()), Offset(w.toPx() * 0.86f, y1.toPx()), sw)
+            drawCircle(wire, w.toPx() * 0.012f, Offset(w.toPx() * 0.86f, y1.toPx()), style = Stroke(sw))
+            drawLine(wire, Offset(w.toPx() * 0.86f, y1.toPx() + w.toPx() * 0.012f), Offset(w.toPx() * 0.86f, (y1 + y2).toPx() / 2), sw)
+            drawLine(wire, Offset(w.toPx() * 0.12f, (y1 + y2).toPx() / 2), Offset(w.toPx() * 0.86f, (y1 + y2).toPx() / 2), sw)
+            drawLine(wire, Offset(w.toPx() * 0.12f, (y1 + y2).toPx() / 2), Offset(w.toPx() * 0.12f, y2.toPx()), sw)
+            drawLine(wire, Offset(w.toPx() * 0.12f, y2.toPx()), Offset(w.toPx() * 0.93f, y2.toPx()), sw)
+            fun hex(cx: Float, cy: Float, r: Float) = drawPath(androidx.compose.ui.graphics.Path().apply {
+                for (i in 0 until 6) { val a = Math.toRadians(60.0 * i + 30).toFloat(); val x = cx + r * kotlin.math.cos(a); val y = cy + r * kotlin.math.sin(a); if (i == 0) moveTo(x, y) else lineTo(x, y) }; close()
+            }, Color(0xFF9A9AA0), style = Stroke(sw))
+            hex(w.toPx() * 0.06f, y1.toPx(), w.toPx() * 0.03f); hex(w.toPx() * 0.94f, y2.toPx(), w.toPx() * 0.03f)
+        }
+        listOf(top to y1, bottom to y2).forEach { (row, y) ->
+            row.forEachIndexed { i, m ->
+                val mod = Modifier.offset(x = x0 + step * i - bw / 2, y = y - bw / 2).size(bw)
+                if (m == null) Box(mod.background(Color(0xFF070708)).border(0.5.dp, Color(0xFF3A3A40)), contentAlignment = Alignment.Center) {
+                    Text("+", color = Color(0xFF6E6E74), fontSize = with(androidx.compose.ui.platform.LocalDensity.current) { (bw * 0.6f).toSp() })
+                } else Box(mod.background(Color(0xFF070708)).border(0.6.dp, if (m == "AMP") accent else moduleColor(m)), contentAlignment = Alignment.Center) {
+                    ModuleIcon(m, moduleColor(m), Modifier.size(bw * 0.7f))
                 }
-                for (i in 0 until 6) {
-                    val c = if (i < 3) Color(cols[6 + i]) else Color(0xFF3A3A40)
-                    drawRect(Color(0xFF060607), Offset(w * 0.1f + i * bw * 1.3f, y2 - bw * 0.5f), Size(bw, bw))
-                    drawRect(c, Offset(w * 0.1f + i * bw * 1.3f, y2 - bw * 0.5f), Size(bw, bw), style = androidx.compose.ui.graphics.drawscope.Stroke(1.dp.toPx()))
-                }
-                drawRect(accent, Offset(w * 0.1f + 3 * bw * 1.3f - 2f, y1 - bw * 0.5f - 2f), Size(bw + 4f, bw + 4f), style = androidx.compose.ui.graphics.drawscope.Stroke(1.dp.toPx()))
             }
         }
     }

@@ -672,7 +672,7 @@ private fun BlockControls(s: UiState, slot: SlotView, vm: EditorHost, openFxSele
                 .padding(start = 6.dp, end = 14.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            ModelThumb(slot.code, Modifier.padding(end = 10.dp).size(UiSpec.THUMB_IN_BLOCK))
+            ModelPicture(slot.code, slot.module, Modifier.padding(end = 10.dp).size(UiSpec.THUMB_IN_BLOCK))
             Text(vm.nameOf(s, slot.code), color = TextMain, fontSize = 17.sp,
                 maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
             DoubleChevronIcon(Gold, Modifier.size(22.dp))

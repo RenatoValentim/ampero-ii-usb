@@ -14,12 +14,21 @@ class ModelThumbsTest {
     private fun dir(name: String) = listOf(File("src/main/assets/$name"), File("app/src/main/assets/$name")).first { it.exists() }
     private val files: Set<String> by lazy { dir("thumbs").list()!!.toSet() }
     private val catalog: AlgCatalog by lazy { AlgCatalog.parse(dir("alg.json").readText()) }
-    private val withPictures = setOf("DYN", "FREQ", "WAH", "DRV", "AMP", "PRE AMP", "CAB", "IR", "EQ", "MOD", "DLY", "RVB", "VOL")
+    private val withPictures = setOf("DYN", "FREQ", "WAH", "DRV", "AMP", "PRE AMP", "CAB", "IR", "EQ", "MOD", "DLY", "RVB", "VOL", "FX SND", "FX RTN", "FX LOOP")
 
     @Test fun everyModelHasAPicture() {
         // regression guard: a model added to alg.json must get its picture (run tools/thumbs)
         val missing = catalog.all().filter { it.module in withPictures && ModelThumbs.path(it.code, files) == null }.map { it.name }
         assertTrue("no picture: $missing", missing.isEmpty())
+    }
+
+    @Test fun everyBlockModuleShowsAPicture() {
+        // regression: Clone, NAM and FX loop blocks fell back to an old coloured tile (flashing) or showed nothing
+        val blockModules = catalog.all().map { it.module }.toSet() - setOf("Split Mixer", "Global EQ")
+        val uncovered = blockModules - withPictures - ICON_TILE_MODULES
+        assertTrue("no picture or icon tile for $uncovered", uncovered.isEmpty())
+        val src = listOf(File("src/main/java"), File("app/src/main/java")).first { it.exists() }.walk().filter { it.extension == "kt" }.joinToString("") { it.readText() }
+        assertTrue("the old coloured tile must not come back", "PlainTile" !in src)
     }
 
     @Test fun userIrsShareOnePictureAndOthersHaveNone() {

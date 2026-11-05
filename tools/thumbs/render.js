@@ -4,7 +4,7 @@
 const fs = require('fs'), path = require('path');
 const { chromium } = require('playwright');
 const ROOT = path.resolve(__dirname, '../..');
-const MODULES = new Set(['DYN', 'FREQ', 'WAH', 'DRV', 'AMP', 'PRE AMP', 'CAB', 'IR', 'EQ', 'MOD', 'DLY', 'RVB', 'VOL']);
+const MODULES = new Set(['DYN', 'FREQ', 'WAH', 'DRV', 'AMP', 'PRE AMP', 'CAB', 'IR', 'EQ', 'MOD', 'DLY', 'RVB', 'VOL', 'FX SND', 'FX RTN', 'FX LOOP']);
 const SIZE = 200;
 (async () => {
   const alg = JSON.parse(fs.readFileSync(path.join(ROOT, 'app/src/main/assets/alg.json'), 'utf8'));
