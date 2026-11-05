@@ -86,7 +86,6 @@ fun DevicePicture(modifier: Modifier = Modifier, selectedFs: Int? = null, select
         drawRoundRect(c, o(3f, g.TOP), Size(237f * k, 102f * k), CornerRadius(5f * k), style = line)
         // footswitch strip
         drawLine(c, o(3f, 80f), o(PEDAL_X_AT_80, 80f), thin.width)
-        drawRoundRect(c, o(177f, 28f), Size(6f * k, 16f * k), CornerRadius(2f * k), style = thin) // small button beside the pedal
         // screen and knobs
         drawRoundRect(c, o(50f, 14f), Size(83f * k, 50f * k), CornerRadius(3f * k), style = line)
         drawCircle(c, 9f * k, o(26f, 36f), style = line)
