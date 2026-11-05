@@ -524,7 +524,7 @@ private fun ChainPanel(
                     val sx0 = px(nodeX(splitAddr)); val x00 = px(loopX)
                     x00 + minOf(px(14.dp), (sx0 - x00) / 2, (y2 - y1) / 4).coerceAtLeast(1f)
                 } else px(NODE) + px(8.dp)
-                drawLine(bColor, Offset(b0, y2), Offset(size.width - px(NODE) - px(8.dp), y2), lw,
+                drawLine(bColor, Offset(b0, y2), Offset(lowerRowEnd(r.hasMix, px(right), size.width - px(NODE) - px(8.dp)), y2), lw,
                     pathEffect = if (r.bInactive) PathEffect.dashPathEffect(floatArrayOf(px(4.dp), px(4.dp))) else null)
             }
             val mid = (y1 + y2) / 2
@@ -914,6 +914,12 @@ private fun EmptyBlock(selected: Boolean) {
         if (selected) { GoldBrackets(Modifier.matchParentSize(), len = 6f); PlusIcon(Gold, Modifier.size(12.dp)) }
     }
 }
+
+/**
+ * Where the lower row's wire ends: at the Mix column when B is mixed back into A (regression: it ran on to
+ * the old Out B spot, leaving a loose piece of line after the Mix), otherwise at Out B.
+ */
+internal fun lowerRowEnd(hasMix: Boolean, mixColumnX: Float, outBX: Float): Float = if (hasMix) mixColumnX else outBX
 
 /** Position that must show an empty slot under a block being dragged; null when nothing (or an empty slot) is lifted. */
 internal fun chainPlaceholder(dragFrom: Int?, liftedIsEmpty: Boolean): Int? = dragFrom?.takeIf { !liftedIsEmpty }

@@ -48,6 +48,11 @@ class ModelThumbsTest {
         assertTrue(DeviceGeometry.PEDAL_BEVEL_X < DeviceGeometry.PEDAL_TOP_X)
     }
 
+    @Test fun lowerWireStopsAtTheMix() {
+        assertEquals(300f, lowerRowEnd(hasMix = true, mixColumnX = 300f, outBX = 340f), 0f)
+        assertEquals(340f, lowerRowEnd(hasMix = false, mixColumnX = 300f, outBX = 340f), 0f)
+    }
+
     @Test fun tappingTheOutlineSelectsTheFootswitch() {
         DeviceGeometry.FS.forEachIndexed { i, c -> assertEquals(i, DeviceGeometry.fsAt(c)) }
         assertEquals(2, DeviceGeometry.fsAt(Offset(116f, 92f)))
