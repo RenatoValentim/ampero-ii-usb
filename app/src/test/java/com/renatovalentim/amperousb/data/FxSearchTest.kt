@@ -39,7 +39,7 @@ class FxSearchTest {
         val plain = FxSearch.results(all, "AMP", "All", "", false) { it.name }
         assertTrue(plain.all { it.module == "AMP" })
         val sorted = FxSearch.results(all, "AMP", "All", "  ", true) { it.name }.map { it.name }
-        assertEquals(sorted.sortedWith(String.CASE_INSENSITIVE_ORDER), sorted)
+        assertEquals(sorted.sortedWith { x, y -> FxSearch.naturalCompare(x, y) }, sorted)
         assertEquals(plain.size, sorted.size)
     }
 
@@ -60,5 +60,19 @@ class FxSearchTest {
         val g = all.first { it.name == "Bass Grinder HQ" && it.module == "DRV" }
         assertTrue(g.reference.contains("SansAmp"))
         assertTrue("Bass Grinder HQ" in names("sansamp", "DRV"))
+    }
+
+    @Test fun namSlotsKeepThePedalOrderInTheNameList() {
+        // regression: in the A-Z list, saved NAMs moved around (slot 3 at the end, "Slot 10" before "Slot 2")
+        val shown = mapOf(0 to "KD-EV53 RH", 1 to "Zebra Clean", 2 to "Amp Lead")
+        val nam = FxSearch.results(all, "NAM", "All", "", byName = true) { a -> shown[a.code - UserModels.NAM_BASE] ?: a.name }
+        assertEquals((0 until nam.size).map { UserModels.NAM_BASE + it }, nam.map { it.code })
+    }
+
+    @Test fun numbersSortByValue() {
+        assertTrue(FxSearch.naturalCompare("NAM Slot 2", "NAM Slot 10") < 0)
+        assertTrue(FxSearch.naturalCompare("Green 9", "green 10") < 0)
+        assertTrue(FxSearch.naturalCompare("Black Twin", "black deluxe") > 0)
+        assertEquals(0, FxSearch.naturalCompare("A1", "a1"))
     }
 }

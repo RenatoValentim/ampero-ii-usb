@@ -80,6 +80,8 @@ object I18n {
         "Ouvir capturas · slot NAM %d" to "Try captures · NAM slot %d",
         "Toque numa captura para carregar e tocar com ela. Gostou? Salve em qualquer slot e continue testando." to "Tap a capture to load it and play through it. Like it? Save it to any slot and keep trying.",
         "Salvar em…" to "Save to…",
+        "Lendo o NAM que já está no slot…" to "Reading the NAM already in the slot…",
+        "TONE3000: captura %d pronta em %d ms (download/conversão %d ms, envio %d ms)" to "TONE3000: capture %d ready in %d ms (download/convert %d ms, send %d ms)",
         "Buscar (ex.: Shiva, TS9)" to "Search (e.g. Shiva, TS9)",
         "Nada encontrado neste módulo" to "Nothing found in this module",
         "Nome no slot %d" to "Name in slot %d",

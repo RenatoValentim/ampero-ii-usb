@@ -22,7 +22,24 @@ object FxSearch {
 
     fun results(all: List<Alg>, module: String, classify: String, query: String, byName: Boolean, shownName: (Alg) -> String): List<Alg> {
         val base = all.filter { it.module == module && (classify == "All" || it.classify == classify) && matches(it, shownName(it), query) }
-        return if (byName) base.sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { shownName(it) }) else base
+        if (!byName) return base
+        // user slots (NAM, Sound Clone, user IRs) keep the pedal's slot order: their names are whatever was saved
+        // (regression: sorting them by name scattered slot 3 to the end); factory models go A-Z, numbers by value
+        val (slots, factory) = base.partition { UserModels.kindOf(it.code) != null }
+        return factory.sortedWith(Comparator { x, y -> naturalCompare(shownName(x), shownName(y)) }) + slots.sortedBy { it.code }
+    }
+
+    /** Case-insensitive order where digit runs compare by value: "Slot 2" < "Slot 10", "Green 9" < "Green 10". */
+    fun naturalCompare(a: String, b: String): Int {
+        val ra = Regex("\\d+|\\D+").findAll(a.lowercase()).map { it.value }.toList()
+        val rb = Regex("\\d+|\\D+").findAll(b.lowercase()).map { it.value }.toList()
+        for (i in 0 until minOf(ra.size, rb.size)) {
+            val x = ra[i]; val y = rb[i]
+            val c = if (x[0].isDigit() && y[0].isDigit()) x.trimStart('0').length.compareTo(y.trimStart('0').length).takeIf { it != 0 } ?: x.trimStart('0').compareTo(y.trimStart('0'))
+                else x.compareTo(y)
+            if (c != 0) return c
+        }
+        return ra.size.compareTo(rb.size)
     }
 
     /** Catalog entries that are not chosen from FX Select (routing nodes, global EQ). */

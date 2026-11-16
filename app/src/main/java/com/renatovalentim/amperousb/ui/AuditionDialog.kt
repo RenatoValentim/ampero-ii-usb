@@ -54,7 +54,8 @@ fun AuditionDialog(
                 Text(tr("Toque numa captura para carregar e tocar com ela. Gostou? Salve em qualquer slot e continue testando."),
                     color = Dim, fontSize = 13.sp)
                 Spacer(Modifier.height(8.dp))
-                Box(Modifier.fillMaxWidth().height(2.dp)) { if (ui.busy) LinearProgressIndicator(Modifier.fillMaxWidth(), color = Gold, trackColor = Panel) }
+                Box(Modifier.fillMaxWidth().height(2.dp)) { if (ui.busy || ui.readingSlot) LinearProgressIndicator(Modifier.fillMaxWidth(), color = Gold, trackColor = Panel) }
+                if (ui.readingSlot) Text(tr("Lendo o NAM que já está no slot…"), color = Dim, fontSize = 12.sp, modifier = Modifier.padding(top = 4.dp))
                 Spacer(Modifier.height(4.dp))
                 LazyColumn(Modifier.heightIn(max = 380.dp)) {
                     itemsIndexed(ui.names) { i, name ->
@@ -74,7 +75,7 @@ fun AuditionDialog(
             }
         },
         confirmButton = {
-            val can = ui.current != null && !ui.busy
+            val can = ui.current != null && !ui.busy && !ui.readingSlot
             TextButton(onClick = { picking = true }, enabled = can) { Text(tr("Salvar em…"), color = if (can) Gold else Dim) }
         },
         dismissButton = { TextButton(onClick = onFinish, enabled = !ui.busy) { Text(tr("Concluir"), color = if (ui.busy) Dim else TextMain) } },
