@@ -119,6 +119,7 @@ class AmperoViewModel(app: Application) : AndroidViewModel(app), AmperoConnectio
     private val main = Handler(Looper.getMainLooper())
 
     init {
+        com.renatovalentim.amperousb.cloud.UrlHttp.trace = { line -> main.post { if (!cleared) log(line) } }
         prefs.edit().remove(com.renatovalentim.amperousb.data.DeviceSession.LEGACY_KEY).apply() // old cache had no device
         _state.update { it.copy(perBank = prefs.getInt("perBank", 4)) }
         refreshLang()
@@ -133,6 +134,7 @@ class AmperoViewModel(app: Application) : AndroidViewModel(app), AmperoConnectio
         cleared = true
         main.removeCallbacksAndMessages(null) // pending delayed sends must not outlive the ViewModel
         connection.stop()
+        com.renatovalentim.amperousb.cloud.UrlHttp.trace = null // a static hook must not keep the ViewModel alive
     }
 
     private fun send(frames: List<ByteArray>): Boolean = connection.send(frames)
@@ -573,6 +575,7 @@ class AmperoViewModel(app: Application) : AndroidViewModel(app), AmperoConnectio
         val files = java.util.concurrent.ConcurrentHashMap<Int, java.util.concurrent.FutureTask<ByteArray>>()
         /** Converted pedal blobs (name, BMAN) by capture index: converting a large .nam once is enough. */
         val blobs = java.util.concurrent.ConcurrentHashMap<Int, Pair<String, ByteArray>>()
+        val converting = java.util.concurrent.ConcurrentHashMap<Int, java.util.concurrent.FutureTask<Pair<String, ByteArray>>>()
         @Volatile var ended = false
         /** Capture tapped while the slot's current NAM was still being read back: tried as soon as it arrives. */
         var pendingTry: Int? = null
@@ -660,17 +663,23 @@ class AmperoViewModel(app: Application) : AndroidViewModel(app), AmperoConnectio
 
     /** Converted capture [index] (name, pedal blob); blocks until downloaded. Off the main thread only. */
     private fun auditionBlob(a: Audition, index: Int): Pair<String, ByteArray> = a.blobs[index] ?: run {
-        val task = auditionFile(a, index)
-        val t0 = System.currentTimeMillis()
-        task.run() // no-op when the prefetch already ran it
-        val file = try { task.get() } catch (e: java.util.concurrent.ExecutionException) { throw (e.cause ?: e) }
-        val t1 = System.currentTimeMillis()
-        val out = namBlob("${a.session.models[index].name.ifBlank { "TONE3000" }}.nam", file)
-        a.blobs[index] = out
-        val t2 = System.currentTimeMillis()
-        // download and conversion apart (regression: the first capture took ~45 s, cause unknown)
-        main.post { log(trf("TONE3000: captura %d baixada (%d KB) em %d ms, convertida em %d ms", index + 1, file.size / 1024, t1 - t0, t2 - t1)) }
-        out
+        // one conversion per capture even when the prefetch and a tap ask at the same time (it ran twice before)
+        val task = a.converting.computeIfAbsent(index) {
+            java.util.concurrent.FutureTask {
+                val download = auditionFile(a, index)
+                val t0 = System.currentTimeMillis()
+                download.run() // no-op when already running or done
+                val file = try { download.get() } catch (e: java.util.concurrent.ExecutionException) { throw (e.cause ?: e) }
+                val t1 = System.currentTimeMillis()
+                val out = namBlob("${a.session.models[index].name.ifBlank { "TONE3000" }}.nam", file)
+                a.blobs[index] = out
+                val t2 = System.currentTimeMillis()
+                main.post { log(trf("TONE3000: captura %d baixada (%d KB) em %d ms, convertida em %d ms", index + 1, file.size / 1024, t1 - t0, t2 - t1)) }
+                out
+            }
+        }
+        task.run()
+        try { task.get() } catch (e: java.util.concurrent.ExecutionException) { a.converting.remove(index, task); throw (e.cause ?: e) }
     }
 
     /**

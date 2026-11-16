@@ -105,14 +105,26 @@ interface Http {
 }
 
 object UrlHttp : Http {
+    /** Receives one line per request with where the time went (DNS, connection + reply, body). Set by the app. */
+    @Volatile var trace: ((String) -> Unit)? = null
+
     override fun request(method: String, url: String, headers: Map<String, String>, body: ByteArray?): Pair<Int, ByteArray> {
-        val c = java.net.URL(url).openConnection() as java.net.HttpURLConnection
+        val u = java.net.URL(url)
+        val t0 = System.nanoTime()
+        // resolved up front only to time DNS and see which addresses (IPv4/IPv6) the phone gets
+        val addrs = runCatching { java.net.InetAddress.getAllByName(u.host).toList() }.getOrDefault(emptyList())
+        val tDns = System.nanoTime()
+        val c = u.openConnection() as java.net.HttpURLConnection
+        var code = -1
+        var tReply = tDns
+        var size = 0
         try {
             c.requestMethod = method
             c.connectTimeout = 15_000; c.readTimeout = 30_000
             headers.forEach { (k, v) -> c.setRequestProperty(k, v) }
             if (body != null) { c.doOutput = true; c.outputStream.use { it.write(body) } }
-            val code = c.responseCode
+            code = c.responseCode
+            tReply = System.nanoTime()
             val stream = if (code in 200..299) c.inputStream else c.errorStream
             val bytes = stream?.use { input ->
                 val out = java.io.ByteArrayOutputStream()
@@ -124,9 +136,34 @@ object UrlHttp : Http {
                 }
                 out.toByteArray()
             } ?: ByteArray(0)
+            size = bytes.size
             return code to bytes
-        } finally { c.disconnect() }
+        } catch (e: Exception) {
+            trace?.invoke(HttpTrace.failed(method, u, (System.nanoTime() - t0) / 1_000_000, e))
+            throw e
+        } finally {
+            val end = System.nanoTime()
+            if (code >= 0) trace?.invoke(HttpTrace.line(method, u, c.url, code, addrs.map { it is java.net.Inet6Address },
+                (tDns - t0) / 1_000_000, (tReply - tDns) / 1_000_000, (end - tReply) / 1_000_000, size))
+            c.disconnect()
+        }
     }
+}
+
+/** Text of the HTTP timing lines. Never prints the query string: signed download links carry secrets there. */
+object HttpTrace {
+    fun where(u: java.net.URL): String = u.host + u.path.let { if (it.length > 40) it.take(40) + "…" else it }
+
+    fun line(method: String, asked: java.net.URL, final: java.net.URL, code: Int, ipv6: List<Boolean>,
+             dnsMs: Long, replyMs: Long, bodyMs: Long, bytes: Int): String {
+        val v4 = ipv6.count { !it }; val v6 = ipv6.count { it }
+        val redirect = if (final.host != asked.host) " → ${final.host}" else ""
+        return "HTTP $method ${where(asked)}$redirect $code: DNS $dnsMs ms ($v4 IPv4, $v6 IPv6), " +
+            "conexão+resposta $replyMs ms, corpo $bodyMs ms (${bytes / 1024} KB)"
+    }
+
+    fun failed(method: String, asked: java.net.URL, ms: Long, e: Exception): String =
+        "HTTP $method ${where(asked)} falhou após $ms ms: ${e.javaClass.simpleName} ${e.message.orEmpty().take(80)}"
 }
 
 /** Code → token → the tone's A2 models (one per capture). */
