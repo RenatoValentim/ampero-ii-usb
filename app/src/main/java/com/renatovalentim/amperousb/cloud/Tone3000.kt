@@ -116,7 +116,7 @@ object UrlHttp : Http {
 
     private val client: okhttp3.OkHttpClient by lazy {
         okhttp3.OkHttpClient.Builder()
-            .dns(RacingDns { line -> trace?.invoke(line) })
+            .dns(RacingDns(log = { line -> trace?.invoke(line) }))
             .connectTimeout(8, java.util.concurrent.TimeUnit.SECONDS)
             .readTimeout(30, java.util.concurrent.TimeUnit.SECONDS)
             .eventListener(object : okhttp3.EventListener() {
