@@ -104,49 +104,107 @@ interface Http {
     fun request(method: String, url: String, headers: Map<String, String>, body: ByteArray? = null): Pair<Int, ByteArray>
 }
 
+/**
+ * HTTP for TONE3000 on OkHttp with [RacingDns]. Regression: the first download of each app session waited
+ * ~46 s in "connection + reply" (files.tone3000.com, reached through a redirect) and later ones took ~0.5 s,
+ * the pattern of the phone first trying addresses that never answer (15 s connect timeout each) and then
+ * remembering them. The addresses are now tried in the order a parallel quick connect found them reachable.
+ */
 object UrlHttp : Http {
     /** Receives one line per request with where the time went (DNS, connection + reply, body). Set by the app. */
     @Volatile var trace: ((String) -> Unit)? = null
 
-    override fun request(method: String, url: String, headers: Map<String, String>, body: ByteArray?): Pair<Int, ByteArray> {
-        val u = java.net.URL(url)
-        val t0 = System.nanoTime()
-        // resolved up front only to time DNS and see which addresses (IPv4/IPv6) the phone gets
-        val addrs = runCatching { java.net.InetAddress.getAllByName(u.host).toList() }.getOrDefault(emptyList())
-        val tDns = System.nanoTime()
-        val c = u.openConnection() as java.net.HttpURLConnection
-        var code = -1
-        var tReply = tDns
-        var size = 0
-        try {
-            c.requestMethod = method
-            c.connectTimeout = 15_000; c.readTimeout = 30_000
-            headers.forEach { (k, v) -> c.setRequestProperty(k, v) }
-            if (body != null) { c.doOutput = true; c.outputStream.use { it.write(body) } }
-            code = c.responseCode
-            tReply = System.nanoTime()
-            val stream = if (code in 200..299) c.inputStream else c.errorStream
-            val bytes = stream?.use { input ->
-                val out = java.io.ByteArrayOutputStream()
-                val buf = ByteArray(32 * 1024)
-                while (true) {
-                    val n = input.read(buf); if (n < 0) break
-                    out.write(buf, 0, n)
-                    if (out.size() > 32 * 1024 * 1024) throw Tone3000.Tone3000Exception(tr("Arquivo grande demais"))
+    private val client: okhttp3.OkHttpClient by lazy {
+        okhttp3.OkHttpClient.Builder()
+            .dns(RacingDns { line -> trace?.invoke(line) })
+            .connectTimeout(8, java.util.concurrent.TimeUnit.SECONDS)
+            .readTimeout(30, java.util.concurrent.TimeUnit.SECONDS)
+            .eventListener(object : okhttp3.EventListener() {
+                private val started = java.util.concurrent.ConcurrentHashMap<okhttp3.Call, Long>()
+                override fun connectStart(call: okhttp3.Call, inetSocketAddress: java.net.InetSocketAddress, proxy: java.net.Proxy) {
+                    started[call] = System.nanoTime()
                 }
-                out.toByteArray()
-            } ?: ByteArray(0)
-            size = bytes.size
-            return code to bytes
-        } catch (e: Exception) {
-            trace?.invoke(HttpTrace.failed(method, u, (System.nanoTime() - t0) / 1_000_000, e))
-            throw e
-        } finally {
-            val end = System.nanoTime()
-            if (code >= 0) trace?.invoke(HttpTrace.line(method, u, c.url, code, addrs.map { it is java.net.Inet6Address },
-                (tDns - t0) / 1_000_000, (tReply - tDns) / 1_000_000, (end - tReply) / 1_000_000, size))
-            c.disconnect()
+                override fun connectFailed(call: okhttp3.Call, inetSocketAddress: java.net.InetSocketAddress, proxy: java.net.Proxy,
+                                           protocol: okhttp3.Protocol?, ioe: java.io.IOException) {
+                    val ms = started.remove(call)?.let { (System.nanoTime() - it) / 1_000_000 } ?: -1
+                    trace?.invoke("HTTP conexão a ${inetSocketAddress.address?.hostAddress} falhou após $ms ms: ${ioe.javaClass.simpleName}")
+                }
+                override fun callEnd(call: okhttp3.Call) { started.remove(call) }
+                override fun callFailed(call: okhttp3.Call, ioe: java.io.IOException) { started.remove(call) }
+            })
+            .build()
+    }
+
+    override fun request(method: String, url: String, headers: Map<String, String>, body: ByteArray?): Pair<Int, ByteArray> {
+        val asked = java.net.URL(url)
+        val t0 = System.nanoTime()
+        val rb = okhttp3.Request.Builder().url(url)
+        headers.forEach { (k, v) -> rb.header(k, v) }
+        val type = headers.entries.firstOrNull { it.key.equals("Content-Type", true) }?.value
+        with(okhttp3.RequestBody.Companion) {
+            rb.method(method, body?.toRequestBody(type?.let { with(okhttp3.MediaType.Companion) { it.toMediaTypeOrNull() } }))
         }
+        try {
+            client.newCall(rb.build()).execute().use { r ->
+                val tReply = System.nanoTime()
+                val b = r.body ?: return r.code to ByteArray(0)
+                if (b.contentLength() > 32L * 1024 * 1024) throw Tone3000.Tone3000Exception(tr("Arquivo grande demais"))
+                val bytes = b.bytes()
+                val end = System.nanoTime()
+                trace?.invoke(HttpTrace.line(method, asked, r.request.url.toUrl(), r.code, emptyList(),
+                    -1, (tReply - t0) / 1_000_000, (end - tReply) / 1_000_000, bytes.size))
+                return r.code to bytes
+            }
+        } catch (e: java.io.IOException) {
+            trace?.invoke(HttpTrace.failed(method, asked, (System.nanoTime() - t0) / 1_000_000, e))
+            throw e
+        }
+    }
+}
+
+/**
+ * Resolves a host and tries a quick TCP connect to every address at once; addresses that answered come
+ * first (fastest first), the rest after, so a dead address no longer costs a full connect timeout.
+ * The order is kept for a while per host. Falls back to the system order when nothing answers in time.
+ */
+class RacingDns(private val log: (String) -> Unit, private val probe: (java.net.InetAddress) -> Boolean = ::tcpProbe) : okhttp3.Dns {
+    private class Entry(val at: Long, val order: List<java.net.InetAddress>)
+    private val cache = java.util.concurrent.ConcurrentHashMap<String, Entry>()
+
+    override fun lookup(hostname: String): List<java.net.InetAddress> {
+        cache[hostname]?.takeIf { System.currentTimeMillis() - it.at < CACHE_MS }?.let { return it.order }
+        val t0 = System.nanoTime()
+        val all = okhttp3.Dns.SYSTEM.lookup(hostname)
+        val tDns = System.nanoTime()
+        if (all.size < 2) return all
+        val answered = java.util.concurrent.ConcurrentLinkedQueue<java.net.InetAddress>()
+        val first = java.util.concurrent.CountDownLatch(1)
+        val done = java.util.concurrent.CountDownLatch(all.size)
+        all.forEach { addr ->
+            Thread {
+                try { if (probe(addr)) { answered.add(addr); first.countDown() } } finally { done.countDown() }
+            }.apply { isDaemon = true; name = "dns-race" }.start()
+        }
+        // wait for the first answer, then a short grace so near-equal addresses keep a sensible order
+        if (first.await(PROBE_MS, java.util.concurrent.TimeUnit.MILLISECONDS)) done.await(GRACE_MS, java.util.concurrent.TimeUnit.MILLISECONDS)
+        val order = order(all, answered.toList())
+        if (answered.isNotEmpty()) cache[hostname] = Entry(System.currentTimeMillis(), order)
+        log(HttpTrace.dns(hostname, all, answered.toList(), (tDns - t0) / 1_000_000, (System.nanoTime() - tDns) / 1_000_000))
+        return order
+    }
+
+    companion object {
+        const val PROBE_MS: Long = 3_000
+        const val GRACE_MS: Long = 150
+        const val CACHE_MS: Long = 10 * 60_000
+
+        /** Answered addresses first, in the order they answered, then the others in the system's order. */
+        fun order(all: List<java.net.InetAddress>, answered: List<java.net.InetAddress>): List<java.net.InetAddress> =
+            answered.filter { it in all } + all.filter { it !in answered }
+
+        fun tcpProbe(addr: java.net.InetAddress): Boolean = try {
+            java.net.Socket().use { it.connect(java.net.InetSocketAddress(addr, 443), PROBE_MS.toInt()); true }
+        } catch (e: Exception) { false }
     }
 }
 
@@ -158,8 +216,14 @@ object HttpTrace {
              dnsMs: Long, replyMs: Long, bodyMs: Long, bytes: Int): String {
         val v4 = ipv6.count { !it }; val v6 = ipv6.count { it }
         val redirect = if (final.host != asked.host) " → ${final.host}" else ""
-        return "HTTP $method ${where(asked)}$redirect $code: DNS $dnsMs ms ($v4 IPv4, $v6 IPv6), " +
-            "conexão+resposta $replyMs ms, corpo $bodyMs ms (${bytes / 1024} KB)"
+        val dns = if (dnsMs < 0) "" else "DNS $dnsMs ms ($v4 IPv4, $v6 IPv6), "
+        return "HTTP $method ${where(asked)}$redirect $code: ${dns}conexão+resposta $replyMs ms, corpo $bodyMs ms (${bytes / 1024} KB)"
+    }
+
+    fun dns(host: String, all: List<java.net.InetAddress>, answered: List<java.net.InetAddress>, dnsMs: Long, raceMs: Long): String {
+        val v6 = all.count { it is java.net.Inet6Address }
+        return "HTTP DNS $host: ${all.size - v6} IPv4, $v6 IPv6 em $dnsMs ms; responderam ${answered.size}/${all.size} em $raceMs ms" +
+            (all.filter { it !in answered }.takeIf { it.isNotEmpty() }?.joinToString(", ", " (sem resposta: ", ")") { it.hostAddress ?: "?" } ?: "")
     }
 
     fun failed(method: String, asked: java.net.URL, ms: Long, e: Exception): String =
