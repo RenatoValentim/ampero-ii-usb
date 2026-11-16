@@ -1,5 +1,7 @@
 package com.renatovalentim.amperousb.ui
 
+import com.composables.icons.lucide.Lucide
+import com.composables.icons.lucide.Copy
 import com.renatovalentim.amperousb.i18n.tr
 import com.renatovalentim.amperousb.i18n.trf
 import androidx.compose.foundation.background
@@ -474,7 +476,7 @@ fun MyScreen(s: UiState, vm: AmperoViewModel) {
                 Spacer(Modifier.weight(1f))
                 val clipboard = androidx.compose.ui.platform.LocalClipboardManager.current
                 val ctx = androidx.compose.ui.platform.LocalContext.current
-                IconButton(onClick = {
+                androidx.compose.material3.IconButton(onClick = {
                     val version = runCatching { ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName }.getOrNull() ?: "?"
                     clipboard.setText(androidx.compose.ui.text.AnnotatedString(vm.logText(version)))
                     vm.toast(tr("Log copiado"))
@@ -503,4 +505,4 @@ internal val CLOUD_TABS: List<String> = listOf("Patch") + ModelSection.values().
 
 
 /** Copy button of the communication log: the ready-made Lucide copy glyph (two sheets). */
-internal val LOG_COPY_ICON = com.composables.icons.lucide.Lucide.Copy
+internal val LOG_COPY_ICON: androidx.compose.ui.graphics.vector.ImageVector get() = Lucide.Copy
