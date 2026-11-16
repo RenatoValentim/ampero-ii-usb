@@ -1,5 +1,6 @@
 package com.renatovalentim.amperousb.ui
 
+import com.composables.icons.lucide.Copy
 import com.composables.icons.lucide.Lucide
 import org.junit.Assert.assertEquals
 import org.junit.Test
