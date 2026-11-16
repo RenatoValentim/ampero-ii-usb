@@ -471,6 +471,16 @@ fun MyScreen(s: UiState, vm: AmperoViewModel) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 TextButton(onClick = vm::reconnect) { Text(tr("Procurar Ampero"), color = Gold) }
                 TextButton(onClick = vm::clearLog) { Text(tr("Limpar log"), color = Dim) }
+                Spacer(Modifier.weight(1f))
+                val clipboard = androidx.compose.ui.platform.LocalClipboardManager.current
+                val ctx = androidx.compose.ui.platform.LocalContext.current
+                IconButton(onClick = {
+                    val version = runCatching { ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName }.getOrNull() ?: "?"
+                    clipboard.setText(androidx.compose.ui.text.AnnotatedString(vm.logText(version)))
+                    vm.toast(tr("Log copiado"))
+                }, enabled = s.log.isNotEmpty()) {
+                    LineIcon(LOG_COPY_ICON, if (s.log.isNotEmpty()) Gold else Dim, Modifier.size(22.dp))
+                }
             }
             Text(tr("Log de comunicação"), color = Dim, fontSize = 12.sp)
         }
@@ -491,3 +501,6 @@ private fun InfoLine(label: String, value: String) {
 /** Top tabs of the Presets screen: patches, one tab per kind of user model, then the account. */
 internal val CLOUD_TABS: List<String> = listOf("Patch") + ModelSection.values().map { it.title } + "My"
 
+
+/** Copy button of the communication log: the ready-made Lucide copy glyph (two sheets). */
+internal val LOG_COPY_ICON = com.composables.icons.lucide.Lucide.Copy

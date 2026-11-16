@@ -661,9 +661,16 @@ class AmperoViewModel(app: Application) : AndroidViewModel(app), AmperoConnectio
     /** Converted capture [index] (name, pedal blob); blocks until downloaded. Off the main thread only. */
     private fun auditionBlob(a: Audition, index: Int): Pair<String, ByteArray> = a.blobs[index] ?: run {
         val task = auditionFile(a, index)
+        val t0 = System.currentTimeMillis()
         task.run() // no-op when the prefetch already ran it
         val file = try { task.get() } catch (e: java.util.concurrent.ExecutionException) { throw (e.cause ?: e) }
-        namBlob("${a.session.models[index].name.ifBlank { "TONE3000" }}.nam", file).also { a.blobs[index] = it }
+        val t1 = System.currentTimeMillis()
+        val out = namBlob("${a.session.models[index].name.ifBlank { "TONE3000" }}.nam", file)
+        a.blobs[index] = out
+        val t2 = System.currentTimeMillis()
+        // download and conversion apart (regression: the first capture took ~45 s, cause unknown)
+        main.post { log(trf("TONE3000: captura %d baixada (%d KB) em %d ms, convertida em %d ms", index + 1, file.size / 1024, t1 - t0, t2 - t1)) }
+        out
     }
 
     /**
@@ -887,6 +894,9 @@ class AmperoViewModel(app: Application) : AndroidViewModel(app), AmperoConnectio
 
     fun clearLog() = _state.update { it.copy(log = emptyList()) }
 
+    /** Whole log as plain text for the clipboard (oldest first, with the app and pedal versions). */
+    fun logText(appVersion: String): String = LogExport.text(_state.value.log, appVersion, _state.value.firmware)
+
     fun label(index: Int): String {
         val name = _state.value.names.getOrNull(index)
         return patchLabel(index, _state.value.perBank) + (name?.let { " · $it" } ?: "")
@@ -1080,6 +1090,12 @@ class AmperoViewModel(app: Application) : AndroidViewModel(app), AmperoConnectio
     private fun log(line: String) {
         _state.update { it.copy(log = (listOf(line) + it.log).take(400)) }
     }
+}
+
+/** Plain-text copy of the communication log: the screen shows newest first, the copy reads top to bottom in time. */
+object LogExport {
+    fun text(newestFirst: List<String>, appVersion: String, firmware: String?): String =
+        (listOf("Ampero USB $appVersion · firmware ${firmware ?: "?"}") + newestFirst.asReversed()).joinToString("\n")
 }
 
 fun positionLabel(pos: Int): String = if (pos < 6) "A${pos + 1}" else "B${pos - 5}"
