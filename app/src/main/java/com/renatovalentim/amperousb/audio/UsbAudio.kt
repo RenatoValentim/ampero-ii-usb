@@ -179,19 +179,20 @@ class UsbMonitor(
             fun open(source: Int) = AudioRecord.Builder().setAudioSource(source).setBufferSizeInBytes(min * 2)
                 .setAudioFormat(AudioFormat.Builder().setEncoding(AudioFormat.ENCODING_PCM_16BIT).setSampleRate(rate)
                     .setChannelMask(AudioFormat.CHANNEL_IN_MONO).build()).build()
-            rec = runCatching { open(src) }.getOrNull()?.takeIf { it.state == AudioRecord.STATE_INITIALIZED }
+            val r: AudioRecord = runCatching { open(src) }.getOrNull()?.takeIf { it.state == AudioRecord.STATE_INITIALIZED }
                 ?: open(MediaRecorder.AudioSource.VOICE_RECOGNITION)
-            if (rec.state != AudioRecord.STATE_INITIALIZED) { onError(tr("O microfone do celular não abriu")); return }
-            rec.setPreferredDevice(dev) // the phone's mic, not the Bluetooth headset's
-            rec.startRecording()
+            rec = r
+            if (r.state != AudioRecord.STATE_INITIALIZED) { onError(tr("O microfone do celular não abriu")); return }
+            r.setPreferredDevice(dev) // the phone's mic, not the Bluetooth headset's
+            r.startRecording()
             val clock = CaptureClock(rate)
             val det = OnsetDetector(rate, minLevel = 0.01f)
             val buf = ShortArray(256)
             var frames = 0L
             while (running) {
-                val n = rec.read(buf, 0, buf.size)
+                val n = r.read(buf, 0, buf.size)
                 if (n < 0) { onError(trf("Leitura do microfone falhou (%d)", n)); break }
-                val t0 = clock.firstFrameNs(rec, frames, n)
+                val t0 = clock.firstFrameNs(r, frames, n)
                 frames += n
                 for (t in det.feed(buf, n, 1, t0)) pairer.micOnset(t)?.let { onMeasure(it, pairer.median() ?: it, pairer.count(), clock.exact) }
             }
