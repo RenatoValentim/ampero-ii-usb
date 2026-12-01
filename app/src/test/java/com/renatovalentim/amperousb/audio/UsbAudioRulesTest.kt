@@ -106,3 +106,29 @@ class LatencyMeasureTest {
         assertEquals(228.0, p.median()!!, 1e-6)
     }
 }
+
+class ClickTest {
+    @Test fun clickIsShortAndFaded() {
+        val c = UsbAudioRules.click(48000)
+        assertEquals(288, c.size)                          // 6 ms
+        assertTrue(Math.abs(c[0].toInt()) < 2000)          // fades in: no pop
+        assertTrue(c.maxOf { Math.abs(it.toInt()) } > 10000) // loud enough for the mic
+    }
+
+    @Test fun mixAddsToBothChannelsAndClips() {
+        val buf = ShortArray(8) { 32000 }
+        UsbAudioRules.mixClick(buf, 8, shortArrayOf(1000, -1000))
+        assertEquals(listOf<Short>(32767, 32767, 31000, 31000, 32000, 32000, 32000, 32000), buf.toList())
+    }
+
+    @Test fun clickDetectedByTheMicDetector() {
+        // the earbud click as the mic would hear it, 300 ms after it was sent
+        val rate = 48000
+        val det = OnsetDetector(rate, minLevel = 0.01f)
+        val mic = ShortArray(rate) // 1 s of silence
+        UsbAudioRules.click(rate).forEachIndexed { i, v -> mic[rate * 3 / 10 + i] = (v / 4).toShort() }
+        val found = det.feed(mic, mic.size, 1, 0)
+        assertEquals(1, found.size)
+        assertEquals(300.0, found[0] / 1e6, 1.0)
+    }
+}

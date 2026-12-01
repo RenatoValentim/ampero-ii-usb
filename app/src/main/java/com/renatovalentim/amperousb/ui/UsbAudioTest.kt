@@ -61,6 +61,7 @@ fun UsbAudioTestDialog(onLog: (String) -> Unit, onDismiss: () -> Unit) {
     var monitor by remember { mutableStateOf<UsbMonitor?>(null) }
     var peak by remember { mutableStateOf(0f) }
     var delay by remember { mutableStateOf(Double.NaN) }
+    var stats by remember { mutableStateOf<com.renatovalentim.amperousb.audio.MonitorStats?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
     var measuring by remember { mutableStateOf(false) }
     var total by remember { mutableStateOf<Triple<Double, Double, Int>?>(null) }
@@ -81,7 +82,7 @@ fun UsbAudioTestDialog(onLog: (String) -> Unit, onDismiss: () -> Unit) {
         val micDev = if (measuring) infos.firstOrNull { it.isSource && it.type == AudioDeviceInfo.TYPE_BUILTIN_MIC } else null
         total = null
         val m = UsbMonitor(i, o, pair,
-            onStats = { p, d -> main.post { peak = p; delay = d } },
+            onStats = { st -> main.post { peak = st.peak; stats = st; delay = st.inputMs + st.appQueueMs + (if (st.outputMs.isNaN()) 0.0 else st.outputMs) } },
             onError = { e -> main.post { error = e; onLog(trf("Áudio USB: erro — %s", e)); monitor = null } },
             mic = micDev,
             onMeasure = { last, med, n, exact -> main.post {
@@ -123,7 +124,7 @@ fun UsbAudioTestDialog(onLog: (String) -> Unit, onDismiss: () -> Unit) {
                         Text(tr("Medir atraso total (com o fone)"), color = if (measuring) Gold else TextMain, fontSize = 14.sp, modifier = Modifier.weight(1f))
                         Text(if (measuring) tr("ligado") else tr("desligado"), color = if (measuring) Gold else Dim, fontSize = 13.sp)
                     }
-                    if (measuring) Text(tr("Use só um fone e encoste ele no microfone do celular (na parte de baixo). Toque notas curtas e abafadas, uma de cada vez, com um segundo de silêncio entre elas."),
+                    if (measuring) Text(tr("Use só um fone e encoste ele no microfone do celular (na parte de baixo). O app toca um clique a cada 1,5 s e mede quando ele chega ao microfone. Não toque a guitarra enquanto mede."),
                         color = Dim, fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp))
                     Spacer(Modifier.height(10.dp))
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -142,13 +143,13 @@ fun UsbAudioTestDialog(onLog: (String) -> Unit, onDismiss: () -> Unit) {
                             Box(Modifier.fillMaxHeight().fillMaxWidth(peak.coerceIn(0f, 1f)).background(if (peak > 0.95f) Color(0xFFE05A4A) else Gold))
                         }
                         Spacer(Modifier.height(6.dp))
-                        Text(if (delay.isNaN()) tr("Atraso: medindo…") else trf("Atraso de saída ≈ %d ms (sem contar o fone Bluetooth)", delay.toInt()),
-                            color = TextMain, fontSize = 13.sp)
+                        Text(stats?.let { st -> trf("Atraso no celular ≈ %d ms: entrada %d · app %d · saída %d", delay.toInt(), st.inputMs.toInt(), st.appQueueMs.toInt(),
+                            if (st.outputMs.isNaN()) -1 else st.outputMs.toInt()) } ?: tr("Atraso: medindo…"), color = TextMain, fontSize = 13.sp)
                     }
                     if (monitor != null && measuring) {
                         Spacer(Modifier.height(6.dp))
-                        Text(total?.let { (last, med, n) -> trf("Atraso total: %d ms (mediana %d ms em %d notas)", last.toInt(), med.toInt(), n) }
-                            ?: tr("Atraso total: toque uma nota…"), color = Gold, fontSize = 15.sp)
+                        Text(total?.let { (last, med, n) -> trf("Atraso total: %d ms (mediana %d ms em %d cliques)", last.toInt(), med.toInt(), n) }
+                            ?: tr("Atraso total: aguardando o clique…"), color = Gold, fontSize = 15.sp)
                         if (total != null && !exactClock) Text(tr("Aproximado: o celular não informa o horário exato da captura"), color = Dim, fontSize = 12.sp)
                     }
                     error?.let { Text(it, color = Color(0xFFE05A4A), fontSize = 13.sp) }
@@ -159,8 +160,9 @@ fun UsbAudioTestDialog(onLog: (String) -> Unit, onDismiss: () -> Unit) {
                 TextButton(onClick = {
                     onLog(tr("Áudio USB: dispositivos"))
                     devs.forEach { onLog((if (it.isSource) "  ↓ " else "  ↑ ") + UsbAudioRules.describe(it)) }
-                    if (!delay.isNaN()) onLog(trf("Áudio USB: atraso de saída ≈ %d ms", delay.toInt()))
-                    total?.let { (_, med, n) -> onLog(trf("Áudio USB: atraso total mediana %d ms em %d notas", med.toInt(), n)) }
+                    stats?.let { st -> onLog(trf("Áudio USB: no celular ≈ %d ms (entrada %d, app %d, saída %d)", delay.toInt(), st.inputMs.toInt(), st.appQueueMs.toInt(),
+                        if (st.outputMs.isNaN()) -1 else st.outputMs.toInt())) }
+                    total?.let { (_, med, n) -> onLog(trf("Áudio USB: atraso total mediana %d ms em %d cliques", med.toInt(), n)) }
                 }) { Text(tr("Mandar para o log"), color = Gold) }
             }
         }

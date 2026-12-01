@@ -67,6 +67,24 @@ object UsbAudioRules {
     fun outputDelayMs(framesWritten: Long, stampFrame: Long, stampNanos: Long, nowNanos: Long, rate: Int): Double =
         (framesWritten - stampFrame) * 1000.0 / rate - (nowNanos - stampNanos) / 1e6
 
+    /** 6 ms 2 kHz burst with a fade, loud enough for the mic, short enough not to bother. */
+    fun click(rate: Int): ShortArray {
+        val n = rate * 6 / 1000
+        return ShortArray(n) { i ->
+            val env = minOf(1.0, minOf(i, n - i) / (n * 0.15))
+            (Math.sin(2 * Math.PI * 2000 * i / rate) * env * 16000).toInt().toShort()
+        }
+    }
+
+    /** Adds the click to the start of an interleaved stereo block (clipped to 16 bits). */
+    fun mixClick(buf: ShortArray, count: Int, click: ShortArray) {
+        val frames = minOf(count / 2, click.size)
+        for (f in 0 until frames) for (c in 0..1) {
+            val i = f * 2 + c
+            buf[i] = (buf[i] + click[f]).coerceIn(-32768, 32767).toShort()
+        }
+    }
+
     fun describe(d: AudioDev): String =
         "${typeName(d.type)} · ${d.name} · ${tr("canais")} ${d.channelCounts.ifEmpty { listOf(0) }.joinToString("/")} · " +
             "${d.sampleRates.ifEmpty { listOf(0) }.joinToString("/") { if (it == 0) tr("qualquer") else "${it / 1000.0}k" }} Hz"
@@ -143,12 +161,19 @@ internal class CaptureClock(private val rate: Int) {
 fun AudioDeviceInfo.toDev(): AudioDev = AudioDev(id, type, productName?.toString().orEmpty(), isSource, channelCounts.toList(), sampleRates.toList())
 
 /**
+ * Where the pass-through delay goes: [inputMs] how old a USB block is when the app reads it, [appQueueMs] what
+ * the app wrote but the player has not taken yet, [outputMs] from the player to the sound (mixer, Bluetooth as
+ * far as the phone reports it). The real total is measured with the mic click.
+ */
+data class MonitorStats(val peak: Float, val inputMs: Double, val appQueueMs: Double, val outputMs: Double)
+
+/**
  * Pass-through Ampero USB input → chosen phone output on a plain thread (AudioRecord → AudioTrack, low latency).
  * [onStats] gets the input peak (0..1) and the output delay estimate; [onError] a message. Stop with [stop].
  */
 class UsbMonitor(
     private val input: AudioDeviceInfo, private val output: AudioDeviceInfo, private val pair: UsbPair,
-    private val onStats: (peak: Float, delayMs: Double) -> Unit, private val onError: (String) -> Unit,
+    private val onStats: (MonitorStats) -> Unit, private val onError: (String) -> Unit,
     /** Phone's own mic for the total delay (headphone held against it); null = no measuring. */
     private val mic: AudioDeviceInfo? = null,
     /** New total delay in ms, the median so far, the count, and whether capture times were exact. */
@@ -158,6 +183,8 @@ class UsbMonitor(
     private var thread: Thread? = null
     private var micThread: Thread? = null
     private val pairer = LatencyPairer()
+
+    companion object { const val CLICK_EVERY_NS: Long = 1_500_000_000L }
 
     @android.annotation.SuppressLint("MissingPermission") // asked by the screen before starting
     fun start() {
@@ -233,23 +260,31 @@ class UsbMonitor(
             var lastReport = 0L
             var peak = 0f
             val clock = CaptureClock(rate)
-            val det = if (mic != null) OnsetDetector(rate) else null
             var frames = 0L
+            var inputLag = 0.0
+            var nextClick = System.nanoTime() + 1_000_000_000L
+            val click = UsbAudioRules.click(rate)
             while (running) {
                 val n = rec.read(buf, 0, buf.size)
                 if (n < 0) { onError(trf("Leitura USB falhou (%d)", n)); break }
-                if (det != null) {
-                    val t0 = clock.firstFrameNs(rec, frames, n / 2)
-                    det.feed(buf, n, 2, t0).forEach(pairer::usbOnset)
-                }
+                val t0 = clock.firstFrameNs(rec, frames, n / 2)
                 frames += n / 2
+                val now = System.nanoTime()
+                // how old the block already is when it reaches the app (input side of the delay)
+                if (clock.exact) inputLag = (now - t0) / 1e6
                 for (i in 0 until n) { val v = Math.abs(buf[i].toInt()) / 32768f; if (v > peak) peak = v }
+                if (mic != null && now >= nextClick) {
+                    // measuring: a short click is mixed in; the mic hears it through the headphone
+                    UsbAudioRules.mixClick(buf, n, click)
+                    pairer.usbOnset(t0)
+                    nextClick = now + CLICK_EVERY_NS
+                }
                 track.write(buf, 0, n)
                 written += n / 2
-                val now = System.nanoTime()
                 if (now - lastReport > 200_000_000L) {
-                    val delay = if (track.getTimestamp(stamp)) UsbAudioRules.outputDelayMs(written, stamp.framePosition, stamp.nanoTime, now, rate) else Double.NaN
-                    onStats(peak, delay + n / 2 * 1000.0 / rate)
+                    val queued = (written - (track.playbackHeadPosition.toLong() and 0xFFFFFFFFL)) * 1000.0 / rate
+                    val out = if (track.getTimestamp(stamp)) UsbAudioRules.outputDelayMs(written, stamp.framePosition, stamp.nanoTime, now, rate) else Double.NaN
+                    onStats(MonitorStats(peak, inputLag, queued, out))
                     peak = 0f; lastReport = now
                 }
             }
