@@ -903,9 +903,6 @@ class AmperoViewModel(app: Application) : AndroidViewModel(app), AmperoConnectio
 
     fun clearLog() = _state.update { it.copy(log = emptyList()) }
 
-    /** A line from a screen (e.g. the USB audio test) into the communication log. */
-    fun note(line: String) = log(line)
-
     /** Whole log as plain text for the clipboard (oldest first, with the app and pedal versions). */
     fun logText(appVersion: String): String = LogExport.text(_state.value.log, appVersion, _state.value.firmware)
 
