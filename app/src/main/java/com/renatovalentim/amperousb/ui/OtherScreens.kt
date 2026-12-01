@@ -473,6 +473,10 @@ fun MyScreen(s: UiState, vm: AmperoViewModel) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 TextButton(onClick = vm::reconnect) { Text(tr("Procurar Ampero"), color = Gold) }
                 TextButton(onClick = vm::clearLog) { Text(tr("Limpar log"), color = Dim) }
+                // TEMPORARY: USB audio test (see UsbAudioTest.kt)
+                var usbAudio by remember { mutableStateOf(false) }
+                TextButton(onClick = { usbAudio = true }) { Text(tr("Áudio USB"), color = Dim) }
+                if (usbAudio) UsbAudioTestDialog(onLog = vm::note, onDismiss = { usbAudio = false })
                 Spacer(Modifier.weight(1f))
                 val clipboard = androidx.compose.ui.platform.LocalClipboardManager.current
                 val ctx = androidx.compose.ui.platform.LocalContext.current
