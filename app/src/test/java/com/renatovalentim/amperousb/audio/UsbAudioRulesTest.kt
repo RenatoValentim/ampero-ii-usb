@@ -46,3 +46,63 @@ class UsbAudioRulesTest {
         assertTrue(ui.contains("onDispose { monitor?.stop()"))
     }
 }
+
+class LatencyMeasureTest {
+    private val rate = 48000
+    private fun ns(ms: Double) = (ms * 1e6).toLong()
+
+    /** Silence, then a burst at [atMs], fed in 256-frame blocks like the real loop. */
+    private fun attacks(atMs: List<Int>, totalMs: Int, channels: Int, noise: Int = 30): List<Long> {
+        val det = OnsetDetector(rate)
+        val frames = totalMs * rate / 1000
+        val out = ArrayList<Long>()
+        var f = 0
+        val rnd = java.util.Random(1)
+        while (f < frames) {
+            val n = minOf(256, frames - f)
+            val buf = ShortArray(n * channels)
+            for (i in 0 until n) {
+                val ms = (f + i) * 1000 / rate
+                val loud = atMs.any { ms in it until it + 80 }
+                val v = if (loud) 12000 else rnd.nextInt(noise * 2) - noise
+                for (c in 0 until channels) buf[i * channels + c] = v.toShort()
+            }
+            out += det.feed(buf, buf.size, channels, f * 1_000_000_000L / rate)
+            f += n
+        }
+        return out
+    }
+
+    @Test fun onsetFoundOncePerNoteAtTheAttack() {
+        val found = attacks(listOf(500, 1500), 2500, 2)
+        assertEquals(2, found.size)
+        assertEquals(500.0, found[0] / 1e6, 1.0)
+        assertEquals(1500.0, found[1] / 1e6, 1.0)
+    }
+
+    @Test fun pairerMeasuresUsbToMic() {
+        val p = LatencyPairer()
+        p.usbOnset(ns(1000.0))
+        assertEquals(230.0, p.micOnset(ns(1230.0))!!, 1e-6) // Bluetooth-like delay
+        p.usbOnset(ns(3000.0))
+        assertEquals(250.0, p.micOnset(ns(3250.0))!!, 1e-6)
+        assertEquals(2, p.count())
+    }
+
+    @Test fun micSoundWithoutANoteIsIgnored() {
+        val p = LatencyPairer()
+        assertNull(p.micOnset(ns(500.0)))           // room noise, no note sent
+        p.usbOnset(ns(1000.0))
+        assertNull(p.micOnset(ns(1005.0)))          // too soon to be the same note
+        assertNull(p.micOnset(ns(2500.0)))          // too late (> 800 ms)
+        assertEquals(0, p.count())
+    }
+
+    @Test fun medianIgnoresOneOddMeasure() {
+        val p = LatencyPairer()
+        listOf(220.0, 230.0, 600.0, 225.0, 228.0).forEachIndexed { i, d ->
+            val t = 10_000.0 * (i + 1); p.usbOnset(ns(t)); p.micOnset(ns(t + d))
+        }
+        assertEquals(228.0, p.median()!!, 1e-6)
+    }
+}

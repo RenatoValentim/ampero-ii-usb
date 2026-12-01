@@ -72,6 +72,74 @@ object UsbAudioRules {
             "${d.sampleRates.ifEmpty { listOf(0) }.joinToString("/") { if (it == 0) tr("qualquer") else "${it / 1000.0}k" }} Hz"
 }
 
+/**
+ * Finds note attacks in a stream: the level jumps well above the recent noise floor after a quiet gap.
+ * Fed block by block with the capture time of the block's first frame; returns attack times (ns).
+ */
+class OnsetDetector(private val rate: Int, private val minLevel: Float = 0.02f, private val ratio: Float = 8f,
+                    private val quietMs: Int = 250) {
+    private var floor = 0.001f
+    private var lastAboveNs = Long.MIN_VALUE / 2
+
+    /** [samples]: interleaved 16-bit, [channels] per frame; [firstFrameNs]: capture time of frame 0. */
+    fun feed(samples: ShortArray, count: Int, channels: Int, firstFrameNs: Long): List<Long> {
+        val out = ArrayList<Long>(1)
+        val frames = count / channels
+        val quietNs = quietMs * 1_000_000L
+        for (f in 0 until frames) {
+            var v = 0f
+            for (c in 0 until channels) v = maxOf(v, Math.abs(samples[f * channels + c].toInt()) / 32768f)
+            val t = firstFrameNs + f * 1_000_000_000L / rate
+            val threshold = maxOf(minLevel, floor * ratio)
+            if (v >= threshold) {
+                if (t - lastAboveNs > quietNs) out.add(t) // attack after silence
+                lastAboveNs = t
+            } else if (t - lastAboveNs > quietNs) {
+                floor = floor * 0.999f + v * 0.001f // floor follows only the quiet parts
+            }
+        }
+        return out
+    }
+}
+
+/** Pairs each USB attack with the first mic attack 15..800 ms later; keeps the last measurements. */
+class LatencyPairer(private val keep: Int = 9) {
+    private val usb = ArrayDeque<Long>()
+    private val results = ArrayDeque<Double>()
+
+    @Synchronized fun usbOnset(t: Long) { usb.addLast(t); while (usb.size > 8) usb.removeFirst() }
+
+    /** Returns the new measurement in ms, or null when the mic attack matches no note. */
+    @Synchronized fun micOnset(t: Long): Double? {
+        while (usb.isNotEmpty() && t - usb.first() > MAX_NS) usb.removeFirst()
+        val note = usb.firstOrNull { t - it in MIN_NS..MAX_NS } ?: return null
+        while (usb.isNotEmpty() && usb.first() <= note) usb.removeFirst()
+        val ms = (t - note) / 1e6
+        results.addLast(ms); while (results.size > keep) results.removeFirst()
+        return ms
+    }
+
+    @Synchronized fun median(): Double? = results.sorted().let { if (it.isEmpty()) null else it[it.size / 2] }
+    @Synchronized fun count(): Int = results.size
+
+    companion object { const val MIN_NS: Long = 15_000_000; const val MAX_NS: Long = 800_000_000 }
+}
+
+/** Capture time of frames from an AudioRecord timestamp; falls back to "now minus what was buffered". */
+internal class CaptureClock(private val rate: Int) {
+    private val ts = AudioTimestamp()
+    var exact = false; private set
+
+    fun firstFrameNs(rec: AudioRecord, framesBefore: Long, framesInBlock: Int): Long {
+        if (Build.VERSION.SDK_INT >= 24 && rec.getTimestamp(ts, AudioTimestamp.TIMEBASE_MONOTONIC) == AudioRecord.SUCCESS) {
+            exact = true
+            return ts.nanoTime + (framesBefore - ts.framePosition) * 1_000_000_000L / rate
+        }
+        exact = false
+        return System.nanoTime() - framesInBlock * 1_000_000_000L / rate
+    }
+}
+
 fun AudioDeviceInfo.toDev(): AudioDev = AudioDev(id, type, productName?.toString().orEmpty(), isSource, channelCounts.toList(), sampleRates.toList())
 
 /**
@@ -81,17 +149,58 @@ fun AudioDeviceInfo.toDev(): AudioDev = AudioDev(id, type, productName?.toString
 class UsbMonitor(
     private val input: AudioDeviceInfo, private val output: AudioDeviceInfo, private val pair: UsbPair,
     private val onStats: (peak: Float, delayMs: Double) -> Unit, private val onError: (String) -> Unit,
+    /** Phone's own mic for the total delay (headphone held against it); null = no measuring. */
+    private val mic: AudioDeviceInfo? = null,
+    /** New total delay in ms, the median so far, the count, and whether capture times were exact. */
+    private val onMeasure: (last: Double, median: Double, count: Int, exact: Boolean) -> Unit = { _, _, _, _ -> },
 ) {
     @Volatile private var running = false
     private var thread: Thread? = null
+    private var micThread: Thread? = null
+    private val pairer = LatencyPairer()
 
     @android.annotation.SuppressLint("MissingPermission") // asked by the screen before starting
     fun start() {
         running = true
         thread = Thread({ loop() }, "usb-monitor").apply { priority = Thread.MAX_PRIORITY; start() }
+        if (mic != null) micThread = Thread({ micLoop(mic) }, "usb-monitor-mic").apply { start() }
     }
 
-    fun stop() { running = false; thread?.join(500); thread = null }
+    fun stop() { running = false; thread?.join(500); micThread?.join(500); thread = null; micThread = null }
+
+    /** Reads the phone mic (no echo cancelling / gain, which would hide the click) and pairs its attacks. */
+    @android.annotation.SuppressLint("MissingPermission")
+    private fun micLoop(dev: AudioDeviceInfo) {
+        val rate = 48000
+        val src = if (Build.VERSION.SDK_INT >= 24) MediaRecorder.AudioSource.UNPROCESSED else MediaRecorder.AudioSource.VOICE_RECOGNITION
+        var rec: AudioRecord? = null
+        try {
+            val min = AudioRecord.getMinBufferSize(rate, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT).coerceAtLeast(1024)
+            fun open(source: Int) = AudioRecord.Builder().setAudioSource(source).setBufferSizeInBytes(min * 2)
+                .setAudioFormat(AudioFormat.Builder().setEncoding(AudioFormat.ENCODING_PCM_16BIT).setSampleRate(rate)
+                    .setChannelMask(AudioFormat.CHANNEL_IN_MONO).build()).build()
+            rec = runCatching { open(src) }.getOrNull()?.takeIf { it.state == AudioRecord.STATE_INITIALIZED }
+                ?: open(MediaRecorder.AudioSource.VOICE_RECOGNITION)
+            if (rec.state != AudioRecord.STATE_INITIALIZED) { onError(tr("O microfone do celular não abriu")); return }
+            rec.setPreferredDevice(dev) // the phone's mic, not the Bluetooth headset's
+            rec.startRecording()
+            val clock = CaptureClock(rate)
+            val det = OnsetDetector(rate, minLevel = 0.01f)
+            val buf = ShortArray(256)
+            var frames = 0L
+            while (running) {
+                val n = rec.read(buf, 0, buf.size)
+                if (n < 0) { onError(trf("Leitura do microfone falhou (%d)", n)); break }
+                val t0 = clock.firstFrameNs(rec, frames, n)
+                frames += n
+                for (t in det.feed(buf, n, 1, t0)) pairer.micOnset(t)?.let { onMeasure(it, pairer.median() ?: it, pairer.count(), clock.exact) }
+            }
+        } catch (e: Exception) {
+            onError(e.javaClass.simpleName + ": " + e.message.orEmpty())
+        } finally {
+            runCatching { rec?.stop() }; rec?.release()
+        }
+    }
 
     @android.annotation.SuppressLint("MissingPermission")
     private fun loop() {
@@ -122,9 +231,17 @@ class UsbMonitor(
             val stamp = AudioTimestamp()
             var lastReport = 0L
             var peak = 0f
+            val clock = CaptureClock(rate)
+            val det = if (mic != null) OnsetDetector(rate) else null
+            var frames = 0L
             while (running) {
                 val n = rec.read(buf, 0, buf.size)
                 if (n < 0) { onError(trf("Leitura USB falhou (%d)", n)); break }
+                if (det != null) {
+                    val t0 = clock.firstFrameNs(rec, frames, n / 2)
+                    det.feed(buf, n, 2, t0).forEach(pairer::usbOnset)
+                }
+                frames += n / 2
                 for (i in 0 until n) { val v = Math.abs(buf[i].toInt()) / 32768f; if (v > peak) peak = v }
                 track.write(buf, 0, n)
                 written += n / 2
