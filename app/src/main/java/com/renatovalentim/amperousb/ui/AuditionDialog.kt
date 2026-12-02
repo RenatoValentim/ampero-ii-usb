@@ -1,5 +1,6 @@
 package com.renatovalentim.amperousb.ui
 
+import com.renatovalentim.amperousb.domain.*
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column

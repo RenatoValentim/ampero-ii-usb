@@ -1,6 +1,6 @@
 package com.renatovalentim.amperousb.protocol
 
-import com.renatovalentim.amperousb.ui.namImportFrames
+import com.renatovalentim.amperousb.domain.namImportFrames
 import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.assertArrayEquals

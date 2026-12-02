@@ -26,7 +26,7 @@ class HttpTraceTest {
     @Test fun traceHookIsReleasedWithTheViewModel() {
         // regression guard (memory leak): the static hook holds a lambda that captures the ViewModel
         val vm = java.io.File("src/main/java/com/renatovalentim/amperousb/ui/AmperoViewModel.kt").readText()
-        val cleared = vm.substring(vm.indexOf("override fun onCleared()"), vm.indexOf("private fun send("))
+        val cleared = vm.substringAfter("override fun onCleared()").substringBefore("\n    }")
         assertTrue(cleared.contains("UrlHttp.trace = null"))
     }
 }

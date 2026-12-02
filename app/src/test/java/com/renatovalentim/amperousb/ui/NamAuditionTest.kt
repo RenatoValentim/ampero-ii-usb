@@ -1,5 +1,6 @@
 package com.renatovalentim.amperousb.ui
 
+import com.renatovalentim.amperousb.domain.*
 import com.renatovalentim.amperousb.protocol.Commands
 import com.renatovalentim.amperousb.protocol.Modules
 import com.renatovalentim.amperousb.protocol.PresetDump
