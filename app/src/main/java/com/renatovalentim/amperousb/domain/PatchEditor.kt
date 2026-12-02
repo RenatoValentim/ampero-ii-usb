@@ -84,7 +84,7 @@ class PatchEditor(private val core: AppCore) {
         if (module != 7 && module != 16) return true
         val slot = p.slotAt(pos)
         val current = if (!p.isEmpty(slot) && (p.module(slot) == 7 || p.module(slot) == 16)) 1 else 0
-        return p.countModule(7) + p.countModule(16) - current < 2
+        return p.countModule(7) + p.countModule(16) - current < 3
     }
 
     /** Put an effect model at a chain position (scene 1 only, like the editor). */

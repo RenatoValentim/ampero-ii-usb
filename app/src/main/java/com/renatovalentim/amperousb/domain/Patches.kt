@@ -38,7 +38,7 @@ class Patches(private val core: AppCore) {
         val i = index.mod(Commands.PRESET_COUNT)
         if (send(Commands.selectPatch(i))) {
             _state.update { it.copy(currentIndex = i, edited = false, scene = 0) }
-            main.postDelayed({ send(Commands.loadPatchData(i)) }, 200)
+            main.postDelayed({ send(Commands.loadPatchData(i)) }, 250)
             log("→ patch ${label(i)}")
         }
     }
