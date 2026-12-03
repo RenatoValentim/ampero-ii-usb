@@ -21,7 +21,12 @@ class LeakRulesTest {
     @Test fun viewModelPostsNothingAfterCleared() {
         val vm = src("ui/AmperoViewModel.kt")
         assertTrue(vm.substringAfter("override fun onCleared()").substringBefore("\n    }").contains("removeCallbacksAndMessages(null)"))
-        assertTrue("background threads must check `cleared` before posting", vm.substringAfter("Thread {").substringBefore("}.start()").contains("cleared"))
+        assertTrue("the core must be closed (drops pending posts)", vm.substringAfter("override fun onCleared()").substringBefore("\n    }").contains("domain.close()"))
+        // background work of the core runs through the Worker port and must check `cleared` before posting back
+        val t3k = src("domain/Tone3000Flow.kt")
+        val work = t3k.substringAfter("core.worker.run(\"t3k-work\"").substringBefore("\n    }")
+        assertTrue("background threads must check `cleared` before posting", work.contains("if (!cleared) main.post"))
+        assertTrue("AppCore.close() must drop everything pending", src("domain/Ports.kt").substringAfter("fun close()").substringBefore("\n    }").contains("main.cancelAll()"))
     }
 
     @Test fun toastsUseTheApplicationContext() {

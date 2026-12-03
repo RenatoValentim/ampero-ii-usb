@@ -1,5 +1,6 @@
 package com.renatovalentim.amperousb.ui
 
+import com.renatovalentim.amperousb.domain.*
 import androidx.compose.foundation.layout.offset
 import com.composables.icons.lucide.*
 import androidx.compose.foundation.verticalScroll

@@ -58,8 +58,6 @@ fun DottedBackground(modifier: Modifier = Modifier.fillMaxSize()) {
     }
 }
 
-/** "A30-5" style label. */
-fun patchLabel(index: Int, perBank: Int): String = "A%02d-%d".format(index / perBank + 1, index % perBank + 1)
 
 /** Roboto bundled with the app (same face as the Stage app), so a phone-wide font change does not make it heavier. */
 val AppFont: androidx.compose.ui.text.font.FontFamily = androidx.compose.ui.text.font.FontFamily(

@@ -1,5 +1,6 @@
 package com.renatovalentim.amperousb.ui
 
+import com.renatovalentim.amperousb.domain.*
 import com.composables.icons.lucide.*
 import com.renatovalentim.amperousb.i18n.tr
 import com.renatovalentim.amperousb.i18n.trf
