@@ -26,9 +26,11 @@ class AmperoApp(
     val editor: PatchEditor = PatchEditor(core)
     val controls: PatchControls = PatchControls(core)
     val routing: RoutingEditor = RoutingEditor(core)
-    val models: UserModelLibrary = UserModelLibrary(core)
+    /** No user model is replaced or deleted under a block that is running it (that hangs the pedal). */
+    val modelGuard: ModelSlotGuard = ModelSlotGuard(core)
+    val models: UserModelLibrary = UserModelLibrary(core, modelGuard)
     val settings: DeviceSettings = DeviceSettings(core)
-    val tone3000: Tone3000Flow = Tone3000Flow(core, models, editor, http)
+    val tone3000: Tone3000Flow = Tone3000Flow(core, models, editor, http, modelGuard)
     /** Inbound port: the pedal connection reports here. */
     val session: PedalSession = PedalSession(core, patches, models, tone3000)
 

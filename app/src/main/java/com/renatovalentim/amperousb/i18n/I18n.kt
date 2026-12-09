@@ -206,6 +206,8 @@ object I18n {
         "Patches por banco" to "Patches per bank",
         "Procurar Ampero" to "Find Ampero",
         "Limpar log" to "Clear log",
+        "Esse modelo está em uso no patch aberto com valores diferentes por cena. Abra outro patch e tente de novo." to "This model is in use in the open patch with different values per scene. Open another patch and try again.",
+        "→ bloco solto antes de trocar o modelo do slot" to "→ block released before changing the slot's model",
         "Log copiado" to "Log copied",
         "Copiar log" to "Copy log",
         "TONE3000: captura %d baixada (%d KB) em %d ms, convertida em %d ms" to "TONE3000: capture %d downloaded (%d KB) in %d ms, converted in %d ms",

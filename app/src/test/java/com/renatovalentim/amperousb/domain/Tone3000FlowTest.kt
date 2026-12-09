@@ -62,11 +62,14 @@ class Tone3000FlowTest {
         assertEquals(namSlotAlg(h, 3) + hex(Commands.requestNamNames()), h.pedal.take())
         assertEquals(false, h.s.t3k!!.busy); assertEquals(1, h.s.t3k!!.current); assertEquals(0, h.s.selectedPos)
 
+        val slot0 = h.s.preset!!.slotAt(0)
         h.app.tone3000.auditionFinish()
         assertNull(h.s.t3k)
-        assertEquals(listOf(hex(Commands.deleteNam(3)), hex(Commands.clearSlot(0, h.s.preset!!.slotAt(0)))), h.pedal.take())
+        // regression (pedal froze): the block lets go of the slot BEFORE the slot is deleted
+        assertEquals(listOf(hex(Commands.clearSlot(0, slot0))), h.pedal.take())
         assertEquals(tr("Slot NAM restaurado"), h.s.toast)
-        h.main.advance(1500); assertEquals(listOf(hex(Commands.requestNamNames())), h.pedal.take())
+        h.main.advance(ModelSlotGuard.DETACH_MS); assertEquals(listOf(hex(Commands.deleteNam(3))), h.pedal.take())
+        h.main.advance(1500 - ModelSlotGuard.DETACH_MS); assertEquals(listOf(hex(Commands.requestNamNames())), h.pedal.take())
     }
 
     @Test fun occupiedSlotIsBackedUpFirstAndRestoredAtTheEnd() {
@@ -88,7 +91,9 @@ class Tone3000FlowTest {
         h.main.advance(NamAudition.IMPORT_SETTLE_MS); h.pedal.take()
 
         h.app.tone3000.auditionFinish()
-        assertEquals(listOf(hex(Commands.importNam(2, "Old", old)), hex(Commands.clearSlot(0, h.s.preset!!.slotAt(0)))), h.pedal.take())
+        assertEquals(listOf(hex(Commands.clearSlot(0, h.s.preset!!.slotAt(0)))), h.pedal.take())
+        h.main.advance(ModelSlotGuard.DETACH_MS)
+        assertEquals(listOf(hex(Commands.importNam(2, "Old", old))), h.pedal.take())
         h.main.advance(6000) // the backup timeout of the finished round does nothing
         assertEquals(listOf(hex(Commands.requestNamNames())), h.pedal.take())
     }
@@ -157,5 +162,41 @@ class Tone3000FlowTest {
         h.app.close()
         h.main.advance(10_000)
         assertTrue(h.pedal.sent.isEmpty())
+    }
+
+    @Test fun nextCaptureIsNeverWrittenUnderTheBlockPlayingIt() {
+        // regression: the 2nd capture went into the slot while the NAM block played it; the pedal froze
+        val h = harness()
+        begin(h, 3)
+        h.app.tone3000.auditionTry(0); h.main.advance(0); h.main.advance(NamAudition.IMPORT_SETTLE_MS); h.pedal.take()
+        val p = h.s.preset!!; val slot = p.slotAt(0); val code = UserModels.NAM_BASE + 3
+        val putBack = hex(Commands.copySlotTo(slot, p.module(slot), p.isOn(0, slot), code, FloatArray(25) { p.param(0, slot, it) }))
+
+        h.app.tone3000.auditionTry(1)
+        h.main.advance(0)
+        assertEquals("block lets go first", listOf(hex(Commands.clearSlot(0, slot))), h.pedal.take())
+        h.main.advance(ModelSlotGuard.DETACH_MS - 1); assertTrue(h.pedal.sent.isEmpty())
+        h.main.advance(1)
+        assertEquals(listOf(hex(namImportFrames(3, "B.nam", blob(2)))), h.pedal.take())
+        h.main.advance(NamAudition.IMPORT_SETTLE_MS)
+        assertEquals("block back on the slot, no second setAlgorithm", listOf(putBack, hex(Commands.requestNamNames())), h.pedal.take())
+        assertEquals(false, h.s.t3k!!.busy); assertEquals(1, h.s.t3k!!.current); assertEquals(code, p.slotCode(slot))
+    }
+
+    @Test fun thePatchsOwnNamBlockIsGivenBack() {
+        val h = harness()
+        val own = TestData.catalog[UserModels.NAM_BASE]!! // the patch plays user NAM 1
+        h.app.editor.placeAlg(2, own); h.pedal.take()
+        val p = h.s.preset!!; val slot = p.slotAt(2)
+        val before = hex(Commands.copySlotTo(slot, p.module(slot), p.isOn(0, slot), UserModels.NAM_BASE, FloatArray(25) { p.param(0, slot, it) }))
+        begin(h, 3)
+        h.app.tone3000.auditionTry(0); h.main.advance(0); h.pedal.take()
+        h.main.advance(NamAudition.IMPORT_SETTLE_MS)
+        assertEquals("the patch's NAM block plays the test slot", UserModels.NAM_BASE + 3, p.slotCode(slot)); h.pedal.take()
+
+        h.app.tone3000.auditionFinish()
+        assertEquals(listOf(before), h.pedal.take())
+        assertEquals(UserModels.NAM_BASE, p.slotCode(slot))
+        h.main.advance(ModelSlotGuard.DETACH_MS); assertEquals(listOf(hex(Commands.deleteNam(3))), h.pedal.take())
     }
 }

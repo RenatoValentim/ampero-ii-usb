@@ -20,6 +20,7 @@ import java.nio.ByteOrder
 class Tone3000Flow(
     private val core: AppCore, private val models: UserModelLibrary, private val editor: PatchEditor,
     private val defaultHttp: com.renatovalentim.amperousb.cloud.Http,
+    private val guard: ModelSlotGuard,
 ) {
     private val _state get() = core.state
     private val main get() = core.main
@@ -34,7 +35,6 @@ class Tone3000Flow(
     private fun log(line: String) = core.log(line)
     private fun label(index: Int): String = core.label(index)
     private fun requestNamNames() = models.requestNamNames()
-    private fun clearPos(pos: Int) = editor.clearPos(pos)
 
     // ------------------------------------------------------------------ TONE3000
     var tone3000ClientId: String
@@ -85,6 +85,10 @@ class Tone3000Flow(
     ) {
         var backup: com.renatovalentim.amperousb.protocol.ModelExport? = null
         var placedPos: Int? = null
+        /** Position of the block that plays the test slot (placed by us, or the patch's own NAM block). */
+        var blockPos: Int? = null
+        /** The patch's own NAM block as it was before the round pointed it at the test slot (given back at the end). */
+        var original: Pair<Int, SlotClip>? = null
         /** Downloads by capture index, started in the background as soon as the list opens (see prefetch). */
         val files = java.util.concurrent.ConcurrentHashMap<Int, java.util.concurrent.FutureTask<ByteArray>>()
         /** Converted pedal blobs (name, BMAN) by capture index: converting a large .nam once is enough. */
@@ -154,18 +158,22 @@ class Tone3000Flow(
             val t1 = System.currentTimeMillis()
             if (!cleared) main.post {
                 if (cleared || audition !== a || gen != a.generation) return@post
-                if (!send(frames)) { auditionAbort(tr("Pedaleira desconectada")); return@post }
                 val t2 = System.currentTimeMillis()
-                // the pedal needs the import to finish before the block reloads the model
-                main.postDelayed({
-                    if (audition !== a || gen != a.generation) return@postDelayed
-                    val msg = auditionPoint(a)
-                    _state.update { s -> s.copy(t3k = s.t3k?.copy(busy = false)) }
-                    requestNamNames()
-                    log(trf("TONE3000: captura %d pronta em %d ms (download/conversão %d ms, envio %d ms)", index + 1,
-                        System.currentTimeMillis() - t0, t1 - t0, t2 - t1))
-                    msg?.let { toast(it) }
-                }, NamAudition.IMPORT_SETTLE_MS)
+                // the block playing the test slot lets go first: writing a model under a running block hangs the pedal
+                guard.change(UserModels.NAM_BASE + a.slot, NamAudition.IMPORT_SETTLE_MS, force = true,
+                    op = {
+                        if (audition !== a || gen != a.generation) false
+                        else send(frames).also { if (!it) auditionAbort(tr("Pedaleira desconectada")) }
+                    },
+                    done = { ok ->
+                        if (!ok || audition !== a || gen != a.generation) return@change
+                        val msg = auditionPoint(a)
+                        _state.update { s -> s.copy(t3k = s.t3k?.copy(busy = false)) }
+                        requestNamNames()
+                        log(trf("TONE3000: captura %d pronta em %d ms (download/conversão %d ms, envio %d ms)", index + 1,
+                            System.currentTimeMillis() - t0, t1 - t0, t2 - t1))
+                        msg?.let { toast(it) }
+                    })
             }
             null
         }
@@ -216,8 +224,16 @@ class Tone3000Flow(
         val code = UserModels.NAM_BASE + a.slot
         val alg = catalog[code] ?: return null
         val module = Modules.byteFor(alg.module, code)
-        val target = NamAudition.target(p, module) ?: return tr("Sem posição livre no patch para um bloco NAM")
+        val target = a.blockPos?.let { pos -> NamAudition.Target(pos, p.isEmpty(p.slotAt(pos))) }
+            ?: NamAudition.target(p, module) ?: return tr("Sem posição livre no patch para um bloco NAM")
         val slot = p.slotAt(target.pos)
+        a.blockPos = target.pos
+        if (!target.place && p.slotCode(slot) == code) { // already playing the test slot (put back by the guard)
+            _state.update { it.copy(selectedPos = target.pos) }
+            return null
+        }
+        if (!target.place && a.placedPos == null && a.original == null)
+            a.original = target.pos to SlotClip(p.module(slot), p.slotCode(slot), p.isOn(0, slot), FloatArray(25) { p.param(0, slot, it) }, "")
         if (!edit(Commands.setAlgorithm(slot, module, code, true))) return tr("Pedaleira desconectada")
         if (target.place && a.placedPos == null) a.placedPos = target.pos
         p.setSlot(slot, module, code)
@@ -246,13 +262,19 @@ class Tone3000Flow(
         }
         // the converted blob is cached: no conversion of a large .nam on the main thread
         val frames = try { a.blobs[i]?.let { Commands.importNam(target, name, it.second) } ?: namImportFrames(target, "$name.nam", file, name) } catch (e: Exception) { toast(e.message); return }
-        if (!send(frames)) { toast(tr("Pedaleira desconectada")); return }
+        if (!_state.value.connected) { toast(tr("Pedaleira desconectada")); return }
+        val before = ui
         _state.update { s -> s.copy(t3k = s.t3k?.copy(saved = saved, savedNames = savedNames, busy = true)) }
-        main.postDelayed({
+        val refused = guard.change(UserModels.NAM_BASE + target, 1500, op = { send(frames) }, done = { ok ->
             if (audition === a) _state.update { s -> s.copy(t3k = s.t3k?.copy(busy = false)) }
+            if (!ok) { toast(tr("Pedaleira desconectada")); return@change }
             requestNamNames()
             toast(trf("NAM \"%s\" salvo no slot %d", name, target + 1))
-        }, 1500)
+        })
+        if (refused != null) { // a block of this patch plays that slot with per-scene values: nothing was sent
+            if (audition === a) _state.update { s -> s.copy(t3k = s.t3k?.copy(saved = before.saved, savedNames = before.savedNames, busy = false)) }
+            toast(refused)
+        }
     }
 
     /** "Concluir": the test slot goes back to what it had, unless a capture was saved into it. */
@@ -264,14 +286,23 @@ class Tone3000Flow(
         _state.update { it.copy(t3k = null) }
         if (a.generation == 0) { toast(tr("Seleção no TONE3000 cancelada")); return } // nothing was loaded yet
         val kept = a.keptIndex
-        val ok = when (NamAudition.finish(kept, ui?.current, a.backup != null)) {
-            NamAudition.End.LEAVE -> true
+        val code = UserModels.NAM_BASE + a.slot
+        val ok = _state.value.connected
+        when (val end = NamAudition.finish(kept, ui?.current, a.backup != null)) {
+            NamAudition.End.LEAVE -> {}
             NamAudition.End.RELOAD_KEPT -> a.files[kept!!]?.takeIf { it.isDone }?.let { runCatching { it.get() }.getOrNull() }?.let { f ->
-                send(namImportFrames(a.slot, "${a.session.models[kept].name.ifBlank { "TONE3000" }}.nam", f, a.keptName)) } ?: false
-            NamAudition.End.RESTORE_BACKUP -> a.backup!!.let { b -> send(Commands.importNam(a.slot, b.name, b.file)) }
-            NamAudition.End.CLEAR -> send(Commands.deleteNam(a.slot))
+                val frames = namImportFrames(a.slot, "${a.session.models[kept].name.ifBlank { "TONE3000" }}.nam", f, a.keptName)
+                guard.change(code, NamAudition.IMPORT_SETTLE_MS, force = true, op = { send(frames) })
+            }
+            NamAudition.End.RESTORE_BACKUP, NamAudition.End.CLEAR -> {
+                // the test block goes away (or back to what the patch had) before the slot is touched
+                val freed = auditionRelease(a)
+                val slotOp: () -> Boolean = if (end == NamAudition.End.RESTORE_BACKUP) { { a.backup!!.let { b -> send(Commands.importNam(a.slot, b.name, b.file)) } } }
+                    else { { send(Commands.deleteNam(a.slot)) } }
+                val run = { guard.change(code, NamAudition.IMPORT_SETTLE_MS, force = true, op = slotOp); Unit }
+                if (freed) main.postDelayed(run, ModelSlotGuard.DETACH_MS) else run()
+            }
         }
-        if (kept == null) a.placedPos?.let { clearPos(it) }
         main.postDelayed({ requestNamNames() }, 1500)
         val n = ui?.saved?.size ?: 0
         toast(when {
@@ -279,6 +310,29 @@ class Tone3000Flow(
             n > 0 -> trf("%d captura(s) salva(s)", n)
             else -> tr("Slot NAM restaurado")
         })
+    }
+
+    /** Takes the test block away (placed by us) or gives the patch's own NAM block back; true when something was sent. */
+    private fun auditionRelease(a: Audition): Boolean {
+        val p = _state.value.preset ?: return false
+        a.original?.let { (pos, c) ->
+            val slot = p.slotAt(pos)
+            if (!edit(Commands.copySlotTo(slot, c.module, c.on, c.code, c.params))) return false
+            p.setSlot(slot, c.module, c.code)
+            c.params.forEachIndexed { i, v -> p.setParamAllScenes(slot, i, v) }
+            p.setOn(0, slot, c.on)
+            bump()
+            return true
+        }
+        val pos = a.placedPos ?: return false
+        val slot = p.slotAt(pos)
+        if (p.isEmpty(slot)) return false
+        if (!edit(Commands.clearSlot(0, slot))) return false
+        p.setSlot(slot, -1, -1)
+        p.clearTargetsAt(pos)
+        _state.update { it.copy(edited = true, presetVersion = it.presetVersion + 1) }
+        log("→ ${positionLabel(pos)}: removido")
+        return true
     }
 
     /** Runs network work off the main thread; a non-null result (or error) is shown as a toast. */
