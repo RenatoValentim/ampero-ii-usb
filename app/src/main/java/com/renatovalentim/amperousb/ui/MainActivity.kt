@@ -95,6 +95,7 @@ fun AppScreen(vm: AmperoViewModel) {
     }
     // a TONE3000 tone with several captures: the site's Select always hands back the whole tone, so the choice is made here
     s.t3k?.let { AuditionDialog(it, s.namNames, onTry = vm::auditionTry, onSave = { slot, name -> vm.auditionSaveTo(slot, name) }, onFinish = vm::auditionFinish) }
+    s.irAudition?.let { IrAuditionDialog(it, s.irNames, onTry = vm::irAuditionTry, onSave = { slot, name -> vm.irAuditionSaveTo(slot, name) }, onFinish = vm::irAuditionFinish) }
     Box(Modifier.fillMaxSize().background(Bg)) {
         DottedBackground()
         Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {

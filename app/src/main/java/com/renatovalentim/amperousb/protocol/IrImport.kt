@@ -19,7 +19,8 @@ object IrImport {
 
     class WavException(message: String) : Exception(message)
 
-    data class Wav(val channels: Int, val sampleRate: Int, val bits: Int, val pcm: ByteArray, val frames: Int)
+    /** [float]: IEEE float samples (format 3); otherwise integer PCM ([bits] 8 = unsigned). */
+    data class Wav(val channels: Int, val sampleRate: Int, val bits: Int, val pcm: ByteArray, val frames: Int, val float: Boolean = false)
 
     /** Reads a RIFF/WAVE (PCM, 24-bit) file. Unknown chunks (LIST, junk, ...) are skipped. */
     fun parseWav(file: ByteArray): Wav {
@@ -52,25 +53,40 @@ object IrImport {
             pos = next.toInt()
         }
         if (dataOff < 0) throw WavException(tr("Sem dados de áudio"))
-        if (format != 1) throw WavException(tr("Só PCM é suportado"))
-        if (bits != 24) throw WavException(trf("Precisa ser 24 bits (é %d)", bits))
+        // integer PCM 8/16/24/32 bits or float 32/64 bits (IRs from TONE3000 / Drive come in all of these)
+        val float = format == 3
+        if (format != 1 && !float) throw WavException(tr("Só PCM é suportado"))
+        if (float && bits != 32 && bits != 64) throw WavException(trf("Formato não suportado: float de %d bits", bits))
+        if (!float && bits !in setOf(8, 16, 24, 32)) throw WavException(trf("Formato não suportado: %d bits", bits))
         if (channels < 1) throw WavException(tr("Canais inválidos"))
-        val frameBytes = 3 * channels
+        val frameBytes = bits / 8 * channels
         val frames = dataLen / frameBytes
         if (frames == 0) throw WavException(tr("Arquivo sem amostras"))
-        return Wav(channels, rate, bits, file.copyOfRange(dataOff, dataOff + frames * frameBytes), frames)
+        return Wav(channels, rate, bits, file.copyOfRange(dataOff, dataOff + frames * frameBytes), frames, float)
     }
+
+    /** One sample as a signed 24-bit value (24-bit PCM is taken as is, the rest is scaled to 24 bits). */
+    private fun sample24(wav: Wav, o: Int): Int {
+        val p = wav.pcm
+        fun u(i: Int) = p[o + i].toInt() and 0xFF
+        return when {
+            wav.float && wav.bits == 32 -> scale(java.lang.Float.intBitsToFloat(u(0) or (u(1) shl 8) or (u(2) shl 16) or (u(3) shl 24)).toDouble())
+            wav.float -> scale(java.lang.Double.longBitsToDouble((0 until 8).fold(0L) { acc, i -> acc or (u(i).toLong() shl (8 * i)) }))
+            wav.bits == 24 -> u(0) or (u(1) shl 8) or (p[o + 2].toInt() shl 16) // p[o+2] is signed: sign-extends
+            wav.bits == 16 -> (u(0) or (p[o + 1].toInt() shl 8)) shl 8
+            wav.bits == 32 -> (u(0) or (u(1) shl 8) or (u(2) shl 16) or (p[o + 3].toInt() shl 24)) shr 8
+            else -> (u(0) - 128) shl 16 // 8-bit WAV is unsigned
+        }
+    }
+
+    private fun scale(v: Double): Int = if (v.isNaN()) 0 else (v.coerceIn(-1.0, 1.0) * 8388607.0).toInt().coerceIn(-8388608, 8388607)
 
     /** First channel of up to [SAMPLES] frames as 24-bit values sign-extended to int32 little-endian, zero padded to [DATA_BYTES]. */
     fun toIrData(wav: Wav): ByteArray {
         val out = ByteBuffer.allocate(DATA_BYTES).order(ByteOrder.LITTLE_ENDIAN)
         val n = minOf(wav.frames, SAMPLES)
-        val step = 3 * wav.channels
-        for (i in 0 until n) {
-            val o = i * step
-            val v = (wav.pcm[o].toInt() and 0xFF) or ((wav.pcm[o + 1].toInt() and 0xFF) shl 8) or (wav.pcm[o + 2].toInt() shl 16)
-            out.putInt(v) // wav.pcm[o+2] is signed, so shl 16 sign-extends
-        }
+        val step = wav.bits / 8 * wav.channels
+        for (i in 0 until n) out.putInt(sample24(wav, i * step))
         return out.array()
     }
 

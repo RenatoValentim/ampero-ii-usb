@@ -30,7 +30,8 @@ class AmperoApp(
     val modelGuard: ModelSlotGuard = ModelSlotGuard(core)
     val models: UserModelLibrary = UserModelLibrary(core, modelGuard)
     val settings: DeviceSettings = DeviceSettings(core)
-    val tone3000: Tone3000Flow = Tone3000Flow(core, models, editor, http, modelGuard)
+    val irAudition: IrAudition = IrAudition(core, models, modelGuard)
+    val tone3000: Tone3000Flow = Tone3000Flow(core, models, editor, http, modelGuard, irAudition)
     /** Inbound port: the pedal connection reports here. */
     val session: PedalSession = PedalSession(core, patches, models, tone3000)
 

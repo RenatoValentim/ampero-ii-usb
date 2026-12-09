@@ -73,6 +73,8 @@ data class UiState(
     val export: com.renatovalentim.amperousb.protocol.ModelExport? = null,
     /** Captures of the tone picked on TONE3000 being tried on the pedal before one is kept. */
     val t3k: T3kAuditionUi? = null,
+    /** IR test round (files from the phone / Drive, or TONE3000), null when none is open. */
+    val irAudition: IrAuditionUi? = null,
     val clipboard: SlotClip? = null,
     val toast: String? = null,
 ) {
@@ -177,3 +179,21 @@ internal fun namBlob(fileName: String, file: ByteArray, name: String? = null): P
 
 /** "A30-5" style label. */
 fun patchLabel(index: Int, perBank: Int): String = "A%02d-%d".format(index / perBank + 1, index % perBank + 1)
+
+
+/** IR test round on screen: [slot] is the free user IR slot used to play each candidate. */
+data class IrAuditionUi(
+    val names: List<String>,
+    val slot: Int,
+    val current: Int? = null,
+    val busy: Boolean = false,
+    /** Saved so far: user IR slot → candidate index. */
+    val saved: Map<Int, Int> = emptyMap(),
+    val savedNames: Map<Int, String> = emptyMap(),
+    /** Candidates that are not usable WAVs (or failed to download). */
+    val failed: Set<Int> = emptySet(),
+)
+
+/** User IR slots that hold nothing (the pedal names them "User IR n" or leaves them blank). */
+fun irSlotIsEmpty(irNames: List<String>, slot: Int): Boolean =
+    irNames.getOrNull(slot)?.trim().let { it.isNullOrEmpty() || it.startsWith("User IR") }

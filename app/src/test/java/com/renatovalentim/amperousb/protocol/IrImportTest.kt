@@ -76,8 +76,9 @@ class IrImportTest {
     @Test fun rejectsFilesThatAreNotUsableWavs() {
         assertThrows(IrImport.WavException::class.java) { IrImport.parseWav(ByteArray(10)) }
         assertThrows(IrImport.WavException::class.java) { IrImport.parseWav(ByteArray(100)) }
-        assertThrows(IrImport.WavException::class.java) { IrImport.parseWav(wav(IntArray(10), bits = 16)) }
-        assertThrows(IrImport.WavException::class.java) { IrImport.parseWav(wav(IntArray(10), format = 3)) }
+        assertThrows(IrImport.WavException::class.java) { IrImport.parseWav(wav(IntArray(10), bits = 12)) }
+        assertThrows(IrImport.WavException::class.java) { IrImport.parseWav(wav(IntArray(10), format = 3, bits = 24)) }
+        assertThrows(IrImport.WavException::class.java) { IrImport.parseWav(wav(IntArray(10), format = 2)) }
         assertThrows(IrImport.WavException::class.java) { IrImport.parseWav(wav(IntArray(0))) }
         val riffAsMp3 = wav(IntArray(10)).also { it[8] = 'X'.code.toByte() }
         assertThrows(IrImport.WavException::class.java) { IrImport.parseWav(riffAsMp3) }
@@ -129,5 +130,35 @@ class IrImportTest {
         val msg = frames.mapNotNull { rs.feed(it) }.single()
         assertEquals(Commands.IR_IMPORT, msg.cmd)
         assertArrayEquals(IrImport.body(7, "Teste.wav", w), msg.data)
+    }
+
+    private fun first(data: ByteArray, n: Int) = (0 until n).map { ByteBuffer.wrap(data).order(ByteOrder.LITTLE_ENDIAN).getInt(it * 4) }
+
+    @Test fun sixteenBitIsScaledToTwentyFour() {
+        // IRs from TONE3000 / Drive are often 16-bit; they were refused before
+        val data = IrImport.toIrData(IrImport.parseWav(wav(intArrayOf(0x7FFF, -1, -0x8000, 1), bits = 16)))
+        assertEquals(listOf(0x7FFF00, -256, -0x800000, 256), first(data, 4))
+    }
+
+    @Test fun thirtyTwoBitIntegerKeepsTheTop24Bits() {
+        val data = IrImport.toIrData(IrImport.parseWav(wav(intArrayOf(0x7FFFFFFF, -0x80000000, 0x100, 0), bits = 32)))
+        assertEquals(listOf(0x7FFFFF, -0x800000, 1, 0), first(data, 4))
+    }
+
+    @Test fun floatSamplesAreScaledAndClipped() {
+        fun f(v: Float) = java.lang.Float.floatToIntBits(v)
+        val data = IrImport.toIrData(IrImport.parseWav(wav(intArrayOf(f(1f), f(-1f), f(0.5f), f(3f), f(Float.NaN)), bits = 32, format = 3)))
+        assertEquals(listOf(8388607, -8388607, 4194303, 8388607, 0), first(data, 5))
+    }
+
+    @Test fun eightBitIsUnsigned() {
+        val data = IrImport.toIrData(IrImport.parseWav(wav(intArrayOf(128, 255, 0), bits = 8)))
+        assertEquals(listOf(0, 127 shl 16, -128 shl 16), first(data, 3))
+    }
+
+    @Test fun twentyFourBitStaysBitExact() {
+        // the path that matches the Stage app byte for byte must not change
+        val v = intArrayOf(0x123456, -0x123456, 0x7FFFFF, -0x800000)
+        assertEquals(listOf(0x123456, -0x123456, 0x7FFFFF, -0x800000), first(IrImport.toIrData(IrImport.parseWav(wav(v))), 4))
     }
 }

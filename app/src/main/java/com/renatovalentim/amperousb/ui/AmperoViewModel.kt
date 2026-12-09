@@ -157,6 +157,21 @@ class AmperoViewModel(app: Application) : AndroidViewModel(app), AmperoConnectio
     fun auditionSaveTo(target: Int, typedName: String? = null) = domain.tone3000.auditionSaveTo(target, typedName)
     fun auditionFinish() = domain.tone3000.auditionFinish()
 
+    // ------------------------------------------------------------ IR test round
+    fun tone3000StartIr(): String? = domain.tone3000.tone3000StartIr()
+    /** IRs picked on the phone (Google Drive and other providers show up in the same picker). */
+    fun irAuditionFiles(uris: List<android.net.Uri>) {
+        val ctx = getApplication<Application>()
+        domain.irAudition.start(uris.map { u ->
+            com.renatovalentim.amperousb.domain.AuditionItem(displayName(ctx, u)) {
+                readLimited(ctx, u) ?: throw java.io.IOException(com.renatovalentim.amperousb.i18n.tr("Não foi possível ler o arquivo (ou é grande demais)"))
+            }
+        })
+    }
+    fun irAuditionTry(index: Int) = domain.irAudition.tryItem(index)
+    fun irAuditionSaveTo(target: Int, typedName: String? = null) = domain.irAudition.saveTo(target, typedName)
+    fun irAuditionFinish() = domain.irAudition.finish()
+
     // -------------------------------------------------------- pedal / app settings
     var fxListView: Boolean
         get() = domain.settings.fxListView

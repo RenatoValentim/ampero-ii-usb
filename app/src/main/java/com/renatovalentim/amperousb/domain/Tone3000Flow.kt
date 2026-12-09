@@ -21,6 +21,7 @@ class Tone3000Flow(
     private val core: AppCore, private val models: UserModelLibrary, private val editor: PatchEditor,
     private val defaultHttp: com.renatovalentim.amperousb.cloud.Http,
     private val guard: ModelSlotGuard,
+    private val irAudition: IrAudition,
 ) {
     private val _state get() = core.state
     private val main get() = core.main
@@ -48,8 +49,18 @@ class Tone3000Flow(
         val verifier = com.renatovalentim.amperousb.cloud.Tone3000.newVerifier()
         val st = com.renatovalentim.amperousb.cloud.Tone3000.newState()
         // kept in prefs: the app may be killed while the browser is open
-        prefs.edit().putString("t3kVerifier", verifier).putString("t3kState", st).putInt("t3kSlot", slot).apply()
+        prefs.edit().putString("t3kVerifier", verifier).putString("t3kState", st).putInt("t3kSlot", slot).putString("t3kKind", "nam").apply()
         return com.renatovalentim.amperousb.cloud.Tone3000.authorizeUrl(id, verifier, st)
+    }
+
+    /** Same sign-in, for impulse responses: the round tries them through a free user IR slot ([IrAudition]). */
+    fun tone3000StartIr(): String? {
+        val id = tone3000ClientId
+        if (id.isBlank()) return null
+        val verifier = com.renatovalentim.amperousb.cloud.Tone3000.newVerifier()
+        val st = com.renatovalentim.amperousb.cloud.Tone3000.newState()
+        prefs.edit().putString("t3kVerifier", verifier).putString("t3kState", st).putInt("t3kSlot", -1).putString("t3kKind", "ir").apply()
+        return com.renatovalentim.amperousb.cloud.Tone3000.authorizeUrl(id, verifier, st, ir = true)
     }
 
     /** Redirect back from tone3000.com: download the A2 model, convert it and send it to the pending slot. */
@@ -58,17 +69,23 @@ class Tone3000Flow(
         val expected = prefs.getString("t3kState", null)
         val verifier = prefs.getString("t3kVerifier", null)
         val slot = prefs.getInt("t3kSlot", -1)
-        prefs.edit().remove("t3kState").remove("t3kVerifier").remove("t3kSlot").apply() // one use only
+        val ir = prefs.getString("t3kKind", null) == "ir"
+        prefs.edit().remove("t3kState").remove("t3kVerifier").remove("t3kSlot").remove("t3kKind").apply() // one use only
         if (cb.canceled) { toast(tr("Seleção no TONE3000 cancelada")); return }
         if (expected == null || verifier == null || cb.state != expected) { toast(tr("Resposta do TONE3000 não confere; tente de novo")); return }
-        if (cb.error != null || cb.code == null || cb.toneId == null || slot !in 0 until UserModels.TONE_COUNT) {
+        if (cb.error != null || cb.code == null || cb.toneId == null || (!ir && slot !in 0 until UserModels.TONE_COUNT)) {
             toast("TONE3000: " + (cb.error ?: tr("nenhum tom escolhido"))); return
         }
         val clientId = tone3000ClientId
         toast(tr("Baixando do TONE3000…"))
         t3kWork {
-            val session = com.renatovalentim.amperousb.cloud.tone3000Login(http, clientId, verifier, cb.code, cb.toneId)
-            if (!cleared) main.post { if (!cleared) auditionStart(session, slot, http) }
+            val session = com.renatovalentim.amperousb.cloud.tone3000Login(http, clientId, verifier, cb.code, cb.toneId, ir)
+            if (!cleared) main.post {
+                if (cleared) return@post
+                if (ir) irAudition.start(session.models.map { m ->
+                    AuditionItem(m.name.ifBlank { "IR" } + ".wav") { com.renatovalentim.amperousb.cloud.tone3000Fetch(http, session, m) }
+                }) else auditionStart(session, slot, http)
+            }
             null
         }
     }

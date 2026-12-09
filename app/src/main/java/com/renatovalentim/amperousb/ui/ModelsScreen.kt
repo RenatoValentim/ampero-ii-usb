@@ -78,6 +78,10 @@ fun ModelsScreen(s: UiState, vm: AmperoViewModel, section: ModelSection) {
     var confirmDelete by remember { mutableStateOf<Pair<Int, Int>?>(null) }
     var editKey by remember { mutableStateOf(false) }
 
+    // several WAVs to try (phone storage, Google Drive and any other provider appear in this picker)
+    val irPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
+        if (uris.isNotEmpty()) vm.irAuditionFiles(uris)
+    }
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         val slot = pickSlot
         val kindNow = pickKind
@@ -147,13 +151,27 @@ fun ModelsScreen(s: UiState, vm: AmperoViewModel, section: ModelSection) {
 
         if (section == ModelSection.IR) {
         item {
-            Text(tr("Importe arquivos WAV (mono, 44,1 kHz, 24 bits). Toque em um slot para enviar."), color = Dim, fontSize = 13.sp,
+            Text(tr("Teste IRs antes de salvar, do celular, do Google Drive ou do TONE3000. Ou toque num slot para importar um WAV direto."), color = Dim, fontSize = 13.sp,
                 modifier = Modifier.padding(bottom = 8.dp))
+        }
+        item {
+            Row(Modifier.fillMaxWidth().clickable(enabled = s.connected) { irPicker.launch(IR_MIME) }.padding(vertical = 10.dp)) {
+                Text(tr("Testar IRs do celular / Drive"), color = if (s.connected) Gold else Dim)
+            }
+        }
+        item {
+            Row(Modifier.fillMaxWidth().clickable(enabled = s.connected) {
+                val url = vm.tone3000StartIr()
+                if (url == null) editKey = true
+                else openTone3000(context, url) { vm.toast(tr("Nenhum navegador instalado")) }
+            }.padding(vertical = 10.dp)) {
+                Text(tr("Testar IRs do TONE3000"), color = if (s.connected) Gold else Dim)
+            }
         }
         if (s.irNames.isEmpty()) item { Text(if (s.connected) tr("Carregando…") else tr("Conecte a Ampero."), color = Dim) }
         itemsIndexed(s.irNames) { i, n ->
             ModelRow(i, n, s.connected, importLabel = tr("Importar WAV"),
-                onImport = { pickSlot = i; pickKind = 0; picker.launch(arrayOf("audio/wav", "audio/x-wav", "audio/wave", "application/octet-stream")) },
+                onImport = { pickSlot = i; pickKind = 0; picker.launch(IR_MIME) },
                 onRename = { rename = 0 to i }, onDelete = { confirmDelete = 0 to i })
         }
         }
@@ -228,3 +246,6 @@ internal fun openTone3000(context: Context, url: String, onNoBrowser: () -> Unit
 /** Kinds of user models on the pedal, each shown in its own tab. */
 enum class ModelSection(val title: String) { CLONE("Clone"), NAM("NAM"), IR("IR") }
 
+
+/** WAV types offered by the pickers (some providers, Drive included, report WAVs as octet-stream). */
+private val IR_MIME: Array<String> = arrayOf("audio/wav", "audio/x-wav", "audio/wave", "audio/vnd.wave", "application/octet-stream")

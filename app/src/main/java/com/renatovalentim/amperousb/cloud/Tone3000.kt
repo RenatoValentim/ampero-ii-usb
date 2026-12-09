@@ -32,11 +32,13 @@ object Tone3000 {
 
     private fun enc(s: String): String = URLEncoder.encode(s, "UTF-8")
 
-    fun authorizeUrl(clientId: String, verifier: String, state: String): String = "$BASE/oauth/authorize?" + listOf(
+    /** Select a tone: NAM (A2 only, what the pedal runs) or, with [ir], impulse responses (no architecture). */
+    fun authorizeUrl(clientId: String, verifier: String, state: String, ir: Boolean = false): String = "$BASE/oauth/authorize?" + (listOf(
         "client_id" to clientId, "redirect_uri" to REDIRECT, "response_type" to "code",
         "code_challenge" to challenge(verifier), "code_challenge_method" to "S256", "state" to state,
-        "prompt" to "select_tone", "format" to "nam", "architecture" to "2", "menubar" to "true",
-    ).joinToString("&") { (k, v) -> "$k=${enc(v)}" }
+        "prompt" to "select_tone", "format" to if (ir) "ir" else "nam",
+    ) + (if (ir) emptyList() else listOf("architecture" to "2")) + listOf("menubar" to "true"))
+        .joinToString("&") { (k, v) -> "$k=${enc(v)}" }
 
     class Callback(val code: String?, val state: String?, val toneId: String?, val canceled: Boolean, val error: String?)
 
@@ -89,6 +91,13 @@ object Tone3000 {
      * One entry per captured model of the tone (a tone can hold dozens: mic positions, gain settings…),
      * each resolved with [pick], in the site's order; the user chooses which one goes to the pedal.
      */
+    /** IR tones: every impulse response once (a pack holds one per mic / position). */
+    fun irChoices(models: List<Model>): List<Model> {
+        val out = models.groupBy { it.name.trim() }.values.map { it.first() }
+        if (out.isEmpty()) throw Tone3000Exception(tr("Esse tom não tem IRs para baixar"))
+        return out
+    }
+
     fun choices(models: List<Model>): List<Model> {
         pick(models) // same "no A2" error
         return models.filter { it.architecture == 2 }.groupBy { it.name.trim() }.values.map { pick(it) }
@@ -231,14 +240,16 @@ object HttpTrace {
 }
 
 /** Code → token → the tone's A2 models (one per capture). */
-fun tone3000Login(http: Http, clientId: String, verifier: String, code: String, toneId: String): Tone3000Session {
+fun tone3000Login(http: Http, clientId: String, verifier: String, code: String, toneId: String, ir: Boolean = false): Tone3000Session {
     val (ts, tb) = http.request("POST", "${Tone3000.BASE}/oauth/token", mapOf("Content-Type" to "application/x-www-form-urlencoded"),
         Tone3000.tokenForm(clientId, code, verifier).toByteArray())
     if (ts !in 200..299) throw Tone3000.Tone3000Exception(trf("Login no TONE3000 falhou (%d)", ts))
     val auth = mapOf("Authorization" to "Bearer ${Tone3000.parseToken(String(tb))}")
-    val (ms, mb) = http.request("GET", "${Tone3000.BASE}/models?tone_id=${java.net.URLEncoder.encode(toneId, "UTF-8")}&architecture=2&page_size=100", auth)
+    val arch = if (ir) "" else "&architecture=2"
+    val (ms, mb) = http.request("GET", "${Tone3000.BASE}/models?tone_id=${java.net.URLEncoder.encode(toneId, "UTF-8")}$arch&page_size=100", auth)
     if (ms !in 200..299) throw Tone3000.Tone3000Exception(trf("Não foi possível listar os modelos (%d)", ms))
-    return Tone3000Session(auth, Tone3000.choices(Tone3000.parseModels(String(mb))))
+    val models = Tone3000.parseModels(String(mb))
+    return Tone3000Session(auth, if (ir) Tone3000.irChoices(models) else Tone3000.choices(models))
 }
 
 /** The .nam file of one model chosen from the session. */
