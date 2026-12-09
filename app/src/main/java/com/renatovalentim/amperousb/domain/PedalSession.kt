@@ -32,7 +32,7 @@ class PedalSession(private val core: AppCore, private val patches: Patches, priv
     private fun label(index: Int): String = core.label(index)
     private fun refreshAll() = patches.refreshAll()
     private fun loadNames() = patches.loadNames()
-    private fun requestModelNames() = models.requestModelNames()
+    private fun requestModelNames() = models.refreshModelNames() // a screen may have asked already
     private fun auditionBackup(e: com.renatovalentim.amperousb.protocol.ModelExport): Boolean = t3k.auditionBackup(e)
 
     fun clearLog() = _state.update { it.copy(log = emptyList()) }
@@ -47,6 +47,7 @@ class PedalSession(private val core: AppCore, private val patches: Patches, priv
 
     override fun onStatus(connected: Boolean, deviceName: String?) {
         _state.update { it.copy(connected = connected, deviceName = deviceName) }
+        models.forgetNames() // what a pedal said before this (re)connection is not trusted
         if (connected) {
             if (com.renatovalentim.amperousb.data.DeviceSession.isNewDevice(sessionDevice, deviceName)) {
                 sessionDevice = deviceName
@@ -145,13 +146,11 @@ class PedalSession(private val core: AppCore, private val patches: Patches, priv
             Commands.PRESET_CHANGED -> if (d.size >= 4) _state.update { it.copy(edited = msg.u32(0) != 0) }
             Commands.LIST_CHANGED -> main.postDelayed({ loadNames() }, 200)
             Commands.FIRMWARE -> _state.update { it.copy(firmware = Commands.cString(d, 0, d.size)) }
-            Commands.IR_LIST -> _state.update { s ->
-                s.copy(irNames = Commands.parseIrNames(d))
-            }
-            Commands.TONE_NAMES -> _state.update { s -> s.copy(toneNames = Commands.parseToneNames(d)) }
+            Commands.IR_LIST -> { models.namesArrived(UserModelLibrary.IR); _state.update { s -> s.copy(irNames = Commands.parseIrNames(d)) } }
+            Commands.TONE_NAMES -> { models.namesArrived(UserModelLibrary.CLONE); _state.update { s -> s.copy(toneNames = Commands.parseToneNames(d)) } }
             Commands.TONE_TOTAL -> com.renatovalentim.amperousb.protocol.ModelExchange.parse(d, false)?.let { e -> _state.update { it.copy(export = e) } }
             Commands.NAM_TOTAL -> com.renatovalentim.amperousb.protocol.ModelExchange.parse(d, true)?.let { e -> if (!auditionBackup(e)) _state.update { it.copy(export = e) } }
-            Commands.NAM_NAMES -> _state.update { s -> s.copy(namNames = Commands.parseNamNames(d)) }
+            Commands.NAM_NAMES -> { models.namesArrived(UserModelLibrary.NAM); _state.update { s -> s.copy(namNames = Commands.parseNamNames(d)) } }
             Commands.DRUM -> if (d.size >= 6) _state.update {
                 it.copy(drum = DrumState(playing = u8(5) == 1, bpm = msg.u16(2), volume = u8(1), sync = u8(0) == 1, style = u8(4)))
             }

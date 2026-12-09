@@ -79,7 +79,7 @@ fun FxSelectScreen(pos: Int, s: UiState, vm: AmperoViewModel, onClose: () -> Uni
     var detail by remember { mutableStateOf<Alg?>(null) }
     var changed by remember { mutableStateOf(false) }
 
-    LaunchedEffect(s.connected) { if (s.connected) vm.requestModelNames() }
+    LaunchedEffect(s.connected) { if (s.connected) vm.refreshModelNames() } // only stale lists (each screen asked for all three)
     fun cancel() {
         if (changed) {
             if (original == null) vm.clearPos(pos)

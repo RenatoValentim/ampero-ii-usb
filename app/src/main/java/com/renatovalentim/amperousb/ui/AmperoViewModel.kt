@@ -143,6 +143,8 @@ class AmperoViewModel(app: Application) : AndroidViewModel(app), AmperoConnectio
     fun renameNam(slot: Int, name: String) = domain.models.renameNam(slot, name)
     fun deleteNam(slot: Int) = domain.models.deleteNam(slot)
     fun requestModelNames() = domain.models.requestModelNames()
+    /** For screens: only the model name lists that are not fresh. */
+    fun refreshModelNames() = domain.models.refreshModelNames()
     override fun nameOf(s: UiState, code: Int): String = domain.models.nameOf(s, code)
 
     // ---------------------------------------------------------------- TONE3000

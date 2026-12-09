@@ -70,7 +70,7 @@ internal fun displayName(context: Context, uri: Uri): String = try {
 fun ModelsScreen(s: UiState, vm: AmperoViewModel, section: ModelSection) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    LaunchedEffect(s.connected) { if (s.connected) vm.requestModelNames() }
+    LaunchedEffect(s.connected) { if (s.connected) vm.refreshModelNames() } // only stale lists (each screen asked for all three)
     var pickSlot by remember { mutableStateOf(-1) }
     var pickKind by remember { mutableStateOf(0) } // 0 = IR, 1 = Sound Clone, 2 = NAM
     // kind: 0 = user IR, 1 = Sound Clone, 2 = NAM

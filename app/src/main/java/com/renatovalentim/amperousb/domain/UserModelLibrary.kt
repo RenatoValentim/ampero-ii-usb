@@ -31,9 +31,48 @@ class UserModelLibrary(private val core: AppCore, private val guard: ModelSlotGu
     private fun log(line: String) = core.log(line)
     private fun label(index: Int): String = core.label(index)
 
-    fun requestIrNames() = send(Commands.requestIrNames())
-    fun requestToneNames() = send(Commands.requestToneNames())
-    fun requestNamNames() = send(Commands.requestNamNames())
+    fun requestIrNames() = ask(IR, Commands.requestIrNames())
+    fun requestToneNames() = ask(CLONE, Commands.requestToneNames())
+    fun requestNamNames() = ask(NAM, Commands.requestNamNames())
+
+    /*
+     * Screens (FX select, each Models tab) used to ask for all three lists every time they appeared: 3-4 bursts
+     * of ~2.7 KB replies in a row. They now call [refreshModelNames], which only asks for a list that is not
+     * fresh; changes made from the app (import, rename, delete, TONE3000) still ask right away.
+     */
+    private val askedAt = arrayOfNulls<Long>(3)
+    private val answeredAt = arrayOfNulls<Long>(3)
+
+    private fun ask(kind: Int, frames: List<ByteArray>): Boolean = send(frames).also { if (it) askedAt[kind] = core.now() }
+
+    /** The pedal answered list [kind] (IR / CLONE / NAM). */
+    fun namesArrived(kind: Int) { answeredAt[kind] = core.now() }
+
+    /** Another (or no) pedal: nothing known is fresh any more. */
+    fun forgetNames() { askedAt.fill(null); answeredAt.fill(null) }
+
+    /** Answered less than [FRESH_MS] ago, or asked less than [IN_FLIGHT_MS] ago and still on its way. */
+    fun isFresh(kind: Int): Boolean {
+        val t = core.now()
+        val asked = askedAt[kind]; val answered = answeredAt[kind]
+        if (answered != null && (asked == null || answered >= asked) && t - answered < FRESH_MS) return true
+        return asked != null && (answered == null || asked > answered) && t - asked < IN_FLIGHT_MS
+    }
+
+    /** For screens: asks only for the lists that are not fresh. */
+    fun refreshModelNames() {
+        if (!isFresh(IR)) requestIrNames()
+        if (!isFresh(CLONE)) requestToneNames()
+        if (!isFresh(NAM)) requestNamNames()
+    }
+
+    companion object {
+        const val IR: Int = 0
+        const val CLONE: Int = 1
+        const val NAM: Int = 2
+        const val FRESH_MS: Long = 30_000
+        const val IN_FLIGHT_MS: Long = 3_000
+    }
     fun exportTone(slot: Int) { send(Commands.requestToneExport(slot)) }
     fun exportNam(slot: Int) { send(Commands.requestNamExport(slot)) }
     fun clearExport() = _state.update { it.copy(export = null) }
